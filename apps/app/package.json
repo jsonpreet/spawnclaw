@@ -10,31 +10,31 @@
     "clean": "rm -rf .next node_modules"
   },
   "dependencies": {
-    "@spawnclaw/ui": "workspace:*",
+    "@dynamic-labs/ethereum": "^4.59.2",
+    "@dynamic-labs/sdk-react-core": "^4.59.2",
+    "@dynamic-labs/solana": "^4.59.2",
     "@spawnclaw/lib": "workspace:*",
-    "@dynamic-labs/ethereum": "^2.0.0",
-    "@dynamic-labs/sdk-react-core": "^2.0.0",
-    "@dynamic-labs/solana": "^2.0.0",
-    "next": "^14.1.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "ethers": "^6.9.0",
-    "wagmi": "^2.5.0",
-    "@wagmi/core": "^2.5.0",
-    "@wagmi/connectors": "^2.5.0",
-    "viem": "^2.7.0",
-    "swr": "^2.2.0"
+    "@spawnclaw/ui": "workspace:*",
+    "@wagmi/connectors": "^7.1.6",
+    "@wagmi/core": "^3.3.2",
+    "ethers": "^6.16.0",
+    "next": "^16.1.6",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "swr": "^2.4.0",
+    "viem": "^2.45.1",
+    "wagmi": "^3.4.2"
   },
   "devDependencies": {
     "@spawnclaw/config": "workspace:*",
-    "@types/node": "^20.11.0",
-    "@types/react": "^18.2.0",
-    "@types/react-dom": "^18.2.0",
-    "autoprefixer": "^10.4.0",
-    "eslint": "^8.56.0",
-    "eslint-config-next": "^14.1.0",
-    "postcss": "^8.4.0",
-    "tailwindcss": "^3.4.0",
-    "typescript": "^5.3.0"
+    "@types/node": "^25.2.1",
+    "@types/react": "^19.2.13",
+    "@types/react-dom": "^19.2.3",
+    "autoprefixer": "^10.4.24",
+    "eslint": "^9.39.2",
+    "eslint-config-next": "^16.1.6",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^4.1.18",
+    "typescript": "^5.9.3"
   }
 }

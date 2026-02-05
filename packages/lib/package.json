@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@spawnclaw/types": "workspace:*",
-    "clsx": "^2.1.0",
-    "tailwind-merge": "^2.2.0"
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.4.0"
   }
 }
