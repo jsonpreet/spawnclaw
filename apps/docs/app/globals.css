@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --color-accent: #dc2626;
+  --color-accent-hover: #b91c1c;
+  --color-surface: #fafafa;
+  --color-surface-elevated: #ffffff;
+  --color-dark: #171717;
+  --color-muted: #525252;
+  --color-border: #e5e5e5;
+
+  --font-display: var(--font-syne), system-ui, sans-serif;
+  --font-body: var(--font-dm-sans), system-ui, sans-serif;
+}
+
+@source "../../../packages/ui/src";
