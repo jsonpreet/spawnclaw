@@ -37,17 +37,32 @@ export default function Home() {
         <div className="absolute -top-20 -left-20 w-[600px] h-[600px] bg-highlight/10 rounded-full blur-[120px] animate-pulse-soft" />
         <div className="absolute -bottom-40 -right-20 w-[800px] h-[800px] bg-brand-green/5 rounded-full blur-[150px] animate-pulse-soft" style={{ animationDelay: '2s' }} />
         
-        {/* Floating Decorative Shapes */}
-        <div className="hidden lg:block absolute top-1/4 left-5 animate-float">
+        {/* Floating Decorative Shapes - Expanded Collection */}
+        <div className="hidden lg:block absolute top-[15%] left-[5%] animate-float">
           <svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect opacity="0.15" x="10" y="10" width="60" height="60" rx="15" stroke="currentColor" strokeWidth="2.5" className="text-highlight" />
           </svg>
         </div>
-        <div className="hidden lg:block absolute bottom-1/4 right-5 animate-float" style={{ animationDelay: '3s' }}>
+        <div className="hidden lg:block absolute top-[25%] right-[8%] animate-spin-slow" style={{ animationDuration: '20s' }}>
+          <svg width="60" height="60" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path opacity="0.1" d="M30 10 L50 45 L10 45 Z" stroke="currentColor" strokeWidth="2.5" className="text-highlight" />
+          </svg>
+        </div>
+        <div className="hidden lg:block absolute bottom-[20%] right-[5%] animate-float" style={{ animationDelay: '3s' }}>
           <svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
             <circle opacity="0.12" cx="60" cy="60" r="50" stroke="currentColor" strokeWidth="2.5" className="text-brand-green" />
           </svg>
         </div>
+        <div className="hidden lg:block absolute bottom-[30%] left-[8%] animate-float" style={{ animationDelay: '1.5s' }}>
+          <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path opacity="0.15" d="M10 20 H30 M20 10 V30" stroke="currentColor" strokeWidth="3" className="text-brand-green" />
+          </svg>
+        </div>
+        
+        {/* Scattered Subtle Dots */}
+        <div className="absolute top-[20%] left-[40%] text-highlight/20 animate-pulse-soft">•</div>
+        <div className="absolute top-[60%] right-[30%] text-brand-green/20 animate-pulse-soft" style={{ animationDelay: '2.5s' }}>•</div>
+        <div className="absolute bottom-[20%] left-[20%] text-highlight/20 animate-pulse-soft" style={{ animationDelay: '4s' }}>•</div>
 
         <div className="relative max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">

@@ -37,6 +37,11 @@
     from { opacity: 0; transform: translateY(30px); }
     to { opacity: 1; transform: translateY(0); }
   }
+
+  @keyframes rotate-slow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
 }
 
 @source "../../../packages/ui/src";
@@ -102,6 +107,10 @@
 
   .animate-pulse-soft {
     animation: pulse-soft 8s ease-in-out infinite;
+  }
+
+  .animate-spin-slow {
+    animation: rotate-slow 12s linear infinite;
   }
 
   .hero-grid {
