@@ -25,9 +25,6 @@ else
 fi
 
 echo "Configuring OpenClaw..."
-echo "Configuring OpenClaw..."
-
-echo "Configuring OpenClaw..."
 
 ONBOARD_CMD="openclaw onboard --non-interactive --mode local"
 

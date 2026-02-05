@@ -16,6 +16,27 @@ if (!SECRET) {
   process.exit(1);
 }
 
+// Sanitize input to prevent shell injection
+function sanitizeInput(input) {
+  if (typeof input !== 'string') return '';
+  // Only allow alphanumeric, dash, underscore for IDs
+  return input.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+// Escape shell arguments for environment variables
+function escapeShellArg(arg) {
+  if (typeof arg !== 'string') return '';
+  // Escape single quotes and wrap in single quotes
+  return "'" + arg.replace(/'/g, "'\\''") + "'";
+}
+
+// Validate instance ID format
+function isValidInstanceId(id) {
+  if (!id || typeof id !== 'string') return false;
+  // UUID format or simple alphanumeric with dashes
+  return /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(id);
+}
+
 function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || authHeader !== `Bearer ${SECRET}`) {
@@ -26,10 +47,10 @@ function authenticate(req, res, next) {
 
 app.post("/spawn", authenticate, async (req, res) => {
   try {
-    const { 
-      instanceId, 
-      tgToken, 
-      memory = "512m", 
+    const {
+      instanceId,
+      tgToken,
+      memory = "512m",
       cpus = "1",
       anthropicApiKey,
       openaiApiKey,
@@ -46,37 +67,49 @@ app.post("/spawn", authenticate, async (req, res) => {
       return res.status(400).json({ error: "instanceId is required" });
     }
 
-    let envVars = "";
+    // Validate and sanitize instanceId to prevent shell injection
+    if (!isValidInstanceId(instanceId)) {
+      return res.status(400).json({ error: "Invalid instanceId format. Use alphanumeric characters, dashes, and underscores only." });
+    }
 
-    if (tgToken) envVars += `-e TG_BOT_TOKEN="${tgToken}" `;
-    if (anthropicApiKey) envVars += `-e ANTHROPIC_API_KEY="${anthropicApiKey}" `;
-    if (openaiApiKey) envVars += `-e OPENAI_API_KEY="${openaiApiKey}" `;
-    if (geminiApiKey) envVars += `-e GEMINI_API_KEY="${geminiApiKey}" `;
-    if (zaiApiKey) envVars += `-e ZAI_API_KEY="${zaiApiKey}" `;
-    if (aiGatewayApiKey) envVars += `-e AI_GATEWAY_API_KEY="${aiGatewayApiKey}" `;
-    envVars += `-e GATEWAY_PORT="${gatewayPort}" `;
-    envVars += `-e GATEWAY_BIND="${gatewayBind}" `;
-    if (whatsappPhone) envVars += `-e WHATSAPP_PHONE="${whatsappPhone}" `;
-    envVars += `-e INSTALL_DAEMON="${installDaemon}" `;
+    const safeInstanceId = sanitizeInput(instanceId);
+    const safeMemory = sanitizeInput(memory) || "512m";
+    const safeCpus = sanitizeInput(cpus) || "1";
+    const safePort = sanitizeInput(gatewayPort) || "18789";
+    const safeBind = gatewayBind === "0.0.0.0" ? "0.0.0.0" : sanitizeInput(gatewayBind);
 
-    const dockerCmd = `docker run -d --name ${instanceId} \
-      --memory=${memory} --cpus=${cpus} \
-      -p ${gatewayPort}:${gatewayPort} \
-      ${envVars} \
+    // Build environment variables safely
+    const envVars = [];
+
+    if (tgToken) envVars.push(`-e TG_BOT_TOKEN=${escapeShellArg(tgToken)}`);
+    if (anthropicApiKey) envVars.push(`-e ANTHROPIC_API_KEY=${escapeShellArg(anthropicApiKey)}`);
+    if (openaiApiKey) envVars.push(`-e OPENAI_API_KEY=${escapeShellArg(openaiApiKey)}`);
+    if (geminiApiKey) envVars.push(`-e GEMINI_API_KEY=${escapeShellArg(geminiApiKey)}`);
+    if (zaiApiKey) envVars.push(`-e ZAI_API_KEY=${escapeShellArg(zaiApiKey)}`);
+    if (aiGatewayApiKey) envVars.push(`-e AI_GATEWAY_API_KEY=${escapeShellArg(aiGatewayApiKey)}`);
+    envVars.push(`-e GATEWAY_PORT=${escapeShellArg(safePort)}`);
+    envVars.push(`-e GATEWAY_BIND=${escapeShellArg(safeBind)}`);
+    if (whatsappPhone) envVars.push(`-e WHATSAPP_PHONE=${escapeShellArg(whatsappPhone)}`);
+    envVars.push(`-e INSTALL_DAEMON=${escapeShellArg(installDaemon)}`);
+
+    const dockerCmd = `docker run -d --name ${safeInstanceId} \
+      --memory=${safeMemory} --cpus=${safeCpus} \
+      -p ${safePort}:${safePort} \
+      ${envVars.join(' ')} \
       spawnclaw-runtime`;
 
     const { stdout, stderr } = await execAsync(dockerCmd);
 
     if (stderr) {
-      console.error("Docker error:", stderr);
+      console.error("Docker stderr:", stderr);
     }
 
-    res.json({ 
-      status: "running", 
-      instanceId, 
+    res.json({
+      status: "running",
+      instanceId: safeInstanceId,
       containerId: stdout.trim(),
-      gatewayPort,
-      gatewayEndpoint: `ws://${gatewayBind}:${gatewayPort}`
+      gatewayPort: safePort,
+      gatewayEndpoint: `ws://${safeBind}:${safePort}`
     });
   } catch (error) {
     console.error("Spawn error:", error.message);
@@ -92,10 +125,16 @@ app.post("/stop", authenticate, async (req, res) => {
       return res.status(400).json({ error: "instanceId is required" });
     }
 
-    await execAsync(`docker stop ${instanceId}`);
-    await execAsync(`docker rm ${instanceId}`);
+    if (!isValidInstanceId(instanceId)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
 
-    res.json({ status: "stopped", instanceId });
+    const safeId = sanitizeInput(instanceId);
+
+    await execAsync(`docker stop ${safeId}`);
+    await execAsync(`docker rm ${safeId}`);
+
+    res.json({ status: "stopped", instanceId: safeId });
   } catch (error) {
     console.error("Stop error:", error.message);
     res.status(500).json({ error: error.message });
@@ -106,11 +145,17 @@ app.get("/status/:id", authenticate, async (req, res) => {
   try {
     const { id } = req.params;
 
-    const { stdout } = await execAsync(`docker inspect --format='{{.State.Status}}' ${id}`);
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    const safeId = sanitizeInput(id);
+
+    const { stdout } = await execAsync(`docker inspect --format='{{.State.Status}}' ${safeId}`);
 
     const status = stdout.trim();
 
-    res.json({ instanceId: id, status });
+    res.json({ instanceId: safeId, status });
   } catch (error) {
     if (error.message.includes("No such object")) {
       return res.status(404).json({ error: "Instance not found", instanceId: req.params.id });

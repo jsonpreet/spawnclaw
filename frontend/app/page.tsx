@@ -58,7 +58,8 @@ export default function Home() {
                   </Link>
                 ))}
               </div>
-              <div className="flex-1 p-6 bg-white">
+              <div className="flex-1 p-6 bg-white relative">
+                <div className="absolute top-2 right-2 text-xs text-muted bg-gray-100 px-2 py-1 rounded">Preview</div>
                 <div className="flex gap-4 mb-6">
                   <input
                     type="text"
@@ -69,18 +70,26 @@ export default function Home() {
                   <button className="btn-secondary text-sm">Filter</button>
                 </div>
                 <div className="space-y-3">
-                  {['AI Assistant', 'Support Bot', 'Sales Agent'].map((name, i) => (
-                    <div key={name} className="flex items-center justify-between py-3 border-b border-border last:border-0">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-2 h-2 rounded-full ${i === 0 ? 'bg-emerald-500' : i === 1 ? 'bg-amber-500' : 'bg-gray-300'}`} />
-                        <div>
-                          <div className="font-medium text-dark">{name}</div>
-                          <div className="text-xs text-muted">Telegram • {i === 0 ? 'Running' : i === 1 ? 'Pending' : 'Stopped'}</div>
-                        </div>
+                  <div className="flex items-center justify-between py-3 border-b border-border">
+                    <div className="flex items-center gap-3">
+                      <div className="w-2 h-2 rounded-full bg-emerald-500" />
+                      <div>
+                        <div className="font-medium text-dark">my-telegram-bot</div>
+                        <div className="text-xs text-muted">Telegram • Running</div>
                       </div>
-                      <div className="text-sm text-muted">View</div>
                     </div>
-                  ))}
+                    <div className="text-sm text-muted">View</div>
+                  </div>
+                  <div className="flex items-center justify-between py-3 border-b border-border">
+                    <div className="flex items-center gap-3">
+                      <div className="w-2 h-2 rounded-full bg-amber-500" />
+                      <div>
+                        <div className="font-medium text-dark">support-agent</div>
+                        <div className="text-xs text-muted">WhatsApp • Initializing</div>
+                      </div>
+                    </div>
+                    <div className="text-sm text-muted">View</div>
+                  </div>
                 </div>
                 <div className="grid grid-cols-3 gap-4 mt-6">
                   <div className="p-4 rounded-lg bg-gray-50">
@@ -88,12 +97,12 @@ export default function Home() {
                     <div className="text-xl font-bold text-dark">1</div>
                   </div>
                   <div className="p-4 rounded-lg bg-gray-50">
-                    <div className="text-xs text-muted mb-1">Stopped</div>
+                    <div className="text-xs text-muted mb-1">Pending</div>
                     <div className="text-xl font-bold text-dark">1</div>
                   </div>
                   <div className="p-4 rounded-lg bg-gray-50">
                     <div className="text-xs text-muted mb-1">Packages</div>
-                    <div className="text-xl font-bold text-dark">2</div>
+                    <div className="text-xl font-bold text-dark">3</div>
                   </div>
                 </div>
               </div>
