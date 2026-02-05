@@ -1,8 +1,6 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-:root {
+@theme {
   --color-primary: #1a1a2e;
   --color-accent: #6366f1;
   --color-accent-hover: #4f46e5;

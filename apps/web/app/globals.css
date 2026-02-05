@@ -1,6 +1,22 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  --color-accent: #dc2626;
+  --color-accent-hover: #b91c1c;
+  --color-surface: #fafafa;
+  --color-surface-elevated: #ffffff;
+  --color-dark: #171717;
+  --color-muted: #525252;
+  --color-border: #e5e5e5;
+
+  --font-display: var(--font-syne), system-ui, sans-serif;
+  --font-body: var(--font-dm-sans), system-ui, sans-serif;
+
+  --background-image-gradient-radial: radial-gradient(var(--tw-gradient-stops));
+  --background-image-mesh-light: radial-gradient(at 40% 20%, rgba(220, 38, 38, 0.06) 0px, transparent 50%), radial-gradient(at 80% 0%, rgba(220, 38, 38, 0.04) 0px, transparent 50%);
+}
+
+@source "../../packages/ui/src";
 
 @layer base {
   body {
