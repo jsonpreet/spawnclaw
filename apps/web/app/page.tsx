@@ -28,28 +28,47 @@ export default function Home() {
   return (
     <div className="relative min-h-screen bg-white">
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-white pt-32 pb-24 md:pt-40 md:pb-32">
-        <div className="absolute inset-x-0 top-0 h-96 bg-gradient-to-b from-light-gray to-transparent" />
+      <section className="relative overflow-hidden bg-white pt-32 pb-24 md:pt-40 md:pb-48">
+        {/* Sleek Background Design */}
+        <div className="absolute inset-0 hero-grid opacity-[0.2]" />
+        <div className="absolute inset-0 hero-mesh" />
+        
+        {/* Animated Background Elements */}
+        <div className="absolute top-20 left-10 w-72 h-72 bg-highlight/5 rounded-full blur-[100px] animate-pulse-soft" />
+        <div className="absolute bottom-20 right-10 w-96 h-96 bg-brand-green/5 rounded-full blur-[120px] animate-pulse-soft" style={{ animationDelay: '2s' }} />
+        
+        {/* Floating Decorative Shapes */}
+        <div className="hidden lg:block absolute top-1/4 left-10 animate-float">
+          <svg width="60" height="60" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect opacity="0.1" x="10" y="10" width="40" height="40" rx="10" stroke="currentColor" strokeWidth="2" className="text-highlight" />
+          </svg>
+        </div>
+        <div className="hidden lg:block absolute bottom-1/4 right-20 animate-float" style={{ animationDelay: '3s' }}>
+          <svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle opacity="0.08" cx="50" cy="50" r="40" stroke="currentColor" strokeWidth="2" className="text-brand-green" />
+          </svg>
+        </div>
+
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-4xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-light-gray border border-border mb-8">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-light-gray border border-border mb-8 animate-fade-in">
               <span className="w-2 h-2 rounded-full bg-highlight" />
-              <span className="text-sm font-medium text-dark">OpenClaw Ecosystem</span>
+              <span className="text-sm font-medium text-dark">Precision AI Deployment</span>
             </div>
-            <h1 className="heading-display text-5xl md:text-7xl lg:text-8xl mb-6 text-dark max-w-5xl mx-auto">
+            <h1 className="heading-display text-6xl md:text-8xl lg:text-9xl mb-8 text-dark max-w-5xl mx-auto leading-[0.9] tracking-tight">
               Launch Your <span className="text-highlight">AI Assistant</span>
               <br className="hidden md:block" />
               In Under A Minute.
             </h1>
-            <p className="text-xl text-muted max-w-2xl mx-auto mb-10">
+            <p className="text-xl md:text-2xl text-muted max-w-2xl mx-auto mb-12 font-medium leading-relaxed">
               SpawnClaw is the premier deployment platform for OpenClaw AI agents. 
-              Bring your intelligent assistants to life on Telegram and WhatsApp with zero technical friction.
+              Deploy intelligent assistants to Telegram and WhatsApp instantly.
             </p>
-            <div className="flex flex-col sm:flex-row justify-center gap-4">
-              <button onClick={handleGetStarted} className="btn-primary text-lg px-12 pb-3.5 pt-4">
+            <div className="flex flex-col sm:flex-row justify-center gap-6">
+              <button onClick={handleGetStarted} className="btn-primary text-xl px-14 pb-4 pt-4.5">
                 Get Started
               </button>
-              <a href="#services" className="btn-outline-green text-lg px-12 pb-3.5 pt-4">
+              <a href="#services" className="btn-outline-green text-xl px-14 pb-4 pt-4.5">
                 Discover Services
               </a>
             </div>

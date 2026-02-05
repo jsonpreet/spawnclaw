@@ -21,6 +21,22 @@
 
   --background-image-gradient-gray: linear-gradient(to bottom, #F9F8F7, #FFFFFF);
   --background-image-gradient-white: linear-gradient(to bottom, #FFFFFF, #F9F8F7);
+
+  /* Animation Utilities */
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-20px); }
+  }
+
+  @keyframes pulse-soft {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.8; transform: scale(1.05); }
+  }
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }
 
 @source "../../../packages/ui/src";
@@ -78,5 +94,24 @@
 
   .gradient-gray-white {
     @apply bg-gradient-gray;
+  }
+
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  .animate-pulse-soft {
+    animation: pulse-soft 8s ease-in-out infinite;
+  }
+
+  .hero-grid {
+    background-image: radial-gradient(circle at 2px 2px, var(--color-border) 1px, transparent 0);
+    background-size: 40px 40px;
+  }
+
+  .hero-mesh {
+    background: radial-gradient(at 0% 0%, rgba(199, 128, 40, 0.05) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(72, 146, 107, 0.05) 0px, transparent 50%),
+                radial-gradient(at 50% 100%, rgba(199, 128, 40, 0.03) 0px, transparent 50%);
   }
 }
