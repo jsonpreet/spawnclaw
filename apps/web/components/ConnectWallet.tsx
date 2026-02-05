@@ -16,7 +16,7 @@ export function ConnectWallet() {
         >
           Dashboard
         </a>
-        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-light-gray border border-border">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-full bg-light-gray border border-border">
           <div className="w-2 h-2 rounded-full bg-brand-green" />
           <span className="text-sm font-mono font-bold text-dark">
             {address.slice(0, 6)}...{address.slice(-4)}

@@ -33,15 +33,15 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-highlight hover:bg-highlight-hover text-white font-semibold py-3 px-6 rounded-xl transition-all duration-300 shadow-sm hover:shadow-md;
+    @apply bg-highlight hover:bg-highlight-hover text-white font-semibold py-3 px-6 rounded-full transition-all duration-300 shadow-sm hover:shadow-md;
   }
 
   .btn-secondary {
-    @apply bg-brand-green hover:bg-brand-green-hover text-white font-semibold py-3 px-6 rounded-xl transition-all duration-300 shadow-sm hover:shadow-md;
+    @apply bg-brand-green hover:bg-brand-green-hover text-white font-semibold py-3 px-6 rounded-full transition-all duration-300 shadow-sm hover:shadow-md;
   }
 
   .btn-outline {
-    @apply bg-transparent border-2 border-highlight text-highlight hover:bg-highlight hover:text-white font-semibold py-3 px-6 rounded-xl transition-all duration-300;
+    @apply bg-transparent border-2 border-highlight text-highlight hover:bg-highlight hover:text-white font-semibold py-3 px-6 rounded-full transition-all duration-300;
   }
 
   .card {
