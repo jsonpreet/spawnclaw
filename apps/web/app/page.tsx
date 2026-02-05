@@ -213,13 +213,13 @@ export default function Home() {
           <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
             <div className="card bg-white text-center">
               <h3 className="font-display font-semibold text-xl mb-2 text-dark">Starter</h3>
-              <div className="text-4xl font-bold text-highlight mb-2">1 Package</div>
-              <div className="text-muted mb-6">Perfect for personal bots</div>
+              <div className="text-4xl font-bold text-highlight mb-2">500 Credits</div>
+              <div className="text-muted mb-6">Perfect for personal use</div>
               <ul className="text-muted space-y-3 mb-8 text-left text-sm">
-                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 1 Instance</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 1 Dedicated Instance</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 500 AI Power Credits</li>
                 <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Telegram or WhatsApp</li>
-                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Core OpenClaw Tools</li>
-                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Email Support</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Standard support</li>
               </ul>
               <button onClick={handleGetStarted} className="btn-outline-highlight w-full">Get Starter</button>
             </div>
@@ -228,25 +228,25 @@ export default function Home() {
                 Most Popular
               </div>
               <h3 className="font-display font-semibold text-xl mb-2 text-dark">Pro</h3>
-              <div className="text-4xl font-bold text-highlight mb-2">5 Packages</div>
-              <div className="text-muted mb-6">Grow your agent fleet</div>
+              <div className="text-4xl font-bold text-highlight mb-2">5,000 Credits</div>
+              <div className="text-muted mb-6">Unleash your assistant</div>
               <ul className="text-muted space-y-3 mb-8 text-left text-sm">
-                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 5 Instances</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 1 Dedicated Instance</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 5,000 AI Power Credits</li>
                 <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Multi-Platform Access</li>
                 <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Priority Deployment</li>
-                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Performance Analytics</li>
               </ul>
               <button onClick={handleDeployNow} className="btn-primary w-full shadow-highlight/20">Get Pro</button>
             </div>
             <div className="card bg-white text-center">
-              <h3 className="font-display font-semibold text-xl mb-2 text-dark">Unlimited</h3>
-              <div className="text-4xl font-bold text-highlight mb-2">Enterprise</div>
-              <div className="text-muted mb-6">Unrestricted scaling</div>
+              <h3 className="font-display font-semibold text-xl mb-2 text-dark">Enterprise</h3>
+              <div className="text-4xl font-bold text-highlight mb-2">Unlimited</div>
+              <div className="text-muted mb-6">Maximum scale & power</div>
               <ul className="text-muted space-y-3 mb-8 text-left text-sm">
-                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Custom Instance Count</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 1 Dedicated Instance</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Unlimited AI Credits</li>
                 <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> All Integration Channels</li>
                 <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 24/7 Dedicated Support</li>
-                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> API access</li>
               </ul>
               <button onClick={handleGetStarted} className="btn-outline-highlight w-full">Contact Sales</button>
             </div>
