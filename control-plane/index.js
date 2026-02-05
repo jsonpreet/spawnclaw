@@ -9,6 +9,7 @@ import {
   insertInstance,
   insertInstanceChannels,
   updateInstanceStatus,
+  updateInstanceProvider,
   insertPayment,
   getInstanceCount,
   updateUserBlock,
@@ -20,6 +21,8 @@ import {
   ensureUserByWallet,
   toCamel
 } from './db.js';
+import { ComputePool, SchedulerStrategy } from './providers/compute-pool.js';
+import { DockerProvider } from './providers/docker.js';
 
 const app = express();
 const ADMIN_SECRET = process.env.ADMIN_SECRET || process.env.CONTROL_PLANE_ADMIN_SECRET;
@@ -27,6 +30,12 @@ const ADMIN_SECRET = process.env.ADMIN_SECRET || process.env.CONTROL_PLANE_ADMIN
 const PORT = process.env.PORT || 3000;
 const SPAWN_AGENT_URL = process.env.SPAWN_AGENT_URL || 'http://localhost:4000';
 const SPAWN_AGENT_SECRET = process.env.SPAWN_AGENT_SECRET;
+
+// Initialize Compute Pool
+const computePool = new ComputePool({
+  strategy: process.env.SCHEDULER_STRATEGY || SchedulerStrategy.PRIORITY_FIRST,
+  defaultRegion: process.env.DEFAULT_REGION || 'default'
+});
 // Custom token deposit: treasury addresses and token config (add x402 support in next phase)
 const TREASURY_BASE = (process.env.TREASURY_BASE || '').split(',').map(s => s.trim()).filter(Boolean);
 const TREASURY_SOLANA = (process.env.TREASURY_SOLANA || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -43,10 +52,72 @@ if (!SPAWN_AGENT_SECRET) {
   process.exit(1);
 }
 
+// Register Docker provider (default)
+computePool.registerProvider('docker-default', new DockerProvider({
+  id: 'docker-default',
+  name: 'Default Docker Provider',
+  url: SPAWN_AGENT_URL,
+  secret: SPAWN_AGENT_SECRET,
+  region: process.env.DOCKER_PROVIDER_REGION || 'default',
+  maxInstances: parseInt(process.env.DOCKER_PROVIDER_MAX_INSTANCES) || 50,
+  priority: parseInt(process.env.DOCKER_PROVIDER_PRIORITY) || 5,
+  enabled: process.env.DOCKER_PROVIDER_ENABLED !== 'false'
+}), {
+  priority: parseInt(process.env.DOCKER_PROVIDER_PRIORITY) || 5,
+  costPerHour: parseFloat(process.env.DOCKER_PROVIDER_COST) || 0.01,
+  region: process.env.DOCKER_PROVIDER_REGION || 'default'
+});
+
+// Dynamic provider loading for Proxmox (if configured)
+if (process.env.PROXMOX_ENABLED === 'true' && process.env.PROXMOX_HOST) {
+  import('./providers/proxmox.js').then(({ ProxmoxProvider }) => {
+    computePool.registerProvider('proxmox-default', new ProxmoxProvider({
+      id: 'proxmox-default',
+      name: 'Proxmox Provider',
+      host: process.env.PROXMOX_HOST,
+      tokenId: process.env.PROXMOX_TOKEN_ID,
+      tokenSecret: process.env.PROXMOX_TOKEN_SECRET,
+      node: process.env.PROXMOX_NODE || 'pve',
+      storage: process.env.PROXMOX_STORAGE || 'local-lvm',
+      maxInstances: parseInt(process.env.PROXMOX_MAX_INSTANCES) || 100,
+      priority: parseInt(process.env.PROXMOX_PRIORITY) || 10
+    }), {
+      priority: parseInt(process.env.PROXMOX_PRIORITY) || 10,
+      costPerHour: parseFloat(process.env.PROXMOX_COST) || 0.005
+    });
+    console.log('Proxmox provider registered');
+  }).catch(() => {
+    console.log('Proxmox provider not available (install from feature/proxmox branch)');
+  });
+}
+
+// Dynamic provider loading for Hetzner (if configured)
+if (process.env.HETZNER_ENABLED === 'true' && process.env.HETZNER_API_TOKEN) {
+  import('./providers/hetzner.js').then(({ HetznerProvider }) => {
+    computePool.registerProvider('hetzner-default', new HetznerProvider({
+      id: 'hetzner-default',
+      name: 'Hetzner Cloud Provider',
+      apiToken: process.env.HETZNER_API_TOKEN,
+      location: process.env.HETZNER_LOCATION || 'fsn1',
+      serverType: process.env.HETZNER_SERVER_TYPE || 'cx11',
+      sshKeyId: process.env.HETZNER_SSH_KEY_ID,
+      maxInstances: parseInt(process.env.HETZNER_MAX_INSTANCES) || 100,
+      priority: parseInt(process.env.HETZNER_PRIORITY) || 3
+    }), {
+      priority: parseInt(process.env.HETZNER_PRIORITY) || 3,
+      costPerHour: parseFloat(process.env.HETZNER_COST) || 0.005
+    });
+    console.log('Hetzner provider registered');
+  }).catch(() => {
+    console.log('Hetzner provider not available (install from feature/hetzner branch)');
+  });
+}
+
 function getAuthHeader(req) {
   return req.headers.authorization?.replace('Bearer ', '');
 }
 
+// Legacy function - kept for backwards compatibility
 async function callSpawnAgent(endpoint, data) {
   try {
     const response = await fetch(`${SPAWN_AGENT_URL}${endpoint}`, {
@@ -219,32 +290,39 @@ app.post('/api/instances/create', async (req, res) => {
     const ch = channel;
     const cc = channelConfig;
     const sm = selectedModels || [];
-    const spawnAgentData = {
+
+    // Build spawn configuration
+    const spawnConfig = {
       instanceId,
       memory: '512m',
       cpus: '1',
-      gatewayPort: 18789
+      gatewayPort: 18789,
+      requirements: {
+        // Can add region preference, provider preference, etc.
+      }
     };
+
     switch (ch) {
       case 'telegram':
         if (!cc.telegramBotToken) {
           return res.status(400).json({ error: 'telegramBotToken is required' });
         }
-        spawnAgentData.tgToken = cc.telegramBotToken;
-        spawnAgentData.anthropicApiKey = user.api_key;
+        spawnConfig.tgToken = cc.telegramBotToken;
+        spawnConfig.anthropicApiKey = user.api_key;
         break;
       case 'whatsapp':
         if (!cc.phoneNumber) {
           return res.status(400).json({ error: 'phoneNumber is required' });
         }
-        spawnAgentData.whatsappPhone = cc.phoneNumber;
-        spawnAgentData.anthropicApiKey = user.api_key;
+        spawnConfig.whatsappPhone = cc.phoneNumber;
+        spawnConfig.anthropicApiKey = user.api_key;
         break;
       default:
         return res.status(400).json({ error: `Channel ${ch} not supported` });
     }
 
-    const spawnResult = await callSpawnAgent('/spawn', spawnAgentData);
+    // Use compute pool to spawn on best available provider
+    const spawnResult = await computePool.spawn(spawnConfig);
 
     await insertInstance({
       id: instanceId,
@@ -255,9 +333,11 @@ app.post('/api/instances/create', async (req, res) => {
       selected_models: JSON.stringify(sm),
       gateway_endpoint: spawnResult.gatewayEndpoint || 'ws://0.0.0.0:18789',
       container_id: spawnResult.containerId,
-      status: 'running',
+      status: spawnResult.status || 'running',
       memory: '512m',
-      cpus: '1'
+      cpus: '1',
+      provider_id: spawnResult.providerId || 'docker-default',
+      server_ip: spawnResult.serverIp || null
     });
 
     await insertInstanceChannels({
@@ -280,10 +360,12 @@ app.post('/api/instances/create', async (req, res) => {
 
     res.json({
       instanceId,
-      status: 'running',
+      status: spawnResult.status || 'running',
       gatewayEndpoint: spawnResult.gatewayEndpoint,
       activator,
       channel: ch,
+      providerId: spawnResult.providerId,
+      providerType: spawnResult.providerType,
       createdAt: new Date().toISOString()
     });
   } catch (error) {
@@ -360,12 +442,18 @@ app.post('/api/instances/:id/stop', async (req, res) => {
       return res.json({ status: 'already_stopped' });
     }
 
-    await callSpawnAgent('/stop', { instanceId: id });
+    // Track instance in compute pool if not already tracked
+    const providerId = instance.provider_id || 'docker-default';
+    computePool.trackInstance(id, providerId);
+
+    // Use compute pool to stop (routes to correct provider)
+    await computePool.stop(id);
     await updateInstanceStatus(id, 'stopped');
 
     res.json({
       instanceId: id,
       status: 'stopped',
+      providerId,
       stoppedAt: new Date().toISOString()
     });
   } catch (error) {
@@ -391,12 +479,12 @@ app.post('/api/instances/:id/status', async (req, res) => {
       return res.status(404).json({ error: 'Instance not found' });
     }
 
-    const response = await fetch(`${SPAWN_AGENT_URL}/status/${id}`, {
-      headers: {
-        'Authorization': `Bearer ${SPAWN_AGENT_SECRET}`
-      }
-    });
-    const statusData = await response.json();
+    // Track instance in compute pool if not already tracked
+    const providerId = instance.provider_id || 'docker-default';
+    computePool.trackInstance(id, providerId);
+
+    // Use compute pool to get status (routes to correct provider)
+    const statusData = await computePool.status(id);
 
     await updateInstanceStatus(id, statusData.status);
 
@@ -404,6 +492,7 @@ app.post('/api/instances/:id/status', async (req, res) => {
       instanceId: id,
       status: statusData.status,
       gatewayEndpoint: instance.gateway_endpoint,
+      providerId: statusData.providerId,
       lastChecked: new Date().toISOString()
     });
   } catch (error) {
@@ -435,13 +524,64 @@ app.patch('/api/admin/users/:id/block', requireAdmin, async (req, res) => {
   }
 });
 
+// Compute Pool API endpoints
+app.get('/api/compute/providers', async (req, res) => {
+  try {
+    const providers = computePool.getProviders();
+    res.json({ providers });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/compute/capacity', async (req, res) => {
+  try {
+    const capacity = await computePool.capacity();
+    res.json(capacity);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/compute/health', async (req, res) => {
+  try {
+    const health = await computePool.health();
+    res.json(health);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin: Enable/disable provider
+app.patch('/api/admin/providers/:id/enable', requireAdmin, async (req, res) => {
+  const { id } = req.params;
+  const { enabled } = req.body ?? {};
+
+  if (typeof enabled !== 'boolean') {
+    return res.status(400).json({ error: 'body.enabled (boolean) is required' });
+  }
+
+  try {
+    computePool.setProviderEnabled(id, enabled);
+    res.json({ providerId: id, enabled });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.get('/health', async (req, res) => {
   try {
     const count = await getInstanceCount();
+    const poolHealth = await computePool.health();
+
     res.json({
-      status: 'ok',
+      status: poolHealth.status === 'ok' ? 'ok' : 'degraded',
       timestamp: new Date().toISOString(),
-      database: { count }
+      database: { count },
+      computePool: {
+        status: poolHealth.status,
+        providers: poolHealth.summary
+      }
     });
   } catch (err) {
     res.status(500).json({ status: 'error', timestamp: new Date().toISOString() });

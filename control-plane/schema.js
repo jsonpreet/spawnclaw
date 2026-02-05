@@ -34,6 +34,10 @@ export const instances = pgTable('instances', {
   status: text('status').default('pending'),
   memory: text('memory').default('512m'),
   cpus: text('cpus').default('1'),
+  // Provider tracking for multi-provider support
+  provider_id: text('provider_id').default('docker-default'),
+  server_ip: text('server_ip'),
+  provider_instance_id: text('provider_instance_id'),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 });

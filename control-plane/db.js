@@ -50,6 +50,8 @@ export async function getInstancesByUserId(userId) {
       status: instances.status,
       memory: instances.memory,
       cpus: instances.cpus,
+      provider_id: instances.provider_id,
+      server_ip: instances.server_ip,
       created_at: instances.created_at,
       updated_at: instances.updated_at,
     })
@@ -91,6 +93,20 @@ export async function updateInstanceStatus(id, status) {
   await db
     .update(instances)
     .set({ status, updated_at: new Date() })
+    .where(eq(instances.id, id));
+}
+
+export async function updateInstanceProvider(id, providerId, serverIp = null, providerInstanceId = null) {
+  const updates = {
+    provider_id: providerId,
+    updated_at: new Date()
+  };
+  if (serverIp) updates.server_ip = serverIp;
+  if (providerInstanceId) updates.provider_instance_id = providerInstanceId;
+
+  await db
+    .update(instances)
+    .set(updates)
     .where(eq(instances.id, id));
 }
 
