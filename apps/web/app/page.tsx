@@ -36,9 +36,9 @@ export default function Home() {
               <span className="w-2 h-2 rounded-full bg-highlight" />
               <span className="text-sm font-medium text-dark">OpenClaw Ecosystem</span>
             </div>
-            <h1 className="heading-display text-5xl md:text-7xl lg:text-8xl mb-6 text-dark">
+            <h1 className="heading-display text-5xl md:text-7xl lg:text-8xl mb-6 text-dark max-w-5xl mx-auto">
               Launch Your <span className="text-highlight">AI Assistant</span>
-              <br />
+              <br className="hidden md:block" />
               In Under A Minute.
             </h1>
             <p className="text-xl text-muted max-w-2xl mx-auto mb-10">
@@ -46,10 +46,10 @@ export default function Home() {
               Bring your intelligent assistants to life on Telegram and WhatsApp with zero technical friction.
             </p>
             <div className="flex flex-col sm:flex-row justify-center gap-4">
-              <button onClick={handleGetStarted} className="btn-primary text-lg px-10 py-4">
+              <button onClick={handleGetStarted} className="btn-primary text-lg px-12 pb-3.5 pt-4">
                 Get Started
               </button>
-              <a href="#services" className="btn-secondary text-lg px-10 py-4">
+              <a href="#services" className="btn-outline-green text-lg px-12 pb-3.5 pt-4">
                 Discover Services
               </a>
             </div>
@@ -187,7 +187,7 @@ export default function Home() {
                 <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Core OpenClaw Tools</li>
                 <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Email Support</li>
               </ul>
-              <button onClick={handleGetStarted} className="btn-secondary w-full">Get Starter</button>
+              <button onClick={handleGetStarted} className="btn-outline-highlight w-full">Get Starter</button>
             </div>
             <div className="card bg-white border-2 border-highlight text-center relative shadow-xl shadow-highlight/5">
               <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-highlight text-white text-xs font-bold rounded-full uppercase tracking-wider">
@@ -214,7 +214,7 @@ export default function Home() {
                 <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 24/7 Dedicated Support</li>
                 <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> API access</li>
               </ul>
-              <button onClick={handleGetStarted} className="btn-secondary w-full">Contact Sales</button>
+              <button onClick={handleGetStarted} className="btn-outline-highlight w-full">Contact Sales</button>
             </div>
           </div>
         </div>
