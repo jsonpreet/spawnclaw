@@ -1,0 +1,25 @@
+{
+  "name": "spawnclaw",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "turbo run dev --filter=@spawnclaw/web",
+    "dev:app": "turbo run dev --filter=@spawnclaw/app",
+    "dev:api": "turbo run dev --filter=@spawnclaw/api",
+    "build": "turbo run build",
+    "build:web": "turbo run build --filter=@spawnclaw/web",
+    "build:app": "turbo run build --filter=@spawnclaw/app",
+    "lint": "turbo run lint",
+    "clean": "turbo run clean && rm -rf node_modules",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0",
+    "prettier": "^3.2.0"
+  },
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=18"
+  }
+}
