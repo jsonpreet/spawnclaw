@@ -1,55 +1,78 @@
 @import "tailwindcss";
 
 @theme {
-  --color-accent: #dc2626;
-  --color-accent-hover: #b91c1c;
-  --color-surface: #fafafa;
-  --color-surface-elevated: #ffffff;
-  --color-dark: #171717;
-  --color-muted: #525252;
-  --color-border: #e5e5e5;
+  /* New Color Palette */
+  --color-light-gray: #F9F8F7;
+  --color-highlight: #C78028;
+  --color-highlight-hover: #b07020;
+  --color-brand-green: #48926B;
+  --color-brand-green-hover: #3d7d5a;
+  
+  /* Layout Colors */
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F9F8F7;
+  --color-dark: #1C1917;
+  --color-muted: #78716C;
+  --color-border: #E7E5E4;
+  --color-border-highlight: #C78028;
 
   --font-display: var(--font-syne), system-ui, sans-serif;
   --font-body: var(--font-dm-sans), system-ui, sans-serif;
 
-  --background-image-gradient-radial: radial-gradient(var(--tw-gradient-stops));
-  --background-image-mesh-light: radial-gradient(at 40% 20%, rgba(220, 38, 38, 0.06) 0px, transparent 50%), radial-gradient(at 80% 0%, rgba(220, 38, 38, 0.04) 0px, transparent 50%);
+  --background-image-gradient-gray: linear-gradient(to bottom, #F9F8F7, #FFFFFF);
+  --background-image-gradient-white: linear-gradient(to bottom, #FFFFFF, #F9F8F7);
 }
 
 @source "../../../packages/ui/src";
 
 @layer base {
   body {
-    @apply bg-white text-dark font-body antialiased;
+    @apply bg-surface text-dark font-body antialiased;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-accent hover:bg-accent-hover text-white font-semibold py-2.5 px-5 rounded-lg transition-colors duration-200;
+    @apply bg-highlight hover:bg-highlight-hover text-white font-semibold py-3 px-6 rounded-xl transition-all duration-300 shadow-sm hover:shadow-md;
   }
 
   .btn-secondary {
-    @apply bg-white hover:bg-gray-50 border border-gray-300 text-dark font-medium py-2.5 px-5 rounded-lg transition-colors duration-200;
+    @apply bg-brand-green hover:bg-brand-green-hover text-white font-semibold py-3 px-6 rounded-xl transition-all duration-300 shadow-sm hover:shadow-md;
   }
 
-  .btn-danger {
-    @apply bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 px-5 rounded-lg transition-colors duration-200;
+  .btn-outline {
+    @apply bg-transparent border-2 border-highlight text-highlight hover:bg-highlight hover:text-white font-semibold py-3 px-6 rounded-xl transition-all duration-300;
   }
 
   .card {
-    @apply bg-white border border-border rounded-xl p-6 shadow-sm;
+    @apply bg-white border border-border rounded-2xl p-6 shadow-sm;
+  }
+
+  .card-highlight {
+    @apply bg-light-gray border border-border rounded-2xl p-6 shadow-sm;
   }
 
   .card-hover {
-    @apply bg-white border border-border rounded-xl p-6 shadow-sm hover:shadow-md hover:border-gray-200 transition-all duration-200;
+    @apply bg-white border border-border rounded-2xl p-6 shadow-sm hover:border-highlight hover:shadow-md transition-all duration-300;
   }
 
   .input {
-    @apply bg-white border border-border rounded-lg px-4 py-2.5 text-dark placeholder:text-muted focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-colors;
+    @apply bg-white border border-border rounded-xl px-4 py-3 text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300;
   }
 
   .heading-display {
     @apply font-display font-bold tracking-tight text-dark;
+  }
+
+  .text-highlight {
+    @apply text-highlight;
+  }
+
+  .section-gray {
+    @apply bg-light-gray;
+  }
+
+  .gradient-gray-white {
+    @apply bg-gradient-gray;
   }
 }

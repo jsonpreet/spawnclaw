@@ -9,7 +9,6 @@ export default function Home() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const { isConnected, openAuthModal } = useWallet();
 
-  // Handle CTA button clicks - either open auth modal or redirect to dashboard
   const handleGetStarted = () => {
     if (isConnected) {
       window.location.href = `${DASHBOARD_URL}/dashboard`;
@@ -28,198 +27,223 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen bg-white">
-      {/* Hero */}
-      <section className="relative overflow-hidden bg-white bg-mesh-light">
-        <div className="absolute inset-0 opacity-[0.03]" style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M100 20 Q 140 60 100 100 Q 60 140 100 180' fill='none' stroke='%23dc2626' stroke-width='2'/%3E%3C/svg%3E")`,
-          backgroundSize: '60%',
-        }} />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 md:py-32">
-          <div className="text-center">
+      {/* Hero Section */}
+      <section className="relative overflow-hidden bg-white pt-32 pb-24 md:pt-40 md:pb-32">
+        <div className="absolute inset-x-0 top-0 h-96 bg-gradient-to-b from-light-gray to-transparent" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-4xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-light-gray border border-border mb-8">
+              <span className="w-2 h-2 rounded-full bg-highlight" />
+              <span className="text-sm font-medium text-dark">OpenClaw Ecosystem</span>
+            </div>
             <h1 className="heading-display text-5xl md:text-7xl lg:text-8xl mb-6 text-dark">
-              Spawn<span className="text-accent">Claw</span>
+              Launch Your <span className="text-highlight">AI Assistant</span>
+              <br />
+              In Under A Minute.
             </h1>
-            <p className="text-lg text-muted max-w-2xl mx-auto mb-8">
-              Launch your OpenClaw AI assistant in under a minute. Deploy to Telegram or WhatsApp with one click.
+            <p className="text-xl text-muted max-w-2xl mx-auto mb-10">
+              SpawnClaw is the premier deployment platform for OpenClaw AI agents. 
+              Bring your intelligent assistants to life on Telegram and WhatsApp with zero technical friction.
             </p>
-            <div className="flex flex-col sm:flex-row justify-center gap-4 mb-6">
-              <button onClick={handleGetStarted} className="btn-primary text-base px-8 py-3.5">
-                Start Free Trial
+            <div className="flex flex-col sm:flex-row justify-center gap-4">
+              <button onClick={handleGetStarted} className="btn-primary text-lg px-10 py-4">
+                Get Started
               </button>
-              <a
-                href="#features"
-                className="btn-secondary text-base px-8 py-3.5"
-              >
-                Learn More
+              <a href="#services" className="btn-secondary text-lg px-10 py-4">
+                Discover Services
               </a>
             </div>
-            <p className="text-sm text-muted">No credit card required.</p>
           </div>
         </div>
       </section>
 
-      {/* Command Center Preview */}
-      <section className="py-20 bg-gray-50 border-t border-border">
+      {/* Services Section */}
+      <section id="services" className="py-24 bg-light-gray border-y border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="heading-display text-3xl md:text-4xl mb-4">Command Center</h2>
-          <p className="text-muted mb-10 max-w-2xl">
-            Your daily dashboard. Manage AI agent instances, monitor status, and deploy in seconds.
-          </p>
-          <div className="card overflow-hidden p-0 shadow-xl">
-            <div className="flex min-h-[400px]">
-              <div className="w-48 bg-gray-800 text-white p-4 flex flex-col gap-2">
-                {['Dashboard', 'Instances', 'Deposit', 'Create', 'Settings'].map((item, i) => (
-                  <button
-                    key={item}
-                    onClick={handleGetStarted}
-                    className={`text-sm py-2 px-3 rounded-lg text-left ${i === 1 ? 'bg-accent text-white' : 'text-gray-300 hover:bg-gray-700'}`}
-                  >
-                    {item}
-                  </button>
-                ))}
-              </div>
-              <div className="flex-1 p-6 bg-white relative">
-                <div className="absolute top-2 right-2 text-xs text-muted bg-gray-100 px-2 py-1 rounded">Preview</div>
-                <div className="flex gap-4 mb-6">
-                  <input
-                    type="text"
-                    placeholder="Search instances..."
-                    className="input flex-1 max-w-xs"
-                    readOnly
-                  />
-                  <button className="btn-secondary text-sm">Filter</button>
-                </div>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between py-3 border-b border-border">
-                    <div className="flex items-center gap-3">
-                      <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                      <div>
-                        <div className="font-medium text-dark">my-telegram-bot</div>
-                        <div className="text-xs text-muted">Telegram • Running</div>
-                      </div>
-                    </div>
-                    <div className="text-sm text-muted">View</div>
-                  </div>
-                  <div className="flex items-center justify-between py-3 border-b border-border">
-                    <div className="flex items-center gap-3">
-                      <div className="w-2 h-2 rounded-full bg-amber-500" />
-                      <div>
-                        <div className="font-medium text-dark">support-agent</div>
-                        <div className="text-xs text-muted">WhatsApp • Initializing</div>
-                      </div>
-                    </div>
-                    <div className="text-sm text-muted">View</div>
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-4 mt-6">
-                  <div className="p-4 rounded-lg bg-gray-50">
-                    <div className="text-xs text-muted mb-1">Running</div>
-                    <div className="text-xl font-bold text-dark">1</div>
-                  </div>
-                  <div className="p-4 rounded-lg bg-gray-50">
-                    <div className="text-xs text-muted mb-1">Pending</div>
-                    <div className="text-xl font-bold text-dark">1</div>
-                  </div>
-                  <div className="p-4 rounded-lg bg-gray-50">
-                    <div className="text-xs text-muted mb-1">Packages</div>
-                    <div className="text-xl font-bold text-dark">3</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Features */}
-      <section id="features" className="py-20 border-t border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-end mb-10">
-            <h2 className="heading-display text-3xl md:text-4xl">An assistant that actually helps.</h2>
-            <button onClick={handleGetStarted} className="text-accent font-medium text-sm hover:underline hidden sm:block">View More</button>
+          <div className="text-center mb-16">
+            <h2 className="heading-display text-4xl md:text-5xl mb-4">Our Core Services</h2>
+            <p className="text-muted text-lg max-w-2xl mx-auto font-medium">
+              A comprehensive suite of tools designed to simplify AI agent operations.
+            </p>
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
-              { icon: '💬', title: 'AI Messaging', desc: 'Deploy AI agents to Telegram and WhatsApp. Your assistant where your users are.' },
-              { icon: '⚡', title: 'Fast Deployment', desc: 'Launch instances in under a minute. No complex setup or infrastructure.' },
-              { icon: '🔗', title: 'Wallet Auth', desc: 'Connect with Ethereum or Solana. Crypto-native, permissionless access.' },
-              { icon: '🤖', title: 'OpenClaw Powered', desc: 'Built on OpenClaw. Full AI agent capabilities out of the box.' },
-            ].map((f) => (
-              <div key={f.title} className="card-hover">
-                <div className="w-12 h-12 rounded-lg bg-red-50 flex items-center justify-center mb-4 text-2xl">{f.icon}</div>
-                <h3 className="font-display font-semibold text-lg mb-2 text-dark">{f.title}</h3>
-                <p className="text-muted text-sm">{f.desc}</p>
+              {
+                icon: '🚀',
+                title: 'Instance Deployment',
+                desc: 'Automated Docker-based deployment for your AI agents. We handle the servers, you focus on the logic.',
+              },
+              {
+                icon: '📱',
+                title: 'Messaging Bridges',
+                desc: 'Seamlessly connect OpenClaw to messaging apps. Native support for Telegram and WhatsApp bots.',
+              },
+              {
+                icon: '⛓️',
+                title: 'Wallet-Based Auth',
+                desc: 'Modern, crypto-native access control. Secure your assistant deployments with your blockchain identity.',
+              },
+              {
+                icon: '📦',
+                title: 'Package Management',
+                desc: 'Flexible package-based resource allocation. Scale from individual bots to enterprise fleets.',
+              },
+            ].map((service) => (
+              <div key={service.title} className="card-hover">
+                <div className="w-14 h-14 rounded-xl bg-highlight/5 flex items-center justify-center mb-5 text-3xl">
+                  {service.icon}
+                </div>
+                <h3 className="font-display font-semibold text-xl mb-3 text-dark">{service.title}</h3>
+                <p className="text-muted text-sm leading-relaxed">{service.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Pricing */}
-      <section id="pricing" className="py-20 bg-gray-50 border-t border-border">
+      {/* Package Explanation */}
+      <section className="py-24 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="heading-display text-3xl md:text-4xl text-center mb-4">Simple, flexible pricing</h2>
-          <p className="text-muted text-center mb-14">Pay with tokens. One package = one instance.</p>
-          <div className="grid md:grid-cols-3 gap-6 max-w-4xl mx-auto">
-            <div className="card text-center">
-              <h3 className="font-display font-semibold text-lg mb-2 text-dark">Starter</h3>
-              <div className="text-3xl font-bold text-dark mb-1">1 Package</div>
-              <div className="text-sm text-muted mb-6">Deploy 1 AI agent instance</div>
-              <ul className="text-sm text-muted space-y-2 mb-8 text-left">
-                <li>• 1 instance</li>
-                <li>• Telegram or WhatsApp</li>
-                <li>• Standard support</li>
-              </ul>
-              <button onClick={handleGetStarted} className="btn-secondary w-full">Get Started</button>
+          <div className="grid lg:grid-cols-2 gap-16 items-center">
+            <div>
+              <h2 className="heading-display text-4xl md:text-5xl mb-6">
+                Understanding Our <span className="text-highlight">Packages</span>
+              </h2>
+              <div className="space-y-8">
+                <div>
+                  <h3 className="font-display font-bold text-xl mb-2 text-dark">What is a Package?</h3>
+                  <p className="text-muted leading-relaxed">
+                    A "Package" represents a single dedicated instance for one AI agent. When you purchase a package, you reserve a containerized environment where your OpenClaw assistant runs 24/7.
+                  </p>
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-xl mb-2 text-dark">How to Acquire Packages?</h3>
+                  <p className="text-muted leading-relaxed">
+                    SpawnClaw is token-native. You can acquire packages by depositing supported tokens (from Clanker or pump.fun) into our treasury. Each deposit unlocks the corresponding package tier for your account.
+                  </p>
+                </div>
+                <div className="flex gap-4">
+                  <div className="p-4 rounded-xl bg-light-gray border border-border flex-1">
+                    <div className="text-highlight font-bold text-2xl mb-1">1:1 Ratio</div>
+                    <div className="text-xs text-muted uppercase tracking-wider font-bold">Instance Per Package</div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-light-gray border border-border flex-1">
+                    <div className="text-brand-green font-bold text-2xl mb-1">Instant</div>
+                    <div className="text-xs text-muted uppercase tracking-wider font-bold">Deployment Ready</div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="card text-center border-2 border-accent relative">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-accent text-white text-xs font-medium rounded-full">Popular</div>
-              <h3 className="font-display font-semibold text-lg mb-2 text-dark">Pro</h3>
-              <div className="text-3xl font-bold text-dark mb-1">5 Packages</div>
-              <div className="text-sm text-muted mb-6">Run multiple instances</div>
-              <ul className="text-sm text-muted space-y-2 mb-8 text-left">
-                <li>• 5 instances</li>
-                <li>• All channels</li>
-                <li>• Priority support</li>
-              </ul>
-              <button onClick={handleDeployNow} className="btn-primary w-full">Deploy Now</button>
+            <div className="relative">
+              <div className="absolute inset-0 bg-highlight/5 rounded-3xl -rotate-2" />
+              <div className="card relative bg-white border-2 border-highlight p-8">
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between pb-4 border-b border-border">
+                    <div className="font-bold text-dark">Deployable Instance</div>
+                    <div className="px-2 py-1 bg-brand-green/10 text-brand-green text-xs font-bold rounded">Active</div>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted">Package Type</span>
+                      <span className="font-medium text-dark">Standard AI Node</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted">Resources</span>
+                      <span className="font-medium text-dark">Dedicated CPU/RAM</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted">Uptime</span>
+                      <span className="font-medium text-dark">99.9% Guaranteed</span>
+                    </div>
+                  </div>
+                  <div className="pt-4 mt-4 border-t border-border">
+                    <div className="text-center">
+                      <div className="text-sm text-muted mb-2 font-medium">Unlocked with</div>
+                      <div className="text-highlight font-bold text-lg">Community Tokens</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div className="card text-center">
-              <h3 className="font-display font-semibold text-lg mb-2 text-dark">Scale</h3>
-              <div className="text-3xl font-bold text-dark mb-1">Unlimited</div>
-              <div className="text-sm text-muted mb-6">Deposit as needed</div>
-              <ul className="text-sm text-muted space-y-2 mb-8 text-left">
-                <li>• Unlimited instances</li>
-                <li>• All features</li>
-                <li>• Enterprise support</li>
+          </div>
+        </div>
+      </section>
+
+      {/* Pricing / Packages Tiers */}
+      <section id="pricing" className="py-24 bg-light-gray border-y border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-16">
+            <h2 className="heading-display text-4xl md:text-5xl mb-4">Package Tiers</h2>
+            <p className="text-muted text-lg">Choose the right scale for your AI fleet.</p>
+          </div>
+          <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+            <div className="card bg-white text-center">
+              <h3 className="font-display font-semibold text-xl mb-2 text-dark">Starter</h3>
+              <div className="text-4xl font-bold text-highlight mb-2">1 Package</div>
+              <div className="text-muted mb-6">Perfect for personal bots</div>
+              <ul className="text-muted space-y-3 mb-8 text-left text-sm">
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 1 Instance</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Telegram or WhatsApp</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Core OpenClaw Tools</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Email Support</li>
               </ul>
-              <button onClick={handleGetStarted} className="btn-secondary w-full">Contact Us</button>
+              <button onClick={handleGetStarted} className="btn-secondary w-full">Get Starter</button>
+            </div>
+            <div className="card bg-white border-2 border-highlight text-center relative shadow-xl shadow-highlight/5">
+              <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-highlight text-white text-xs font-bold rounded-full uppercase tracking-wider">
+                Most Popular
+              </div>
+              <h3 className="font-display font-semibold text-xl mb-2 text-dark">Pro</h3>
+              <div className="text-4xl font-bold text-highlight mb-2">5 Packages</div>
+              <div className="text-muted mb-6">Grow your agent fleet</div>
+              <ul className="text-muted space-y-3 mb-8 text-left text-sm">
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 5 Instances</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Multi-Platform Access</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Priority Deployment</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Performance Analytics</li>
+              </ul>
+              <button onClick={handleDeployNow} className="btn-primary w-full shadow-highlight/20">Get Pro</button>
+            </div>
+            <div className="card bg-white text-center">
+              <h3 className="font-display font-semibold text-xl mb-2 text-dark">Unlimited</h3>
+              <div className="text-4xl font-bold text-highlight mb-2">Enterprise</div>
+              <div className="text-muted mb-6">Unrestricted scaling</div>
+              <ul className="text-muted space-y-3 mb-8 text-left text-sm">
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> Custom Instance Count</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> All Integration Channels</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> 24/7 Dedicated Support</li>
+                <li className="flex items-center gap-2 font-medium"><span className="text-brand-green">✓</span> API access</li>
+              </ul>
+              <button onClick={handleGetStarted} className="btn-secondary w-full">Contact Sales</button>
             </div>
           </div>
         </div>
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="py-20 border-t border-border">
-        <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="heading-display text-3xl md:text-4xl text-center mb-14">Questions? Answered</h2>
-          <div className="space-y-2">
+      <section id="faq" className="py-24 bg-white">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-16">
+            <h2 className="heading-display text-4xl md:text-5xl mb-4">Common Questions</h2>
+            <p className="text-muted text-lg">Everything you need to know about the platform.</p>
+          </div>
+          <div className="space-y-4">
             {[
-              { q: 'What is SpawnClaw?', a: 'SpawnClaw lets you deploy OpenClaw AI agents in under a minute. Connect your wallet, deposit tokens, and launch AI assistants on Telegram or WhatsApp.' },
-              { q: 'How does it work?', a: 'Connect your crypto wallet, buy tokens from Clanker or pump.fun, deposit them to our treasury, then create an instance. Your AI agent is deployed via Docker and ready to use.' },
-              { q: 'Can I cancel anytime?', a: 'Yes. Stop your instance anytime from the dashboard. No subscriptions—you only pay for what you use via token deposits.' },
-              { q: 'What is OpenClaw?', a: 'OpenClaw is the open-source AI agent framework that powers your instances. SpawnClaw handles deployment so you can focus on building.' },
+              { q: 'Is SpawnClaw part of OpenClaw?', a: 'SpawnClaw is a specialized deployment layer built specifically for the OpenClaw framework. While OpenClaw provides the AI engine, SpawnClaw provides the infrastructure to run it reliably in the real world.' },
+              { q: 'Which tokens can I use to buy packages?', a: 'We support a variety of community-launched tokens. Currently, you can use tokens from Clanker or pump.fun to fund your treasury balance.' },
+              { q: 'How long does a deployment take?', a: 'Once your package is unlocked, deploying an agent instance takes less than 60 seconds. Our automated pipeline handles the setup instantly.' },
+              { q: 'Can I move an agent from Telegram to WhatsApp?', a: 'Yes! You can re-configure your instances at any time from your command center dashboard. Your conversation history and settings are preserved.' },
             ].map((faq, i) => (
               <div
                 key={i}
-                className="card cursor-pointer"
+                className={`card-hover cursor-pointer ${openFaq === i ? 'border-highlight ring-1 ring-highlight/10' : ''}`}
                 onClick={() => setOpenFaq(openFaq === i ? null : i)}
               >
                 <div className="flex justify-between items-center">
-                  <span className="font-medium text-dark">{faq.q}</span>
-                  <span className={`text-accent transition-transform ${openFaq === i ? 'rotate-180' : ''}`}>▼</span>
+                  <span className="font-bold text-dark">{faq.q}</span>
+                  <span className={`text-highlight transition-transform duration-300 ${openFaq === i ? 'rotate-180' : ''}`}>▼</span>
                 </div>
-                {openFaq === i && <p className="text-muted text-sm mt-3">{faq.a}</p>}
+                {openFaq === i && <p className="text-muted mt-4 text-sm leading-relaxed">{faq.a}</p>}
               </div>
             ))}
           </div>
@@ -227,27 +251,34 @@ export default function Home() {
       </section>
 
       {/* Final CTA */}
-      <section className="py-24 bg-gray-50 border-t border-border relative overflow-hidden">
-        <div className="absolute inset-0 opacity-[0.02]" style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M100 20 Q 140 60 100 100 Q 60 140 100 180' fill='none' stroke='%23dc2626' stroke-width='2'/%3E%3C/svg%3E")`,
-          backgroundSize: '40%',
-        }} />
-        <div className="relative max-w-2xl mx-auto px-4 text-center">
-          <h2 className="heading-display text-3xl md:text-4xl mb-4">Ready to launch your OpenClaw assistant?</h2>
-          <p className="text-muted mb-8">Get started in under a minute. No credit card required.</p>
-          <button onClick={handleGetStarted} className="btn-primary text-base px-8 py-3.5 inline-block">
+      <section className="py-32 relative overflow-hidden bg-white">
+        <div className="absolute inset-x-0 bottom-0 h-96 bg-gradient-to-t from-light-gray to-transparent" />
+        <div className="relative max-w-3xl mx-auto px-4 text-center">
+          <h2 className="heading-display text-4xl md:text-6xl mb-6 text-dark text-balance">
+            Your AI Agent Fleet <span className="text-highlight font-black">Starts Here.</span>
+          </h2>
+          <p className="text-muted text-xl mb-10 font-medium">
+            Connect your wallet and launch your first instance today.
+          </p>
+          <button onClick={handleGetStarted} className="btn-primary text-lg px-12 py-4 shadow-lg shadow-highlight/10">
             Get Your Assistant
           </button>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-border py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <div className="text-muted text-sm">© {new Date().getFullYear()} SpawnClaw. All rights reserved.</div>
-          <div className="flex gap-6">
-            <a href="#" className="text-muted hover:text-dark text-sm">Privacy Policy</a>
-            <a href="#" className="text-muted hover:text-dark text-sm">Terms of Service</a>
+      <footer className="bg-light-gray border-t border-border py-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row justify-between items-center gap-8">
+            <div className="flex items-center gap-2">
+              <span className="text-2xl font-bold text-dark tracking-tighter">Spawn<span className="text-highlight">Claw</span></span>
+            </div>
+            <div className="flex gap-10">
+              <a href="#services" className="text-sm font-bold text-muted hover:text-highlight transition-colors">Services</a>
+              <a href="#pricing" className="text-sm font-bold text-muted hover:text-highlight transition-colors">Pricing</a>
+              <a href="#faq" className="text-sm font-bold text-muted hover:text-highlight transition-colors">FAQ</a>
+            </div>
+            <div className="text-muted text-sm font-medium">© {new Date().getFullYear()} SpawnClaw. Precision AI Deployment.</div>
           </div>
         </div>
       </footer>

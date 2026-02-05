@@ -9,22 +9,22 @@ export function ConnectWallet() {
 
   if (isConnected && address) {
     return (
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-4">
         <a
           href={`${DASHBOARD_URL}/dashboard`}
-          className="text-sm font-medium text-accent hover:underline"
+          className="text-sm font-bold text-highlight hover:text-highlight-hover transition-colors"
         >
           Dashboard
         </a>
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-50 border border-border">
-          <div className="w-2 h-2 rounded-full bg-emerald-500" />
-          <span className="text-sm font-mono text-muted">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-light-gray border border-border">
+          <div className="w-2 h-2 rounded-full bg-brand-green" />
+          <span className="text-sm font-mono font-bold text-dark">
             {address.slice(0, 6)}...{address.slice(-4)}
           </span>
         </div>
         <button
           onClick={disconnect}
-          className="text-sm font-medium text-muted hover:text-dark transition-colors"
+          className="text-xs font-bold text-muted hover:text-dark transition-colors"
         >
           Disconnect
         </button>
@@ -36,9 +36,9 @@ export function ConnectWallet() {
     <button
       onClick={connect}
       disabled={isConnecting}
-      className="btn-primary text-sm font-semibold"
+      className="btn-primary text-sm font-bold px-6"
     >
-      {isConnecting ? 'Connecting...' : 'Get Started'}
+      {isConnecting ? 'Connecting...' : 'Connect Wallet'}
     </button>
   );
 }
