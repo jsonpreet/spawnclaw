@@ -810,6 +810,48 @@ To add a new provider:
 
 ---
 
-**Version:** 2.0.0
+## Changelog
+
+### v2.0.1 - Security & Cleanup (Feb 6, 2025)
+
+**Security Fixes:**
+- Fixed shell injection vulnerability in spawn-agent
+  - Added `sanitizeInput()` for instanceId validation
+  - Added `escapeShellArg()` for environment variables
+  - Added `isValidInstanceId()` format validation
+- Removed real treasury addresses from .env.example files
+- Removed real Dynamic.xyz environment ID from frontend/.env.example
+- Added comprehensive .gitignore to prevent credential commits
+
+**Code Cleanup:**
+- Deprecated init-db.js (SQLite) - now uses PostgreSQL via Drizzle ORM
+- Removed obsolete spawnclaw.db SQLite database file
+- Fixed duplicate echo statements in docker-runtime/setup.sh
+- Updated frontend landing page preview to clearly show "Preview" badge
+- Renamed mock instance names in preview to be more realistic
+
+**Configuration:**
+- All .env.example files now use placeholder values only
+- Added comments explaining required configuration
+
+### v2.0.0 - Multi-Provider Architecture (Feb 6, 2025)
+
+**New Features:**
+- ComputeProviderInterface - Abstract base for all providers
+- DockerProvider - Default provider wrapping spawn-agent
+- ComputePool - Provider registry with scheduling strategies
+- Proxmox support (feature/proxmox branch)
+- Hetzner Cloud support (feature/hetzner branch)
+- Provider health monitoring and failover
+- New API endpoints: /api/compute/providers, /api/compute/capacity, /api/compute/health
+
+**Database:**
+- Added provider_id, server_ip columns to instances table
+- Added compute_providers table
+- Added provider_metrics table
+
+---
+
+**Version:** 2.0.1
 **Last Updated:** February 6, 2025
 **Author:** SpawnClaw Team + Claude
