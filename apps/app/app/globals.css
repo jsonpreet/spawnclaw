@@ -13,7 +13,7 @@
   --font-body: var(--font-dm-sans), system-ui, sans-serif;
 }
 
-@source "../../packages/ui/src";
+@source "../../../packages/ui/src";
 
 @layer base {
   body {
@@ -39,7 +39,7 @@
   }
 
   .card-hover {
-    @apply card hover:shadow-md hover:border-gray-200 transition-all duration-200;
+    @apply bg-white border border-border rounded-xl p-6 shadow-sm hover:shadow-md hover:border-gray-200 transition-all duration-200;
   }
 
   .input {
