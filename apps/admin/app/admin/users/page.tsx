@@ -47,7 +47,7 @@ export default function UsersPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <div className="w-6 h-6 border-2 border-red-600 border-t-transparent rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-highlight border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -56,22 +56,22 @@ export default function UsersPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="font-display font-bold text-2xl">Users</h1>
-          <p className="text-gray-400 text-sm mt-1">{users.length} total users</p>
+          <h1 className="font-display font-bold text-2xl text-dark">Users</h1>
+          <p className="text-muted text-sm mt-1">{users.length} total users</p>
         </div>
         <input
           type="text"
           placeholder="Search by wallet..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="bg-[#12121a] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 w-64 focus:outline-none focus:border-red-600"
+          className="bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted w-64 focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
         />
       </div>
 
-      <div className="bg-[#12121a] border border-[#2a2a3a] rounded-xl overflow-hidden">
+      <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-sm">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-[#2a2a3a] text-left text-gray-400 text-xs uppercase tracking-wider">
+            <tr className="border-b border-border text-left text-muted text-xs uppercase tracking-wider">
               <th className="px-5 py-3">Wallet</th>
               <th className="px-5 py-3">Balance</th>
               <th className="px-5 py-3">Instances</th>
@@ -82,38 +82,38 @@ export default function UsersPage() {
           </thead>
           <tbody>
             {filtered.map((user) => (
-              <tr key={user.id} className="border-b border-[#2a2a3a] last:border-0 hover:bg-white/[0.02]">
+              <tr key={user.id} className="border-b border-border last:border-0 hover:bg-light-gray transition-colors">
                 <td className="px-5 py-3.5">
-                  <span className="font-mono text-xs">
+                  <span className="font-mono text-xs text-dark">
                     {user.wallet_address?.slice(0, 6)}...{user.wallet_address?.slice(-4)}
                   </span>
                 </td>
-                <td className="px-5 py-3.5">${Number(user.balance ?? 0).toFixed(2)}</td>
-                <td className="px-5 py-3.5">{user.instance_count ?? 0}</td>
+                <td className="px-5 py-3.5 text-dark">${Number(user.balance ?? 0).toFixed(2)}</td>
+                <td className="px-5 py-3.5 text-dark">{user.instance_count ?? 0}</td>
                 <td className="px-5 py-3.5">
                   {user.blocked_at ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-red-600">
                       <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
                       Blocked
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-emerald-600">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                       Active
                     </span>
                   )}
                 </td>
-                <td className="px-5 py-3.5 text-gray-400 text-xs">
+                <td className="px-5 py-3.5 text-muted text-xs">
                   {user.created_at ? new Date(user.created_at).toLocaleDateString() : '-'}
                 </td>
                 <td className="px-5 py-3.5 text-right">
                   <button
                     onClick={() => toggleBlock(user)}
                     disabled={actionLoading === user.id}
-                    className={`text-xs px-3 py-1.5 rounded-md font-medium transition-colors disabled:opacity-50 ${
+                    className={`text-xs px-3 py-1.5 rounded-full font-bold transition-colors disabled:opacity-50 ${
                       user.blocked_at
-                        ? 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
-                        : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'
+                        ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100'
+                        : 'bg-red-50 text-red-600 hover:bg-red-100'
                     }`}
                   >
                     {actionLoading === user.id ? '...' : user.blocked_at ? 'Unblock' : 'Block'}
@@ -123,7 +123,7 @@ export default function UsersPage() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-5 py-8 text-center text-gray-400">
+                <td colSpan={6} className="px-5 py-8 text-center text-muted">
                   {search ? 'No users match your search.' : 'No users yet.'}
                 </td>
               </tr>

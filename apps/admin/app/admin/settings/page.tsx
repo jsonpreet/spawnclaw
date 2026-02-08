@@ -93,7 +93,7 @@ export default function SettingsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <div className="w-6 h-6 border-2 border-red-600 border-t-transparent rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-highlight border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -102,45 +102,45 @@ export default function SettingsPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="font-display font-bold text-2xl">Settings</h1>
-          <p className="text-gray-400 text-sm mt-1">Configure treasury, tokens, pricing, and RPC endpoints.</p>
+          <h1 className="font-display font-bold text-2xl text-dark">Settings</h1>
+          <p className="text-muted text-sm mt-1">Configure treasury, tokens, pricing, and RPC endpoints.</p>
         </div>
         <button
           onClick={saveAll}
           disabled={saving}
-          className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+          className="px-4 py-2 bg-highlight hover:bg-highlight-hover text-white rounded-full text-sm font-bold transition-colors disabled:opacity-50"
         >
           {saving ? 'Saving...' : 'Save All'}
         </button>
       </div>
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg p-3 mb-4">
+        <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg p-3 mb-4">
           {error}
         </div>
       )}
 
       {saved && (
-        <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm rounded-lg p-3 mb-4">
+        <div className="bg-brand-green/10 border border-brand-green/20 text-brand-green text-sm rounded-lg p-3 mb-4">
           Settings saved successfully.
         </div>
       )}
 
       <div className="space-y-6">
         {groups.map((group) => (
-          <div key={group.label} className="bg-[#12121a] border border-[#2a2a3a] rounded-xl p-6">
-            <h2 className="font-display font-semibold text-base mb-1">{group.label}</h2>
-            <p className="text-xs text-gray-400 mb-4">{group.description}</p>
+          <div key={group.label} className="bg-white border border-border rounded-2xl p-6 shadow-sm">
+            <h2 className="font-display font-bold text-base text-dark mb-1">{group.label}</h2>
+            <p className="text-xs text-muted mb-4">{group.description}</p>
             <div className="space-y-3">
               {group.fields.map((field) => (
                 <div key={field.key}>
-                  <label className="text-xs text-gray-400 block mb-1">{field.label}</label>
+                  <label className="text-xs text-muted block mb-1">{field.label}</label>
                   <input
                     type={field.type || 'text'}
                     value={values[field.key] || ''}
                     onChange={(e) => handleChange(field.key, e.target.value)}
                     placeholder={field.placeholder}
-                    className="w-full bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
+                    className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
                   />
                 </div>
               ))}

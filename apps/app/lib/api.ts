@@ -184,6 +184,77 @@ export class APIClient {
     }
     return response.json();
   }
+
+  // Public config endpoints (no auth needed)
+  async getAiProviders(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/config/ai-providers`);
+    if (!response.ok) throw new Error("Failed to fetch AI providers");
+    return response.json();
+  }
+
+  async getChannels(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/config/channels`);
+    if (!response.ok) throw new Error("Failed to fetch channels");
+    return response.json();
+  }
+
+  // Credits
+  async getCredits(): Promise<{ credits: number; monthlyFree: number; lastFreeAt: string | null }> {
+    const response = await fetch(`${API_URL}/api/credits`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to fetch credits");
+    }
+    return response.json();
+  }
+
+  async getCreditPackages(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/credits/packages`);
+    if (!response.ok) throw new Error("Failed to fetch credit packages");
+    return response.json();
+  }
+
+  async purchaseCredits(packageId: string, couponCode?: string): Promise<any> {
+    const response = await fetch(`${API_URL}/api/credits/purchase`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: JSON.stringify({ packageId, couponCode }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Purchase failed");
+    }
+    return response.json();
+  }
+
+  async getCreditHistory(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/credits/history`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) throw new Error("Failed to fetch credit history");
+    return response.json();
+  }
+
+  async getInstancePackages(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/config/instance-packages`);
+    if (!response.ok) throw new Error("Failed to fetch instance packages");
+    return response.json();
+  }
+
+  async validateCoupon(code: string): Promise<any> {
+    const response = await fetch(`${API_URL}/api/coupons/validate`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: JSON.stringify({ code }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Invalid coupon");
+    }
+    return response.json();
+  }
 }
 
 export const apiClient = new APIClient();

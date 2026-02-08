@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, FormEvent } from 'react';
+import { useState, useEffect } from 'react';
 import { useWallet } from '@/components/WalletProvider';
 import { apiClient } from '@/lib/api';
 import Link from 'next/link';
@@ -15,28 +15,46 @@ export default function CreateInstanceWizard() {
   const [packages, setPackages] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [aiProviders, setAiProviders] = useState<any[]>([]);
+  const [channels, setChannels] = useState<any[]>([]);
 
   useEffect(() => {
     if (isConnected && address) {
       apiClient.setToken(address);
       apiClient.getBalance().then((d) => setPackages(d.packages)).catch(() => setPackages(0));
     }
+    // Fetch dynamic config
+    apiClient.getAiProviders().then(setAiProviders).catch(() => {});
+    apiClient.getChannels().then(setChannels).catch(() => {});
   }, [isConnected, address]);
 
   const [formData, setFormData] = useState({
     activator: 'general',
-    channel: 'telegram',
-    aiProvider: 'anthropic',
-    telegramBotToken: '',
-    phoneNumber: '',
+    channel: '',
+    aiProvider: '',
+    channelConfig: {} as Record<string, string>,
     selectedModels: [] as string[],
   });
 
-  const handleInputChange = (e: FormEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target as HTMLInputElement;
-    setFormData(prev => ({ ...prev, [name]: value }));
-    setError('');
-  };
+  // Set defaults when providers/channels load
+  useEffect(() => {
+    if (aiProviders.length > 0 && !formData.aiProvider) {
+      setFormData(prev => ({ ...prev, aiProvider: aiProviders[0].id }));
+    }
+  }, [aiProviders]);
+
+  useEffect(() => {
+    if (channels.length > 0 && !formData.channel) {
+      setFormData(prev => ({ ...prev, channel: channels[0].id }));
+    }
+  }, [channels]);
+
+  const currentChannel = channels.find(c => c.id === formData.channel);
+  const channelConfigSchema: { key: string; label: string; type: string; placeholder?: string }[] =
+    currentChannel ? JSON.parse(currentChannel.config_schema || '[]') : [];
+
+  const currentAiProvider = aiProviders.find(p => p.id === formData.aiProvider);
+  const availableModels: string[] = currentAiProvider ? JSON.parse(currentAiProvider.models || '[]') : [];
 
   const validateStep = (currentStep: Step): boolean => {
     switch (currentStep) {
@@ -49,13 +67,16 @@ export default function CreateInstanceWizard() {
         }
         return true;
       case 3:
-        if (formData.channel === 'telegram' && !formData.telegramBotToken) {
-          setError('Please enter your Telegram bot token');
+        if (!formData.channel) {
+          setError('Please select a channel');
           return false;
         }
-        if (formData.channel === 'whatsapp' && !formData.phoneNumber) {
-          setError('Please enter your WhatsApp phone number');
-          return false;
+        // Validate required channel config fields
+        for (const field of channelConfigSchema) {
+          if (!formData.channelConfig[field.key]) {
+            setError(`Please enter ${field.label}`);
+            return false;
+          }
         }
         return true;
       case 4:
@@ -77,7 +98,7 @@ export default function CreateInstanceWizard() {
     }
   };
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateStep(step)) return;
 
@@ -87,17 +108,10 @@ export default function CreateInstanceWizard() {
     try {
       apiClient.setToken(address!);
 
-      const channelConfig: any = {};
-      if (formData.channel === 'telegram') {
-        channelConfig.telegramBotToken = formData.telegramBotToken;
-      } else if (formData.channel === 'whatsapp') {
-        channelConfig.phoneNumber = formData.phoneNumber;
-      }
-
       await apiClient.createInstance({
         activator: formData.activator,
         channel: formData.channel,
-        channelConfig,
+        channelConfig: formData.channelConfig,
         selectedModels: formData.selectedModels,
       });
 
@@ -175,7 +189,7 @@ export default function CreateInstanceWizard() {
                       name="activator"
                       value="general"
                       checked={formData.activator === 'general'}
-                      onChange={handleInputChange}
+                      onChange={() => setFormData(prev => ({ ...prev, activator: 'general' }))}
                       className="hidden"
                     />
                     <div>
@@ -197,38 +211,74 @@ export default function CreateInstanceWizard() {
                 <p className="text-muted mb-4">
                   Choose the AI model provider for your instance
                 </p>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  {[
-                    { value: 'anthropic', name: 'Anthropic', icon: '🤖', recommended: true },
-                    { value: 'openai', name: 'OpenAI', icon: '🧠' },
-                    { value: 'gemini', name: 'Google Gemini', icon: '🔮' },
-                    { value: 'zai', name: 'Z.ai', icon: '⚡' },
-                    { value: 'vercel', name: 'Vercel AI Gateway', icon: '🌐' },
-                  ].map((provider) => (
-                    <label
-                      key={provider.value}
-                      className={`card cursor-pointer ${formData.aiProvider === provider.value ? 'border-primary' : 'border-transparent'}`}
-                    >
-                      <input
-                        type="radio"
-                        name="aiProvider"
-                        value={provider.value}
-                        checked={formData.aiProvider === provider.value}
-                        onChange={handleInputChange}
-                        className="hidden"
-                      />
-                      <div className="text-center">
-                        <div className="text-4xl mb-2">{provider.icon}</div>
-                        <div className="font-semibold mb-1">{provider.name}</div>
-                        {provider.recommended && (
-                          <span className="text-xs bg-accent/20 text-accent px-2 py-1 rounded">
-                            Recommended
-                          </span>
-                        )}
-                      </div>
-                    </label>
-                  ))}
-                </div>
+                {aiProviders.length === 0 ? (
+                  <p className="text-muted text-sm">No AI providers available. Contact support.</p>
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    {aiProviders.map((provider, idx) => (
+                      <label
+                        key={provider.id}
+                        className={`card cursor-pointer ${formData.aiProvider === provider.id ? 'border-primary' : 'border-transparent'}`}
+                      >
+                        <input
+                          type="radio"
+                          name="aiProvider"
+                          value={provider.id}
+                          checked={formData.aiProvider === provider.id}
+                          onChange={() => {
+                            const models = JSON.parse(provider.models || '[]');
+                            setFormData(prev => ({
+                              ...prev,
+                              aiProvider: provider.id,
+                              selectedModels: models.length > 0 ? [models[0]] : [],
+                            }));
+                            setError('');
+                          }}
+                          className="hidden"
+                        />
+                        <div className="text-center">
+                          <div className="text-4xl mb-2">{provider.icon || '🤖'}</div>
+                          <div className="font-semibold mb-1">{provider.name}</div>
+                          {idx === 0 && (
+                            <span className="text-xs bg-accent/20 text-accent px-2 py-1 rounded">
+                              Recommended
+                            </span>
+                          )}
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                {/* Model selector */}
+                {availableModels.length > 0 && (
+                  <div className="mt-4">
+                    <label className="block mb-2 text-sm font-semibold">Select Model</label>
+                    <div className="flex flex-wrap gap-2">
+                      {availableModels.map(model => (
+                        <button
+                          key={model}
+                          type="button"
+                          onClick={() => {
+                            setFormData(prev => ({
+                              ...prev,
+                              selectedModels: prev.selectedModels.includes(model)
+                                ? prev.selectedModels.filter(m => m !== model)
+                                : [...prev.selectedModels, model],
+                            }));
+                          }}
+                          className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                            formData.selectedModels.includes(model)
+                              ? 'bg-accent text-white'
+                              : 'bg-gray-100 text-muted hover:bg-gray-200'
+                          }`}
+                        >
+                          {model}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -240,77 +290,61 @@ export default function CreateInstanceWizard() {
                 <p className="text-muted mb-4">
                   Select how you want to communicate with your AI agent
                 </p>
-                <div className="space-y-4">
-                  <label className={`card cursor-pointer ${formData.channel === 'telegram' ? 'border-primary' : 'border-transparent'}`}>
-                    <input
-                      type="radio"
-                      name="channel"
-                      value="telegram"
-                      checked={formData.channel === 'telegram'}
-                      onChange={handleInputChange}
-                      className="hidden"
-                    />
-                    <div>
-                      <h3 className="text-xl font-bold mb-2">📱 Telegram</h3>
-                      <p className="text-muted mb-4">
-                        Connect your agent via Telegram bot
-                      </p>
-                    </div>
-                  </label>
-                </div>
-
-                {formData.channel === 'telegram' && (
-                  <div className="card">
-                    <label className="block mb-2 text-sm font-semibold">
-                      Telegram Bot Token
-                    </label>
-                    <input
-                      type="text"
-                      name="telegramBotToken"
-                      value={formData.telegramBotToken}
-                      onChange={handleInputChange}
-                      placeholder="123456789:ABCdefGHIjklMNOpqrSTUvwxYZ"
-                      className="input w-full"
-                    />
-                    <p className="text-sm text-muted mt-2">
-                      Get your bot token from <a href="https://t.me/botfather" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">@BotFather</a>
-                    </p>
+                {channels.length === 0 ? (
+                  <p className="text-muted text-sm">No channels available. Contact support.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {channels.map(ch => {
+                      const icon = ch.icon || (ch.id === 'telegram' ? '📱' : ch.id === 'whatsapp' ? '💬' : ch.id === 'discord' ? '🎮' : ch.id === 'slack' ? '💼' : '📡');
+                      return (
+                        <label
+                          key={ch.id}
+                          className={`card cursor-pointer ${formData.channel === ch.id ? 'border-primary' : 'border-transparent'}`}
+                        >
+                          <input
+                            type="radio"
+                            name="channel"
+                            value={ch.id}
+                            checked={formData.channel === ch.id}
+                            onChange={() => {
+                              setFormData(prev => ({ ...prev, channel: ch.id, channelConfig: {} }));
+                              setError('');
+                            }}
+                            className="hidden"
+                          />
+                          <div>
+                            <h3 className="text-xl font-bold mb-2">{icon} {ch.name}</h3>
+                            {ch.description && <p className="text-muted">{ch.description}</p>}
+                          </div>
+                        </label>
+                      );
+                    })}
                   </div>
                 )}
 
-                <label className={`card cursor-pointer ${formData.channel === 'whatsapp' ? 'border-primary' : 'border-transparent'}`}>
-                  <input
-                    type="radio"
-                    name="channel"
-                    value="whatsapp"
-                    checked={formData.channel === 'whatsapp'}
-                    onChange={handleInputChange}
-                    className="hidden"
-                  />
-                  <div>
-                    <h3 className="text-xl font-bold mb-2">💬 WhatsApp</h3>
-                    <p className="text-muted mb-4">
-                      Connect your agent via WhatsApp
-                    </p>
-                  </div>
-                </label>
-
-                {formData.channel === 'whatsapp' && (
-                  <div className="card">
-                    <label className="block mb-2 text-sm font-semibold">
-                      Your WhatsApp Phone Number
-                    </label>
-                    <input
-                      type="text"
-                      name="phoneNumber"
-                      value={formData.phoneNumber}
-                      onChange={handleInputChange}
-                      placeholder="+15555550123"
-                      className="input w-full"
-                    />
-                    <p className="text-sm text-muted mt-2">
-                      Enter your phone number for the allowlist
-                    </p>
+                {/* Dynamic channel config fields */}
+                {channelConfigSchema.length > 0 && (
+                  <div className="card mt-4">
+                    {channelConfigSchema.map(field => (
+                      <div key={field.key} className="mb-4 last:mb-0">
+                        <label className="block mb-2 text-sm font-semibold">
+                          {field.label}
+                        </label>
+                        <input
+                          type={field.type === 'password' ? 'password' : 'text'}
+                          value={formData.channelConfig[field.key] || ''}
+                          onChange={(e) => {
+                            setFormData(prev => ({
+                              ...prev,
+                              channelConfig: { ...prev.channelConfig, [field.key]: e.target.value },
+                            }));
+                            setError('');
+                          }}
+                          placeholder={field.placeholder || ''}
+                          className="input w-full"
+                        />
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -336,24 +370,26 @@ export default function CreateInstanceWizard() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted">AI Provider:</span>
-                      <span className="capitalize">{formData.aiProvider}</span>
+                      <span>{currentAiProvider?.name || formData.aiProvider}</span>
                     </div>
+                    {formData.selectedModels.length > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-muted">Models:</span>
+                        <span>{formData.selectedModels.join(', ')}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between">
                       <span className="text-muted">Channel:</span>
-                      <span className="capitalize">{formData.channel}</span>
+                      <span>{currentChannel?.name || formData.channel}</span>
                     </div>
-                    {formData.channel === 'telegram' && (
-                      <div className="flex justify-between">
-                        <span className="text-muted">Telegram Bot:</span>
-                        <span className="font-mono text-sm">{formData.telegramBotToken.slice(0, 8)}***</span>
+                    {Object.entries(formData.channelConfig).map(([key, value]) => (
+                      <div key={key} className="flex justify-between">
+                        <span className="text-muted">{key}:</span>
+                        <span className="font-mono text-sm">
+                          {value.length > 12 ? value.slice(0, 8) + '***' : value}
+                        </span>
                       </div>
-                    )}
-                    {formData.channel === 'whatsapp' && (
-                      <div className="flex justify-between">
-                        <span className="text-muted">WhatsApp:</span>
-                        <span>{formData.phoneNumber}</span>
-                      </div>
-                    )}
+                    ))}
                   </div>
                 </div>
 
@@ -362,15 +398,11 @@ export default function CreateInstanceWizard() {
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-muted">Memory:</span>
-                      <span>512 MB</span>
+                      <span>1 GB</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted">CPU:</span>
                       <span>1 Core</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted">Gateway Port:</span>
-                      <span>18789</span>
                     </div>
                   </div>
                 </div>
@@ -378,8 +410,8 @@ export default function CreateInstanceWizard() {
 
               <div className="bg-yellow-900/30 border border-yellow-700 rounded-lg p-4">
                 <p className="text-sm">
-                  <span className="font-bold">Note:</span> This will deploy a new AI agent instance
-                  with the Starter package ($10/month). Your instance will be created in under 1 minute.
+                  <span className="font-bold">Note:</span> This will deploy a new AI agent instance.
+                  Your instance will be created in under 1 minute.
                 </p>
               </div>
             </div>

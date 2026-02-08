@@ -11,6 +11,7 @@ const navItems = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/dashboard", label: "Instances" },
   { href: "/dashboard/deposit", label: "Deposit" },
+  { href: "/dashboard/credits", label: "Credits" },
   { href: "/dashboard/create", label: "Create" },
   { href: "#", label: "Settings" },
 ];
@@ -55,7 +56,9 @@ export default function DashboardLayout({
               (item.href === "/dashboard/create" &&
                 pathname?.startsWith("/dashboard/create")) ||
               (item.href === "/dashboard/deposit" &&
-                pathname?.startsWith("/dashboard/deposit"))
+                pathname?.startsWith("/dashboard/deposit")) ||
+              (item.href === "/dashboard/credits" &&
+                pathname?.startsWith("/dashboard/credits"))
                 ? "bg-accent text-white"
                 : "bg-gray-100 text-muted hover:bg-gray-200"
             }`}
@@ -80,10 +83,12 @@ export default function DashboardLayout({
                 ? pathname?.startsWith("/dashboard/create")
                 : item.href === "/dashboard/deposit"
                   ? pathname?.startsWith("/dashboard/deposit")
-                  : item.href === "/dashboard"
-                    ? pathname === "/dashboard" ||
-                      pathname?.startsWith("/dashboard/instances/")
-                    : false;
+                  : item.href === "/dashboard/credits"
+                    ? pathname?.startsWith("/dashboard/credits")
+                    : item.href === "/dashboard"
+                      ? pathname === "/dashboard" ||
+                        pathname?.startsWith("/dashboard/instances/")
+                      : false;
             return (
               <Link
                 key={item.href + item.label}

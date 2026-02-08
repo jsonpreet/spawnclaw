@@ -2,8 +2,12 @@ import "dotenv/config";
 import express from "express";
 import { exec } from "child_process";
 import { promisify } from "util";
+import { fileURLToPath } from "url";
+import path from "path";
 
 const execAsync = promisify(exec);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 app.use(express.json());
@@ -210,6 +214,96 @@ app.get("/status/:id", authenticate, async (req, res) => {
 
 app.get("/health", (req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+app.get("/metrics", authenticate, async (req, res) => {
+  try {
+    // CPU usage
+    let cpuUsage = 0;
+    let cpuCores = 1;
+    try {
+      const { stdout: cpuCountOut } = await execAsync("grep -c ^processor /proc/cpuinfo 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1");
+      cpuCores = parseInt(cpuCountOut.trim()) || 1;
+      const { stdout: topOut } = await execAsync("top -bn1 2>/dev/null | grep 'Cpu(s)' | awk '{print $2}' || echo 0");
+      cpuUsage = parseFloat(topOut.trim()) || 0;
+    } catch { cpuUsage = 0; }
+
+    // Memory usage
+    let memUsedMb = 0, memTotalMb = 0;
+    try {
+      const { stdout: memOut } = await execAsync("free -m 2>/dev/null | awk '/^Mem:/{print $2,$3}' || echo '0 0'");
+      const [total, used] = memOut.trim().split(/\s+/).map(Number);
+      memTotalMb = total || 0;
+      memUsedMb = used || 0;
+    } catch {}
+
+    // Disk usage
+    let diskUsedGb = 0, diskTotalGb = 0;
+    try {
+      const { stdout: diskOut } = await execAsync("df -BG / 2>/dev/null | awk 'NR==2{print $2,$3}' || echo '0G 0G'");
+      const parts = diskOut.trim().replace(/G/g, "").split(/\s+/).map(Number);
+      diskTotalGb = parts[0] || 0;
+      diskUsedGb = parts[1] || 0;
+    } catch {}
+
+    // Docker containers
+    let running = 0, stopped = 0, total = 0;
+    try {
+      const { stdout: psOut } = await execAsync("docker ps -a --format '{{.State}}' 2>/dev/null || echo ''");
+      const states = psOut.trim().split("\n").filter(Boolean);
+      total = states.length;
+      running = states.filter(s => s === "running").length;
+      stopped = total - running;
+    } catch {}
+
+    // Uptime
+    let uptimeSeconds = 0;
+    try {
+      const { stdout: upOut } = await execAsync("awk '{print int($1)}' /proc/uptime 2>/dev/null || echo 0");
+      uptimeSeconds = parseInt(upOut.trim()) || 0;
+    } catch {}
+
+    res.json({
+      cpu: { usage_percent: cpuUsage, cores: cpuCores },
+      memory: { used_mb: memUsedMb, total_mb: memTotalMb, usage_percent: memTotalMb > 0 ? Math.round((memUsedMb / memTotalMb) * 1000) / 10 : 0 },
+      disk: { used_gb: diskUsedGb, total_gb: diskTotalGb, usage_percent: diskTotalGb > 0 ? Math.round((diskUsedGb / diskTotalGb) * 1000) / 10 : 0 },
+      containers: { running, stopped, total },
+      uptime_seconds: uptimeSeconds,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("Metrics error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Restart spawn-agent (PM2 will auto-restart the process)
+app.post("/restart", authenticate, (req, res) => {
+  console.log("Restart requested via API");
+  res.json({ status: "restarting", message: "Spawn agent will restart in 1 second" });
+  setTimeout(() => process.exit(0), 1000);
+});
+
+// Reinstall: git pull + npm install in spawn-agent dir, then restart
+app.post("/reinstall", authenticate, async (req, res) => {
+  try {
+    console.log("Reinstall requested via API");
+    // Find the repo root (parent of spawn-agent)
+    const repoRoot = path.resolve(__dirname, "..");
+    const { stdout: pullOut } = await execAsync(`cd ${repoRoot} && git pull`, { timeout: 60000 });
+    const { stdout: installOut } = await execAsync(`cd ${__dirname} && npm install`, { timeout: 120000 });
+    res.json({
+      status: "reinstalled",
+      pull: pullOut.trim(),
+      install: installOut.trim().slice(-300),
+      message: "Agent will restart in 1 second",
+    });
+    // Restart after sending response
+    setTimeout(() => process.exit(0), 1000);
+  } catch (error) {
+    console.error("Reinstall error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
 });
 
 app.listen(PORT, () => {

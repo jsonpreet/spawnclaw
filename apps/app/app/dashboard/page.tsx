@@ -42,8 +42,8 @@ export default function Dashboard() {
       apiClient.setToken(address!);
       const data = await apiClient.getBalance();
       if (isMountedRef.current) {
-        setBalanceUsd(data.balanceUsd);
-        setAvailableInstances(data.instances);
+        setBalanceUsd(data.balance);
+        setAvailableInstances(data.packages);
       }
     } catch (error) {
       console.error('Failed to load balance:', error);

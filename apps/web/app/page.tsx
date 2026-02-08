@@ -1,14 +1,23 @@
 "use client";
 //https://github.com/Sarai-Chinwag/spawn
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useWallet } from "@/components/WalletProvider";
 
 const DASHBOARD_URL =
   process.env.NEXT_PUBLIC_DASHBOARD_URL || "http://localhost:6701";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
 
 export default function Home() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [packages, setPackages] = useState<any[]>([]);
   const { isConnected, openAuthModal } = useWallet();
+
+  useEffect(() => {
+    fetch(`${API_URL}/api/config/instance-packages`)
+      .then(r => r.ok ? r.json() : [])
+      .then(setPackages)
+      .catch(() => {});
+  }, []);
 
   const handleGetStarted = () => {
     if (isConnected) {
@@ -447,41 +456,86 @@ export default function Home() {
             </p>
           </div>
           <div className="grid md:grid-cols-3 lg:grid-cols-4 gap-4 max-w-5xl mx-auto">
-            <div className="card relative bg-white border-2 border-highlight text-center shadow-xl shadow-highlight/5 md:col-span-2 lg:col-span-2 lg:row-span-2">
-              <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-highlight text-white text-xs font-bold rounded-full uppercase tracking-wider">
-                Starting Pack
+            {/* Dynamic packages from API */}
+            {packages.map((pkg: any) => {
+              const features = Array.isArray(pkg.features) ? pkg.features : [];
+              const isFeatured = !!pkg.is_featured;
+              return (
+                <div
+                  key={pkg.id}
+                  className={`card relative bg-white text-center ${
+                    isFeatured
+                      ? 'border-2 border-highlight shadow-xl shadow-highlight/5 md:col-span-2 lg:col-span-2 lg:row-span-2'
+                      : ''
+                  }`}
+                >
+                  {pkg.badge && (
+                    <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-highlight text-white text-xs font-bold rounded-full uppercase tracking-wider">
+                      {pkg.badge}
+                    </div>
+                  )}
+                  <h3 className="font-display font-semibold text-xl mb-2 text-dark">
+                    {pkg.name}
+                  </h3>
+                  <div className="text-4xl font-bold text-highlight mb-2">
+                    ${Number(pkg.price_usd).toFixed(0)}
+                  </div>
+                  {pkg.subtitle && (
+                    <div className="text-muted mb-6">{pkg.subtitle}</div>
+                  )}
+                  {features.length > 0 && (
+                    <ul className="text-muted space-y-3 mb-8 text-left text-sm">
+                      {features.map((f: string, i: number) => (
+                        <li key={i} className="flex items-center gap-2 font-medium">
+                          <span className="text-brand-green">&#10003;</span> {f}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <button
+                    onClick={handleGetStarted}
+                    className="btn-primary w-full shadow-highlight/20"
+                  >
+                    {pkg.button_text || 'Spawn Instance'}
+                  </button>
+                </div>
+              );
+            })}
+            {/* Fallback if no packages loaded yet */}
+            {packages.length === 0 && (
+              <div className="card relative bg-white border-2 border-highlight text-center shadow-xl shadow-highlight/5 md:col-span-2 lg:col-span-2 lg:row-span-2">
+                <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-highlight text-white text-xs font-bold rounded-full uppercase tracking-wider">
+                  Starting Pack
+                </div>
+                <h3 className="font-display font-semibold text-xl mb-2 text-dark">
+                  Starter Instance
+                </h3>
+                <div className="text-4xl font-bold text-highlight mb-2">$15</div>
+                <div className="text-muted mb-6">
+                  One-time payment per AI instance
+                </div>
+                <ul className="text-muted space-y-3 mb-8 text-left text-sm">
+                  <li className="flex items-center gap-2 font-medium">
+                    <span className="text-brand-green">&#10003;</span> 1 Dedicated Instance
+                  </li>
+                  <li className="flex items-center gap-2 font-medium">
+                    <span className="text-brand-green">&#10003;</span> Pay with $SPAWNCLAW
+                  </li>
+                  <li className="flex items-center gap-2 font-medium">
+                    <span className="text-brand-green">&#10003;</span> Telegram or WhatsApp
+                  </li>
+                  <li className="flex items-center gap-2 font-medium">
+                    <span className="text-brand-green">&#10003;</span> Standard support
+                  </li>
+                </ul>
+                <button
+                  onClick={handleGetStarted}
+                  className="btn-primary w-full shadow-highlight/20"
+                >
+                  Spawn Instance
+                </button>
               </div>
-              <h3 className="font-display font-semibold text-xl mb-2 text-dark">
-                Starter Instance
-              </h3>
-              <div className="text-4xl font-bold text-highlight mb-2">$15</div>
-              <div className="text-muted mb-6">
-                One-time payment per AI instance
-              </div>
-              <ul className="text-muted space-y-3 mb-8 text-left text-sm">
-                <li className="flex items-center gap-2 font-medium">
-                  <span className="text-brand-green">✓</span> 1 Dedicated
-                  Instance
-                </li>
-                <li className="flex items-center gap-2 font-medium">
-                  <span className="text-brand-green">✓</span> Pay with
-                  $SPAWNCLAW
-                </li>
-                <li className="flex items-center gap-2 font-medium">
-                  <span className="text-brand-green">✓</span> Telegram or
-                  WhatsApp
-                </li>
-                <li className="flex items-center gap-2 font-medium">
-                  <span className="text-brand-green">✓</span> Standard support
-                </li>
-              </ul>
-              <button
-                onClick={handleGetStarted}
-                className="btn-primary w-full shadow-highlight/20"
-              >
-                Spawn Instance
-              </button>
-            </div>
+            )}
             <div className="card bg-white p-6">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-10 h-10 rounded-lg bg-highlight/10 flex items-center justify-center text-xl">

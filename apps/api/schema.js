@@ -19,6 +19,8 @@ export const users = pgTable('users', {
   blocked_at: timestamp('blocked_at', { withTimezone: true }),
   blocked_reason: text('blocked_reason'),
   balance: numeric('balance').default('0'),
+  credits: numeric('credits').default('0'),
+  last_free_credit_at: timestamp('last_free_credit_at', { withTimezone: true }),
 });
 
 export const instances = pgTable('instances', {
@@ -108,3 +110,107 @@ export const settings = pgTable('settings', {
   value: text('value').notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 });
+
+// AI Provider configurations (admin-managed)
+export const aiProviders = pgTable('ai_providers', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  type: text('type').notNull(),
+  api_key: text('api_key').default(''),
+  enabled: integer('enabled').default(0),
+  models: text('models').default('[]'),
+  icon: text('icon').default(''),
+  description: text('description').default(''),
+  config: text('config').default('{}'),
+  priority: integer('priority').default(5),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+});
+
+// Channel configurations (admin-managed)
+export const channels = pgTable('channels', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  enabled: integer('enabled').default(0),
+  icon: text('icon').default(''),
+  description: text('description').default(''),
+  config_schema: text('config_schema').default('[]'),
+  global_config: text('global_config').default('{}'),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+});
+
+// Instance packages (admin-defined pricing tiers shown on frontend)
+export const instancePackages = pgTable('instance_packages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  badge: text('badge').default(''),
+  price_usd: numeric('price_usd').notNull(),
+  subtitle: text('subtitle').default(''),
+  features: text('features').default('[]'),
+  button_text: text('button_text').default('Spawn Instance'),
+  is_featured: integer('is_featured').default(0),
+  enabled: integer('enabled').default(1),
+  sort_order: integer('sort_order').default(0),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+});
+
+// Credit packages (admin-defined pricing)
+export const creditPackages = pgTable('credit_packages', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  price_usd: numeric('price_usd').notNull(),
+  credits: numeric('credits').notNull(),
+  description: text('description').default(''),
+  enabled: integer('enabled').default(1),
+  sort_order: integer('sort_order').default(0),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+});
+
+// Credit transaction ledger
+export const creditTransactions = pgTable('credit_transactions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  user_id: uuid('user_id')
+    .notNull()
+    .references(() => users.id),
+  type: text('type').notNull(),
+  amount: numeric('amount').notNull(),
+  description: text('description').default(''),
+  reference_id: text('reference_id'),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+}, (table) => [
+  index('credit_tx_user_id_idx').on(table.user_id),
+]);
+
+// Coupons
+export const coupons = pgTable('coupons', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  type: text('type').notNull(),
+  value: numeric('value').notNull(),
+  applies_to: text('applies_to').notNull().default('both'),
+  max_uses: integer('max_uses'),
+  used_count: integer('used_count').default(0),
+  min_purchase: numeric('min_purchase').default('0'),
+  valid_from: timestamp('valid_from', { withTimezone: true }).defaultNow(),
+  valid_until: timestamp('valid_until', { withTimezone: true }),
+  enabled: integer('enabled').default(1),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+});
+
+// Coupon redemptions
+export const couponRedemptions = pgTable('coupon_redemptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  coupon_id: uuid('coupon_id')
+    .notNull()
+    .references(() => coupons.id),
+  user_id: uuid('user_id')
+    .notNull()
+    .references(() => users.id),
+  amount_saved: numeric('amount_saved').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+}, (table) => [
+  index('coupon_redemptions_user_id_idx').on(table.user_id),
+  index('coupon_redemptions_coupon_id_idx').on(table.coupon_id),
+]);

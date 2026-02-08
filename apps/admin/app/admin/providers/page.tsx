@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { adminApi } from '@/lib/admin-api';
 import ProvisioningModal from '@/components/ProvisioningModal';
+import MetricsModal from '@/components/MetricsModal';
 
 interface ProviderForm {
   id: string;
@@ -33,6 +34,7 @@ export default function ProvidersPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [provisioningId, setProvisioningId] = useState<string | null>(null);
+  const [metricsProviderId, setMetricsProviderId] = useState<string | null>(null);
   const [provisionAfterAdd, setProvisionAfterAdd] = useState(true);
   // SSH fields for inline provisioning
   const [sshPort, setSshPort] = useState('22');
@@ -42,6 +44,8 @@ export default function ProvidersPage() {
   const [sshPrivateKey, setSshPrivateKey] = useState('');
   const [repoUrl, setRepoUrl] = useState('');
   const [githubToken, setGithubToken] = useState('');
+  const [showSshPassword, setShowSshPassword] = useState(false);
+  const [showGithubToken, setShowGithubToken] = useState(false);
 
   useEffect(() => {
     loadProviders();
@@ -168,18 +172,50 @@ export default function ProvidersPage() {
     }
   };
 
+  const restartAgent = async (id: string) => {
+    if (!confirm('Restart the spawn-agent process? Running instances will not be affected.')) return;
+    try {
+      await adminApi.restartProvider(id);
+      alert('Spawn agent is restarting. It will be back online in a few seconds.');
+    } catch (err) {
+      alert('Failed: ' + (err as Error).message);
+    }
+  };
+
+  const reinstallAgent = async (id: string) => {
+    if (!confirm('Reinstall will run git pull + npm install and restart the agent. Continue?')) return;
+    try {
+      const result = await adminApi.reinstallProvider(id);
+      alert(`Reinstall complete.\n\n${result.pull || ''}\n\nAgent is restarting.`);
+    } catch (err) {
+      alert('Failed: ' + (err as Error).message);
+    }
+  };
+
   const healthDot = (status: string) => {
     switch (status) {
-      case 'healthy': return 'bg-emerald-500';
-      case 'degraded': return 'bg-amber-500';
-      default: return 'bg-red-500';
+      case 'healthy': return 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.4)]';
+      case 'degraded': return 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.4)]';
+      case 'disabled': return 'bg-gray-400';
+      case 'unknown': return 'bg-gray-400 animate-pulse';
+      default: return 'bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.4)]';
+    }
+  };
+
+  const healthLabel = (status: string) => {
+    switch (status) {
+      case 'healthy': return 'text-emerald-400';
+      case 'degraded': return 'text-amber-400';
+      case 'disabled': return 'text-gray-500';
+      case 'unknown': return 'text-gray-500';
+      default: return 'text-red-400';
     }
   };
 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <div className="w-6 h-6 border-2 border-red-600 border-t-transparent rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-highlight border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -188,12 +224,12 @@ export default function ProvidersPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="font-display font-bold text-2xl">Providers</h1>
-          <p className="text-gray-400 text-sm mt-1">Manage your VPS Docker providers.</p>
+          <h1 className="font-display font-bold text-2xl text-dark">Providers</h1>
+          <p className="text-muted text-sm mt-1">Manage your VPS Docker providers.</p>
         </div>
         <button
           onClick={openAddForm}
-          className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors"
+          className="bg-highlight hover:bg-highlight-hover text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300"
         >
           + Add Provider
         </button>
@@ -201,14 +237,14 @@ export default function ProvidersPage() {
 
       {/* Add/Edit Form Modal */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-          <div className="bg-[#12121a] border border-[#2a2a3a] rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
-            <h2 className="font-display font-semibold text-lg mb-4">
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white border border-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
+            <h2 className="font-display font-bold text-lg text-dark mb-4">
               {editingId ? 'Edit Provider' : 'Add Provider'}
             </h2>
 
             {error && (
-              <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg p-3 mb-4">
+              <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl p-3 mb-4">
                 {error}
               </div>
             )}
@@ -216,61 +252,61 @@ export default function ProvidersPage() {
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-gray-400 block mb-1">ID</label>
+                  <label className="text-xs text-muted block mb-1">ID</label>
                   <input
                     type="text"
                     value={form.id}
                     onChange={(e) => setForm({ ...form, id: e.target.value })}
                     disabled={!!editingId}
                     placeholder="vps-us-1"
-                    className="w-full bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600 disabled:opacity-50"
+                    className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300 disabled:opacity-50"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-400 block mb-1">Name</label>
+                  <label className="text-xs text-muted block mb-1">Name</label>
                   <input
                     type="text"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="US East VPS"
-                    className="w-full bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
+                    className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-xs text-gray-400 block mb-1">VPS IP Address</label>
+                <label className="text-xs text-muted block mb-1">VPS IP Address</label>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
                     value={form.vpsIp}
                     onChange={(e) => setForm({ ...form, vpsIp: e.target.value })}
                     placeholder="167.71.0.1"
-                    className="flex-1 bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
+                    className="flex-1 bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
-                  <span className="text-xs text-gray-500 whitespace-nowrap">:4000</span>
+                  <span className="text-xs text-muted whitespace-nowrap">:4000</span>
                 </div>
                 {form.vpsIp && (
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-muted mt-1">
                     URL: http://{form.vpsIp}:4000
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="text-xs text-gray-400 block mb-1">Secret</label>
+                <label className="text-xs text-muted block mb-1">Secret</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={form.secret}
                     onChange={(e) => setForm({ ...form, secret: e.target.value })}
                     placeholder="spawn-agent secret"
-                    className="flex-1 bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
+                    className="flex-1 bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, secret: crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '').slice(0, 16) })}
-                    className="px-3 py-2 bg-[#2a2a3a] hover:bg-[#3a3a4a] text-gray-300 rounded-lg text-xs font-medium transition-colors whitespace-nowrap"
+                    className="px-4 py-3 bg-light-gray hover:bg-border text-muted rounded-xl text-xs font-medium transition-all duration-300 whitespace-nowrap"
                   >
                     Generate
                   </button>
@@ -279,30 +315,30 @@ export default function ProvidersPage() {
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="text-xs text-gray-400 block mb-1">Region</label>
+                  <label className="text-xs text-muted block mb-1">Region</label>
                   <input
                     type="text"
                     value={form.region}
                     onChange={(e) => setForm({ ...form, region: e.target.value })}
-                    className="w-full bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
+                    className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-400 block mb-1">Max Instances</label>
+                  <label className="text-xs text-muted block mb-1">Max Instances</label>
                   <input
                     type="number"
                     value={form.maxInstances}
                     onChange={(e) => setForm({ ...form, maxInstances: Number(e.target.value) })}
-                    className="w-full bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-600"
+                    className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-gray-400 block mb-1">Priority</label>
+                  <label className="text-xs text-muted block mb-1">Priority</label>
                   <input
                     type="number"
                     value={form.priority}
                     onChange={(e) => setForm({ ...form, priority: Number(e.target.value) })}
-                    className="w-full bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-600"
+                    className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
                 </div>
               </div>
@@ -310,13 +346,13 @@ export default function ProvidersPage() {
               {/* Provision toggle - only for new providers */}
               {!editingId && (
                 <>
-                  <div className="border-t border-[#2a2a3a] pt-3 mt-3">
+                  <div className="border-t border-border pt-3 mt-3">
                     <label className="flex items-center gap-3 cursor-pointer">
                       <button
                         type="button"
                         onClick={() => setProvisionAfterAdd(!provisionAfterAdd)}
                         className={`w-9 h-5 rounded-full transition-colors relative ${
-                          provisionAfterAdd ? 'bg-red-600' : 'bg-[#2a2a3a]'
+                          provisionAfterAdd ? 'bg-highlight' : 'bg-border'
                         }`}
                       >
                         <span className={`block w-3.5 h-3.5 rounded-full bg-white absolute top-[3px] transition-transform ${
@@ -324,48 +360,48 @@ export default function ProvidersPage() {
                         }`} />
                       </button>
                       <div>
-                        <span className="text-sm text-white">Auto-provision this VPS</span>
-                        <p className="text-xs text-gray-500">Install Docker, Node.js, spawn-agent via SSH after adding</p>
+                        <span className="text-sm text-dark">Auto-provision this VPS</span>
+                        <p className="text-xs text-muted">Install Docker, Node.js, spawn-agent via SSH after adding</p>
                       </div>
                     </label>
                   </div>
 
                   {provisionAfterAdd && (
-                    <div className="space-y-3 bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg p-4">
-                      <p className="text-xs text-gray-400 font-medium uppercase tracking-wider">SSH Credentials</p>
+                    <div className="space-y-3 bg-light-gray border border-border rounded-xl p-4">
+                      <p className="text-xs text-muted font-medium uppercase tracking-wider">SSH Credentials</p>
 
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="text-xs text-gray-400 block mb-1">SSH Port</label>
+                          <label className="text-xs text-muted block mb-1">SSH Port</label>
                           <input
                             type="number"
                             value={sshPort}
                             onChange={(e) => setSshPort(e.target.value)}
-                            className="w-full bg-[#12121a] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-red-600"
+                            className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                           />
                         </div>
                         <div>
-                          <label className="text-xs text-gray-400 block mb-1">Username</label>
+                          <label className="text-xs text-muted block mb-1">Username</label>
                           <input
                             type="text"
                             value={sshUsername}
                             onChange={(e) => setSshUsername(e.target.value)}
                             placeholder="root"
-                            className="w-full bg-[#12121a] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
+                            className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className="text-xs text-gray-400 block mb-1">Authentication</label>
+                        <label className="text-xs text-muted block mb-1">Authentication</label>
                         <div className="flex gap-2 mb-2">
                           <button
                             type="button"
                             onClick={() => setSshAuthMethod('password')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 ${
                               sshAuthMethod === 'password'
-                                ? 'bg-red-600 text-white'
-                                : 'bg-[#2a2a3a] text-gray-400 hover:text-white'
+                                ? 'bg-highlight text-white'
+                                : 'bg-white border border-border text-muted hover:text-dark'
                             }`}
                           >
                             Password
@@ -373,55 +409,91 @@ export default function ProvidersPage() {
                           <button
                             type="button"
                             onClick={() => setSshAuthMethod('key')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 ${
                               sshAuthMethod === 'key'
-                                ? 'bg-red-600 text-white'
-                                : 'bg-[#2a2a3a] text-gray-400 hover:text-white'
+                                ? 'bg-highlight text-white'
+                                : 'bg-white border border-border text-muted hover:text-dark'
                             }`}
                           >
                             SSH Key
                           </button>
                         </div>
                         {sshAuthMethod === 'password' ? (
-                          <input
-                            type="password"
-                            value={sshPassword}
-                            onChange={(e) => setSshPassword(e.target.value)}
-                            placeholder="SSH password"
-                            className="w-full bg-[#12121a] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
-                          />
+                          <div className="relative">
+                            <input
+                              type={showSshPassword ? 'text' : 'password'}
+                              value={sshPassword}
+                              onChange={(e) => setSshPassword(e.target.value)}
+                              placeholder="SSH password"
+                              className="w-full bg-white border border-border rounded-xl px-4 py-3 pr-10 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowSshPassword(!showSshPassword)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-dark transition-colors"
+                            >
+                              {showSshPassword ? (
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+                                </svg>
+                              ) : (
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                              )}
+                            </button>
+                          </div>
                         ) : (
                           <textarea
                             value={sshPrivateKey}
                             onChange={(e) => setSshPrivateKey(e.target.value)}
                             placeholder={"-----BEGIN OPENSSH PRIVATE KEY-----\n..."}
                             rows={4}
-                            className="w-full bg-[#12121a] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600 font-mono text-xs"
+                            className="w-full bg-white border border-border rounded-xl px-4 py-3 text-xs text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300 font-mono"
                           />
                         )}
                       </div>
 
                       <div>
-                        <label className="text-xs text-gray-400 block mb-1">Git Repo URL</label>
+                        <label className="text-xs text-muted block mb-1">Git Repo URL</label>
                         <input
                           type="text"
                           value={repoUrl}
                           onChange={(e) => setRepoUrl(e.target.value)}
                           placeholder="https://github.com/your-org/spawnclaw.git"
-                          className="w-full bg-[#12121a] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
+                          className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                         />
                       </div>
 
                       <div>
-                        <label className="text-xs text-gray-400 block mb-1">GitHub Token <span className="text-gray-500">(required for private repos)</span></label>
-                        <input
-                          type="password"
-                          value={githubToken}
-                          onChange={(e) => setGithubToken(e.target.value)}
-                          placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-                          className="w-full bg-[#12121a] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
-                        />
-                        <p className="text-xs text-gray-500 mt-1">
+                        <label className="text-xs text-muted block mb-1">GitHub Token <span className="text-muted">(required for private repos)</span></label>
+                        <div className="relative">
+                          <input
+                            type={showGithubToken ? 'text' : 'password'}
+                            value={githubToken}
+                            onChange={(e) => setGithubToken(e.target.value)}
+                            placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                            className="w-full bg-white border border-border rounded-xl px-4 py-3 pr-10 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowGithubToken(!showGithubToken)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-dark transition-colors"
+                          >
+                            {showGithubToken ? (
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+                              </svg>
+                            ) : (
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                              </svg>
+                            )}
+                          </button>
+                        </div>
+                        <p className="text-xs text-muted mt-1">
                           Generate at GitHub → Settings → Developer Settings → Personal Access Tokens → Fine-grained. Needs "Contents" read access.
                         </p>
                       </div>
@@ -434,14 +506,14 @@ export default function ProvidersPage() {
             <div className="flex justify-end gap-3 mt-6">
               <button
                 onClick={() => setShowForm(false)}
-                className="px-4 py-2 text-sm text-gray-400 hover:text-white transition-colors"
+                className="px-4 py-2 text-sm text-muted hover:text-dark transition-all duration-300"
               >
                 Cancel
               </button>
               <button
                 onClick={saveProvider}
                 disabled={saving}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+                className="bg-highlight hover:bg-highlight-hover text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300 disabled:opacity-50"
               >
                 {saving ? 'Saving...' : editingId ? 'Save Changes' : provisionAfterAdd ? 'Add & Provision' : 'Add Provider'}
               </button>
@@ -452,11 +524,11 @@ export default function ProvidersPage() {
 
       {/* Provider Cards */}
       {providers.length === 0 ? (
-        <div className="bg-[#12121a] border border-[#2a2a3a] rounded-xl p-12 text-center">
-          <p className="text-gray-400 mb-4">No providers configured yet.</p>
+        <div className="bg-white border border-border rounded-2xl p-12 text-center shadow-sm">
+          <p className="text-muted mb-4">No providers configured yet.</p>
           <button
             onClick={openAddForm}
-            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium transition-colors"
+            className="bg-highlight hover:bg-highlight-hover text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300"
           >
             Add Your First Provider
           </button>
@@ -464,56 +536,93 @@ export default function ProvidersPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {providers.map((p: any) => (
-            <div key={p.id} className="bg-[#12121a] border border-[#2a2a3a] rounded-xl p-5">
+            <div key={p.id} className="bg-white border border-border rounded-2xl p-5 shadow-sm hover:border-highlight hover:shadow-md transition-all duration-300">
               <div className="flex items-start justify-between mb-3">
                 <div className="flex items-center gap-3">
                   <div className={`w-3 h-3 rounded-full ${healthDot(p.liveStatus)}`} />
                   <div>
-                    <h3 className="font-medium">{p.name}</h3>
-                    <p className="text-xs text-gray-400 font-mono">{p.id}</p>
+                    <h3 className="font-medium text-dark">{p.name}</h3>
+                    <p className="text-xs text-muted font-mono">{p.id}</p>
                   </div>
                 </div>
                 <button
                   onClick={() => toggleEnabled(p)}
-                  className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${
+                  className={`text-xs px-2.5 py-1 rounded-md font-medium transition-all duration-300 ${
                     p.enabled
-                      ? 'bg-emerald-500/10 text-emerald-400'
-                      : 'bg-gray-500/10 text-gray-400'
+                      ? 'bg-brand-green/10 text-brand-green'
+                      : 'bg-gray-100 text-muted'
                   }`}
                 >
                   {p.enabled ? 'Enabled' : 'Disabled'}
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs mb-4">
-                <div className="text-gray-400">URL</div>
-                <div className="truncate">{p.url}</div>
-                <div className="text-gray-400">Region</div>
-                <div>{p.region}</div>
-                <div className="text-gray-400">Priority</div>
-                <div>{p.priority}</div>
-                <div className="text-gray-400">Max Instances</div>
-                <div>{p.max_instances}</div>
-                <div className="text-gray-400">Health</div>
-                <div className="capitalize">{p.liveStatus || 'unknown'}</div>
+              {/* Instance capacity bar */}
+              <div className="mb-3">
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="text-muted">Instances</span>
+                  <span className="text-dark font-medium">{p.running_instances ?? 0} / {p.max_instances}</span>
+                </div>
+                <div className="h-2 bg-light-gray rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      (p.running_instances ?? 0) >= p.max_instances ? 'bg-red-500' :
+                      (p.running_instances ?? 0) >= p.max_instances * 0.8 ? 'bg-amber-500' :
+                      'bg-brand-green'
+                    }`}
+                    style={{ width: `${Math.min(100, ((p.running_instances ?? 0) / (p.max_instances || 1)) * 100)}%` }}
+                  />
+                </div>
+                <p className="text-xs text-muted mt-1">
+                  {p.max_instances - (p.running_instances ?? 0)} available
+                </p>
               </div>
 
-              <div className="flex gap-2 border-t border-[#2a2a3a] pt-3">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs mb-4">
+                <div className="text-muted">URL</div>
+                <div className="text-dark truncate">{p.url}</div>
+                <div className="text-muted">Region</div>
+                <div className="text-dark">{p.region}</div>
+                <div className="text-muted">Priority</div>
+                <div className="text-dark">{p.priority}</div>
+                <div className="text-muted">Health</div>
+                <div className={`capitalize ${healthLabel(p.liveStatus)}`}>{p.liveStatus || 'unknown'}</div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
+                <button
+                  onClick={() => setMetricsProviderId(p.id)}
+                  className="text-xs px-3 py-1.5 rounded-md text-blue-600 hover:bg-blue-50 transition-all duration-300"
+                >
+                  Metrics
+                </button>
+                <button
+                  onClick={() => restartAgent(p.id)}
+                  className="text-xs px-3 py-1.5 rounded-md text-emerald-600 hover:bg-emerald-50 transition-all duration-300"
+                >
+                  Restart
+                </button>
+                <button
+                  onClick={() => reinstallAgent(p.id)}
+                  className="text-xs px-3 py-1.5 rounded-md text-violet-600 hover:bg-violet-50 transition-all duration-300"
+                >
+                  Reinstall
+                </button>
                 <button
                   onClick={() => setProvisioningId(p.id)}
-                  className="text-xs px-3 py-1.5 rounded-md text-amber-400 hover:bg-amber-500/10 transition-colors"
+                  className="text-xs px-3 py-1.5 rounded-md text-highlight hover:bg-highlight/5 transition-all duration-300"
                 >
                   Provision
                 </button>
                 <button
                   onClick={() => openEditForm(p)}
-                  className="text-xs px-3 py-1.5 rounded-md text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+                  className="text-xs px-3 py-1.5 rounded-md text-muted hover:text-dark hover:bg-light-gray transition-all duration-300"
                 >
                   Edit
                 </button>
                 <button
                   onClick={() => deleteProvider(p.id)}
-                  className="text-xs px-3 py-1.5 rounded-md text-red-400 hover:bg-red-500/10 transition-colors"
+                  className="text-xs px-3 py-1.5 rounded-md text-red-500 hover:bg-red-50 transition-all duration-300"
                 >
                   Delete
                 </button>
@@ -521,6 +630,15 @@ export default function ProvidersPage() {
             </div>
           ))}
         </div>
+      )}
+
+      {/* Metrics Modal */}
+      {metricsProviderId && (
+        <MetricsModal
+          providerId={metricsProviderId}
+          providerName={providers.find(p => p.id === metricsProviderId)?.name || metricsProviderId}
+          onClose={() => setMetricsProviderId(null)}
+        />
       )}
 
       {/* Provisioning Modal */}

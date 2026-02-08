@@ -6,7 +6,7 @@ config({ path: resolve(process.cwd(), existsSync(resolve(process.cwd(), '.env.lo
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { eq, and, desc, count, sum, sql } from 'drizzle-orm';
 import { Pool } from 'pg';
-import { users, instances, instancesChannels, payments, deposits, providers, settings } from './schema.js';
+import { users, instances, instancesChannels, payments, deposits, providers, settings, aiProviders, channels, creditPackages, creditTransactions, coupons, couponRedemptions, instancePackages } from './schema.js';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -313,6 +313,7 @@ export async function getAdminStats() {
   const [runningCount] = await db.select({ count: count() }).from(instances).where(eq(instances.status, 'running'));
   const [stoppedCount] = await db.select({ count: count() }).from(instances).where(eq(instances.status, 'stopped'));
   const [depositTotal] = await db.select({ total: sum(deposits.amount) }).from(deposits);
+  const [providerCount] = await db.select({ count: count() }).from(providers);
 
   return {
     totalUsers: Number(userCount?.count ?? 0),
@@ -320,5 +321,343 @@ export async function getAdminStats() {
     runningInstances: Number(runningCount?.count ?? 0),
     stoppedInstances: Number(stoppedCount?.count ?? 0),
     totalDepositsUsd: Number(depositTotal?.total ?? 0),
+    totalProviders: Number(providerCount?.count ?? 0),
   };
+}
+
+// Running instance count per provider
+export async function getRunningInstanceCountByProvider() {
+  const rows = await db
+    .select({
+      provider_id: instances.provider_id,
+      count: count(),
+    })
+    .from(instances)
+    .where(eq(instances.status, 'running'))
+    .groupBy(instances.provider_id);
+  const map = {};
+  for (const row of rows) {
+    map[row.provider_id] = Number(row.count);
+  }
+  return map;
+}
+
+// =============================================
+// AI Providers CRUD
+// =============================================
+
+export async function getAllAiProviders() {
+  return db.select().from(aiProviders).orderBy(desc(aiProviders.priority));
+}
+
+export async function getAiProviderById(id) {
+  const rows = await db.select().from(aiProviders).where(eq(aiProviders.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function insertAiProvider(row) {
+  const [result] = await db.insert(aiProviders).values(row).returning();
+  return result;
+}
+
+export async function updateAiProvider(id, updates) {
+  const [result] = await db
+    .update(aiProviders)
+    .set({ ...updates, updated_at: new Date() })
+    .where(eq(aiProviders.id, id))
+    .returning();
+  return result;
+}
+
+export async function deleteAiProvider(id) {
+  await db.delete(aiProviders).where(eq(aiProviders.id, id));
+}
+
+export async function getEnabledAiProviders() {
+  return db.select({
+    id: aiProviders.id,
+    name: aiProviders.name,
+    type: aiProviders.type,
+    models: aiProviders.models,
+    icon: aiProviders.icon,
+    description: aiProviders.description,
+    priority: aiProviders.priority,
+  }).from(aiProviders).where(eq(aiProviders.enabled, 1)).orderBy(desc(aiProviders.priority));
+}
+
+// =============================================
+// Channels CRUD
+// =============================================
+
+export async function getAllChannels() {
+  return db.select().from(channels).orderBy(channels.id);
+}
+
+export async function getChannelById(id) {
+  const rows = await db.select().from(channels).where(eq(channels.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function insertChannel(row) {
+  const [result] = await db.insert(channels).values(row).returning();
+  return result;
+}
+
+export async function updateChannel(id, updates) {
+  const [result] = await db
+    .update(channels)
+    .set({ ...updates, updated_at: new Date() })
+    .where(eq(channels.id, id))
+    .returning();
+  return result;
+}
+
+export async function deleteChannel(id) {
+  await db.delete(channels).where(eq(channels.id, id));
+}
+
+export async function getEnabledChannels() {
+  return db.select({
+    id: channels.id,
+    name: channels.name,
+    icon: channels.icon,
+    description: channels.description,
+    config_schema: channels.config_schema,
+  }).from(channels).where(eq(channels.enabled, 1)).orderBy(channels.id);
+}
+
+// =============================================
+// Credit Packages CRUD
+// =============================================
+
+export async function getAllCreditPackages() {
+  return db.select().from(creditPackages).orderBy(creditPackages.sort_order);
+}
+
+export async function getCreditPackageById(id) {
+  const rows = await db.select().from(creditPackages).where(eq(creditPackages.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function insertCreditPackage(row) {
+  const [result] = await db.insert(creditPackages).values(row).returning();
+  return result;
+}
+
+export async function updateCreditPackage(id, updates) {
+  const [result] = await db
+    .update(creditPackages)
+    .set(updates)
+    .where(eq(creditPackages.id, id))
+    .returning();
+  return result;
+}
+
+export async function deleteCreditPackage(id) {
+  await db.delete(creditPackages).where(eq(creditPackages.id, id));
+}
+
+export async function getEnabledCreditPackages() {
+  return db.select().from(creditPackages).where(eq(creditPackages.enabled, 1)).orderBy(creditPackages.sort_order);
+}
+
+// =============================================
+// Credits
+// =============================================
+
+export async function getUserCredits(userId) {
+  const rows = await db
+    .select({ credits: users.credits, last_free_credit_at: users.last_free_credit_at })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return rows[0] ? { credits: Number(rows[0].credits ?? 0), lastFreeCreditAt: rows[0].last_free_credit_at } : { credits: 0, lastFreeCreditAt: null };
+}
+
+export async function incrementUserCredits(userId, amount) {
+  const result = await db
+    .update(users)
+    .set({
+      credits: sql`COALESCE(${users.credits}, '0')::numeric + ${String(amount)}::numeric`
+    })
+    .where(eq(users.id, userId))
+    .returning({ newCredits: users.credits });
+  return Number(result[0]?.newCredits ?? 0);
+}
+
+export async function deductUserCredits(userId, amount) {
+  const result = await db.execute(sql`
+    UPDATE users
+    SET credits = credits::numeric - ${String(amount)}::numeric
+    WHERE id = ${userId}::uuid
+      AND COALESCE(credits, '0')::numeric >= ${String(amount)}::numeric
+    RETURNING credits
+  `);
+  if (result.rowCount === 0) {
+    throw new Error('Insufficient credits');
+  }
+  return Number(result.rows[0].credits);
+}
+
+export async function updateLastFreeCredit(userId) {
+  await db.update(users).set({ last_free_credit_at: new Date() }).where(eq(users.id, userId));
+}
+
+export async function insertCreditTransaction(row) {
+  const [result] = await db.insert(creditTransactions).values(row).returning();
+  return result;
+}
+
+export async function getCreditTransactionsByUser(userId, limit = 50) {
+  return db
+    .select()
+    .from(creditTransactions)
+    .where(eq(creditTransactions.user_id, userId))
+    .orderBy(desc(creditTransactions.created_at))
+    .limit(limit);
+}
+
+// =============================================
+// Coupons CRUD
+// =============================================
+
+export async function getAllCoupons() {
+  return db.select().from(coupons).orderBy(desc(coupons.created_at));
+}
+
+export async function getCouponById(id) {
+  const rows = await db.select().from(coupons).where(eq(coupons.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getCouponByCode(code) {
+  const rows = await db.select().from(coupons).where(eq(coupons.code, code.toUpperCase())).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function insertCoupon(row) {
+  const [result] = await db.insert(coupons).values({ ...row, code: row.code.toUpperCase() }).returning();
+  return result;
+}
+
+export async function updateCoupon(id, updates) {
+  if (updates.code) updates.code = updates.code.toUpperCase();
+  const [result] = await db
+    .update(coupons)
+    .set(updates)
+    .where(eq(coupons.id, id))
+    .returning();
+  return result;
+}
+
+export async function deleteCoupon(id) {
+  await db.delete(couponRedemptions).where(eq(couponRedemptions.coupon_id, id));
+  await db.delete(coupons).where(eq(coupons.id, id));
+}
+
+export async function incrementCouponUsage(id) {
+  await db
+    .update(coupons)
+    .set({ used_count: sql`COALESCE(${coupons.used_count}, 0) + 1` })
+    .where(eq(coupons.id, id));
+}
+
+export async function insertCouponRedemption(row) {
+  const [result] = await db.insert(couponRedemptions).values(row).returning();
+  return result;
+}
+
+export async function getCouponRedemptionsByUser(userId, couponId) {
+  return db
+    .select()
+    .from(couponRedemptions)
+    .where(and(eq(couponRedemptions.user_id, userId), eq(couponRedemptions.coupon_id, couponId)));
+}
+
+// =============================================
+// Instance Packages
+// =============================================
+
+export async function getAllInstancePackages() {
+  return db.select().from(instancePackages).orderBy(instancePackages.sort_order);
+}
+
+export async function getInstancePackageById(id) {
+  const rows = await db.select().from(instancePackages).where(eq(instancePackages.id, id));
+  return rows[0] || null;
+}
+
+export async function getEnabledInstancePackages() {
+  return db.select().from(instancePackages).where(eq(instancePackages.enabled, 1)).orderBy(instancePackages.sort_order);
+}
+
+export async function insertInstancePackage(data) {
+  const rows = await db.insert(instancePackages).values(data).returning();
+  return rows[0];
+}
+
+export async function updateInstancePackage(id, data) {
+  data.updated_at = new Date();
+  const rows = await db.update(instancePackages).set(data).where(eq(instancePackages.id, id)).returning();
+  return rows[0];
+}
+
+export async function deleteInstancePackage(id) {
+  return db.delete(instancePackages).where(eq(instancePackages.id, id));
+}
+
+// =============================================
+// Seed data for AI providers and channels
+// =============================================
+
+export async function seedAiProviders() {
+  const existing = await db.select({ id: aiProviders.id }).from(aiProviders).limit(1);
+  if (existing.length > 0) return false;
+
+  const defaults = [
+    { id: 'openrouter', name: 'OpenRouter', type: 'openrouter', enabled: 1, icon: '🌐', description: 'Multi-model gateway with auto-routing', models: JSON.stringify(['openrouter/auto']), priority: 10 },
+    { id: 'openai', name: 'OpenAI', type: 'openai', enabled: 0, icon: '🧠', description: 'GPT-4o, GPT-4, GPT-3.5', models: JSON.stringify(['gpt-4o', 'gpt-4-turbo', 'gpt-3.5-turbo']), priority: 8 },
+    { id: 'anthropic', name: 'Anthropic', type: 'anthropic', enabled: 0, icon: '🤖', description: 'Claude 4.5 Sonnet, Claude 4.6 Opus', models: JSON.stringify(['claude-sonnet-4-5-20250929', 'claude-opus-4-6']), priority: 9 },
+    { id: 'z-ai', name: 'Z.ai', type: 'z-ai', enabled: 0, icon: '⚡', description: 'Z.ai models', models: JSON.stringify([]), priority: 5 },
+  ];
+
+  for (const p of defaults) {
+    await db.insert(aiProviders).values(p);
+  }
+  return true;
+}
+
+export async function seedChannels() {
+  const existing = await db.select({ id: channels.id }).from(channels).limit(1);
+  if (existing.length > 0) return false;
+
+  const defaults = [
+    { id: 'telegram', name: 'Telegram', enabled: 1, icon: '📱', description: 'Telegram bot integration via BotFather', config_schema: JSON.stringify([{ key: 'TELEGRAM_BOT_TOKEN', label: 'Bot Token', type: 'password', placeholder: 'e.g. 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11', help: 'Get from @BotFather on Telegram' }]) },
+    { id: 'whatsapp', name: 'WhatsApp', enabled: 1, icon: '💬', description: 'WhatsApp via QR code authentication', config_schema: JSON.stringify([{ key: 'phoneNumber', label: 'Phone Number', type: 'text', placeholder: '+15555550123', help: 'Phone number for allowlist (QR auth happens at runtime)' }]) },
+    { id: 'discord', name: 'Discord', enabled: 0, icon: '🎮', description: 'Discord bot integration', config_schema: JSON.stringify([{ key: 'DISCORD_BOT_TOKEN', label: 'Bot Token', type: 'password', placeholder: 'Discord bot token', help: 'Get from Discord Developer Portal' }]) },
+    { id: 'slack', name: 'Slack', enabled: 0, icon: '💼', description: 'Slack app integration', config_schema: JSON.stringify([{ key: 'botToken', label: 'Bot Token', type: 'password', placeholder: 'xoxb-...', help: 'Slack Bot User OAuth Token' }, { key: 'appToken', label: 'App Token', type: 'password', placeholder: 'xapp-...', help: 'Slack App-Level Token (Socket Mode)' }]) },
+  ];
+
+  for (const c of defaults) {
+    await db.insert(channels).values(c);
+  }
+  return true;
+}
+
+export async function seedInstancePackages() {
+  const existing = await db.select({ id: instancePackages.id }).from(instancePackages).limit(1);
+  if (existing.length > 0) return false;
+
+  await db.insert(instancePackages).values({
+    name: 'Starter Instance',
+    badge: 'Starting Pack',
+    price_usd: '15',
+    subtitle: 'One-time payment per AI instance',
+    features: JSON.stringify(['1 Dedicated Instance', 'Pay with $SPAWNCLAW', 'Telegram or WhatsApp', 'Standard support']),
+    button_text: 'Spawn Instance',
+    is_featured: 1,
+    enabled: 1,
+    sort_order: 0,
+  });
+  return true;
 }

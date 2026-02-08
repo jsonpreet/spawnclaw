@@ -84,7 +84,11 @@ function execRemote(conn, cmd, { timeout = 300000 } = {}) {
 }
 
 export function getJob(providerId) {
-  return jobs.get(providerId) || null;
+  const job = jobs.get(providerId);
+  if (!job) return null;
+  // Return a clean copy without the SSH connection object (not serializable)
+  const { _conn, ...safeJob } = job;
+  return safeJob;
 }
 
 export function cancelJob(providerId) {
