@@ -14,13 +14,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN groupadd -g 1001 claw && useradd -u 1001 -g claw -m -s /bin/bash claw
 
+# Copy setup.sh first (changes rarely)
 COPY setup.sh /opt/openclaw/setup.sh
-COPY entrypoint.sh /opt/openclaw/entrypoint.sh
-
-RUN chmod +x /opt/openclaw/setup.sh /opt/openclaw/entrypoint.sh
+RUN chmod +x /opt/openclaw/setup.sh
 
 USER claw
 
-ENV PATH="/home/claw/.npm-global/bin:$PATH"
+ENV PATH="/home/claw/.npm-global/bin:/home/claw/.openclaw/bin:$PATH"
+
+# Pre-install OpenClaw during build (saves ~4 min on each container start)
+# This layer is cached unless setup.sh changes
+RUN /opt/openclaw/setup.sh
+
+# Copy entrypoint.sh last (changes more often)
+# This way, entrypoint changes don't invalidate the OpenClaw install cache
+USER root
+COPY entrypoint.sh /opt/openclaw/entrypoint.sh
+RUN chmod +x /opt/openclaw/entrypoint.sh
+USER claw
+
+EXPOSE 18789
 
 CMD ["/opt/openclaw/entrypoint.sh"]

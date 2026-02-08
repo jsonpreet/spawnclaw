@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useWallet } from '@/components/WalletProvider';
 import { apiClient, Instance } from '@/lib/api';
 import Link from 'next/link';
@@ -8,9 +8,27 @@ import Link from 'next/link';
 export default function Dashboard() {
   const { address, isConnected } = useWallet();
   const [instances, setInstances] = useState<Instance[]>([]);
-  const [balance, setBalance] = useState<number | null>(null);
-  const [packages, setPackages] = useState<number | null>(null);
+  const [balanceUsd, setBalanceUsd] = useState<number | null>(null);
+  const [availableInstances, setAvailableInstances] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [stoppingInstance, setStoppingInstance] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+
+  // Track if component is mounted for polling cleanup
+  const isMountedRef = useRef(true);
+  const pollingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (pollingTimeoutRef.current) {
+        clearTimeout(pollingTimeoutRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (isConnected && address) {
@@ -23,12 +41,16 @@ export default function Dashboard() {
     try {
       apiClient.setToken(address!);
       const data = await apiClient.getBalance();
-      setBalance(data.balance);
-      setPackages(data.packages);
+      if (isMountedRef.current) {
+        setBalanceUsd(data.balanceUsd);
+        setAvailableInstances(data.instances);
+      }
     } catch (error) {
       console.error('Failed to load balance:', error);
-      setBalance(0);
-      setPackages(0);
+      if (isMountedRef.current) {
+        setBalanceUsd(0);
+        setAvailableInstances(0);
+      }
     }
   };
 
@@ -37,6 +59,9 @@ export default function Dashboard() {
       setLoading(true);
       apiClient.setToken(address!);
       const data = await apiClient.getInstances();
+
+      if (!isMountedRef.current) return;
+
       setInstances(data);
 
       const pendingInstances = data
@@ -49,35 +74,59 @@ export default function Dashboard() {
     } catch (error) {
       console.error('Failed to load instances:', error);
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
     }
   };
 
-  const pollInstances = async (ids: string[]) => {
-    if (ids.length === 0) return;
-    await new Promise((resolve) => setTimeout(resolve, 3000));
-    try {
-      await Promise.all(ids.map((id) => apiClient.getInstanceStatus(id)));
-      const currentInstances = await apiClient.getInstances();
-      setInstances(currentInstances);
-      const stillPending = currentInstances
-        .filter((i) => i.status === 'pending' || i.status === 'initializing')
-        .map((i) => i.id);
-      if (stillPending.length > 0) pollInstances(stillPending);
-    } catch (error) {
-      console.error('Polling error:', error);
-    }
-  };
+  const pollInstances = useCallback(async (ids: string[]) => {
+    if (ids.length === 0 || !isMountedRef.current) return;
+
+    pollingTimeoutRef.current = setTimeout(async () => {
+      if (!isMountedRef.current) return;
+
+      try {
+        await Promise.all(ids.map((id) => apiClient.getInstanceStatus(id)));
+        const currentInstances = await apiClient.getInstances();
+
+        if (!isMountedRef.current) return;
+
+        setInstances(currentInstances);
+        const stillPending = currentInstances
+          .filter((i) => i.status === 'pending' || i.status === 'initializing')
+          .map((i) => i.id);
+        if (stillPending.length > 0) pollInstances(stillPending);
+      } catch (error) {
+        console.error('Polling error:', error);
+      }
+    }, 3000);
+  }, []);
 
   const stopInstance = async (id: string) => {
     if (!confirm('Are you sure you want to stop this instance?')) return;
     try {
+      setStoppingInstance(id);
       await apiClient.stopInstance(id);
       await loadInstances();
     } catch (error) {
       alert('Failed to stop instance: ' + (error as Error).message);
+    } finally {
+      setStoppingInstance(null);
     }
   };
+
+  // Filter instances based on search and status
+  const filteredInstances = instances.filter((instance) => {
+    const matchesSearch = searchQuery === '' ||
+      instance.activator.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      instance.channel.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      instance.id.toLowerCase().includes(searchQuery.toLowerCase());
+
+    const matchesStatus = statusFilter === 'all' || instance.status === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
 
   const running = instances.filter((i) => i.status === 'running').length;
   const stopped = instances.filter((i) => i.status === 'stopped').length;
@@ -118,16 +167,16 @@ export default function Dashboard() {
         <div>
           <h1 className="heading-display text-2xl md:text-3xl mb-1">Command Center</h1>
           <p className="text-muted">Your daily dashboard. Manage AI agent instances and monitor status.</p>
-          {packages !== null && (
+          {balanceUsd !== null && (
             <p className="text-sm text-muted mt-2">
-              {packages} package{packages !== 1 ? 's' : ''} available
+              Balance: ${balanceUsd.toFixed(2)} ({availableInstances} instance{availableInstances !== 1 ? 's' : ''} available)
             </p>
           )}
         </div>
         <div className="flex items-center gap-3 flex-shrink-0">
-          {packages !== null && packages < 1 && (
+          {availableInstances !== null && availableInstances < 1 && (
             <Link href="/dashboard/deposit" className="btn-secondary text-sm">
-              Deposit Tokens
+              Deposit $SPAWNCLAW
             </Link>
           )}
           <Link href="/dashboard/create" className="btn-primary">
@@ -164,9 +213,21 @@ export default function Dashboard() {
             <input
               type="text"
               placeholder="Search..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               className="input text-sm max-w-[200px]"
             />
-            <button className="btn-secondary text-sm">Filter</button>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="input text-sm"
+            >
+              <option value="all">All Status</option>
+              <option value="running">Running</option>
+              <option value="stopped">Stopped</option>
+              <option value="pending">Pending</option>
+              <option value="error">Error</option>
+            </select>
           </div>
         </div>
 
@@ -183,9 +244,13 @@ export default function Dashboard() {
               Create Your First Instance
             </Link>
           </div>
+        ) : filteredInstances.length === 0 ? (
+          <div className="text-center py-8">
+            <p className="text-muted">No instances match your search criteria.</p>
+          </div>
         ) : (
           <div className="space-y-0 divide-y divide-border">
-            {instances.map((instance) => (
+            {filteredInstances.map((instance) => (
               <div
                 key={instance.id}
                 className="flex items-center justify-between py-4 hover:bg-gray-50 -mx-6 px-6 transition-colors"
@@ -212,9 +277,17 @@ export default function Dashboard() {
                   {instance.status === 'running' && (
                     <button
                       onClick={() => stopInstance(instance.id)}
-                      className="btn-danger text-sm"
+                      disabled={stoppingInstance === instance.id}
+                      className="btn-danger text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Stop
+                      {stoppingInstance === instance.id ? (
+                        <span className="flex items-center gap-2">
+                          <span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
+                          Stopping...
+                        </span>
+                      ) : (
+                        'Stop'
+                      )}
                     </button>
                   )}
                 </div>

@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "PORT=3002 node --watch index.js",
+    "dev": "PORT=6702 node --watch index.js",
     "init-db": "node init-db.js",
     "db:push": "drizzle-kit push",
     "clean": "rm -rf node_modules"
@@ -29,6 +29,7 @@
     "drizzle-orm": "^0.45.1",
     "express": "^5.2.1",
     "pg": "^8.18.0",
+    "ssh2": "^1.17.0",
     "uuid": "^13.0.0"
   }
 }

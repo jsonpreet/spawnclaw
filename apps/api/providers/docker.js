@@ -69,15 +69,11 @@ export class DockerProvider extends ComputeProviderInterface {
     const {
       instanceId,
       tgToken,
-      anthropicApiKey,
-      openaiApiKey,
-      geminiApiKey,
-      zaiApiKey,
-      aiGatewayApiKey,
-      memory = '512m',
+      openrouterApiKeys,  // Comma-separated keys for rotation
+      openrouterApiKey,   // Single key fallback
+      model = 'openrouter/auto',  // AI model selection
+      memory = '1g',
       cpus = '1',
-      gatewayPort = 18789,
-      gatewayBind = '0.0.0.0',
       whatsappPhone,
       installDaemon = 'false'
     } = config;
@@ -87,21 +83,21 @@ export class DockerProvider extends ComputeProviderInterface {
     }
 
     // Build spawn agent payload
+    // Port is allocated by spawn-agent automatically
     const payload = {
       instanceId,
       memory,
       cpus,
-      gatewayPort,
-      gatewayBind,
-      installDaemon
+      installDaemon,
+      model
     };
 
-    // Add AI provider key (only one should be set)
-    if (anthropicApiKey) payload.anthropicApiKey = anthropicApiKey;
-    else if (openaiApiKey) payload.openaiApiKey = openaiApiKey;
-    else if (geminiApiKey) payload.geminiApiKey = geminiApiKey;
-    else if (zaiApiKey) payload.zaiApiKey = zaiApiKey;
-    else if (aiGatewayApiKey) payload.aiGatewayApiKey = aiGatewayApiKey;
+    // Add OpenRouter API key(s)
+    if (openrouterApiKeys) {
+      payload.openrouterApiKeys = openrouterApiKeys;
+    } else if (openrouterApiKey) {
+      payload.openrouterApiKey = openrouterApiKey;
+    }
 
     // Add channel configuration
     if (tgToken) payload.tgToken = tgToken;

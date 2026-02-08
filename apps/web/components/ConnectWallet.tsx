@@ -1,11 +1,13 @@
-'use client';
+"use client";
 
-import { useWallet } from './WalletProvider';
+import { useWallet } from "./WalletProvider";
 
-const DASHBOARD_URL = process.env.NEXT_PUBLIC_DASHBOARD_URL || 'http://localhost:3001';
+const DASHBOARD_URL =
+  process.env.NEXT_PUBLIC_DASHBOARD_URL || "http://localhost:6701";
 
 export function ConnectWallet() {
-  const { address, isConnected, connect, disconnect, isConnecting } = useWallet();
+  const { address, isConnected, connect, disconnect, isConnecting } =
+    useWallet();
 
   if (isConnected && address) {
     return (
@@ -38,7 +40,7 @@ export function ConnectWallet() {
       disabled={isConnecting}
       className="btn-primary text-sm font-bold px-6"
     >
-      {isConnecting ? 'Connecting...' : 'Connect Wallet'}
+      {isConnecting ? "Connecting..." : "Connect Wallet"}
     </button>
   );
 }

@@ -146,7 +146,7 @@ export class APIClient {
     return response.json();
   }
 
-  async getBalance(): Promise<{ balance: number; packages: number }> {
+  async getBalance(): Promise<{ balanceUsd: number; instances: number; instanceCostUsd: number }> {
     const response = await fetch(`${this.baseUrl}/api/balance`, {
       headers: this.getHeaders(),
     });
@@ -163,10 +163,26 @@ export class APIClient {
     return response.json();
   }
 
+  async getPricing(): Promise<{
+    instanceCostUsd: number;
+    token: string;
+    chains: {
+      base: { tokenAddress: string; tokenPriceUsd: number; tokensPerInstance: number; decimals: number } | null;
+      solana: { tokenAddress: string; tokenPriceUsd: number; tokensPerInstance: number; decimals: number } | null;
+    };
+  }> {
+    const response = await fetch(`${this.baseUrl}/api/pricing`);
+    if (!response.ok) throw new Error('Failed to fetch pricing');
+    return response.json();
+  }
+
   async verifyDeposit(chain: 'base' | 'solana', txHash: string): Promise<{
-    balance: number;
-    packages: number;
-    credited: number;
+    balanceUsd: number;
+    instances: number;
+    creditedUsd: number;
+    tokenAmount?: number;
+    tokenPriceUsd?: number;
+    instancesFromDeposit?: number;
     alreadyCredited?: boolean;
   }> {
     const response = await fetch(`${this.baseUrl}/api/deposits/verify`, {

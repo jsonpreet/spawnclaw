@@ -43,13 +43,15 @@ export async function verifyBaseDeposit(txHash, userWallet, treasuryList, tokenA
     const fromAddr = log.topics[1] ? normalizeEvmAddress('0x' + log.topics[1].slice(-40)) : '';
     const toAddr = log.topics[2] ? normalizeEvmAddress('0x' + log.topics[2].slice(-40)) : '';
     if (fromAddr !== user || !treasuries.has(toAddr)) continue;
-    const valueHex = log.data && log.data.startsWith('0x') ? log.data.slice(2) : log.data || '0';
-    totalAmount += BigInt(valueHex || '0');
+    // Parse hex value properly - handle both with and without 0x prefix
+    const valueHex = log.data && log.data.startsWith('0x') ? log.data : '0x' + (log.data || '0');
+    totalAmount += BigInt(valueHex);
   }
   if (totalAmount === 0n) {
     throw new Error('No valid transfer to treasury from your wallet in this transaction');
   }
-  return { amount: Number(totalAmount) };
+  // Return as BigInt to preserve precision - price-service.js handles conversion
+  return { amount: totalAmount };
 }
 
 /**
@@ -80,7 +82,7 @@ export async function verifySolanaDeposit(txHash, userWallet, treasuryList, toke
     ...(tx.meta.innerInstructions || []).flatMap((i) => i.instructions),
   ];
 
-  let totalAmount = 0;
+  let totalAmount = 0n;
   for (const ix of instructions) {
     const parsed = ix.parsed;
     if (!parsed || parsed.type !== 'transfer' || parsed.program !== 'spl-token') continue;
@@ -111,10 +113,11 @@ export async function verifySolanaDeposit(txHash, userWallet, treasuryList, toke
       continue;
     }
     const amount = info.amount ?? info.tokenAmount?.amount;
-    if (amount != null) totalAmount += Number(amount);
+    if (amount != null) totalAmount += BigInt(amount);
   }
-  if (totalAmount <= 0) {
+  if (totalAmount <= 0n) {
     throw new Error('No valid SPL token transfer to treasury from your wallet in this transaction');
   }
+  // Return as BigInt to preserve precision - price-service.js handles conversion
   return { amount: totalAmount };
 }

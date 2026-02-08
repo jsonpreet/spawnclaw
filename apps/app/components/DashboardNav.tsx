@@ -1,19 +1,20 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useWallet } from './WalletProvider';
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useWallet } from "./WalletProvider";
 
-const LANDING_URL = process.env.NEXT_PUBLIC_LANDING_URL || 'http://localhost:3000';
+const LANDING_URL =
+  process.env.NEXT_PUBLIC_LANDING_URL || "http://localhost:6700";
 
 export function DashboardNav() {
   const pathname = usePathname();
   const { address, disconnect } = useWallet();
 
   const navItems = [
-    { href: '/dashboard', label: 'Dashboard' },
-    { href: '/dashboard/create', label: 'Create Instance' },
-    { href: '/dashboard/deposit', label: 'Deposit' },
+    { href: "/dashboard", label: "Dashboard" },
+    { href: "/dashboard/create", label: "Create Instance" },
+    { href: "/dashboard/deposit", label: "Deposit" },
   ];
 
   return (
@@ -33,8 +34,8 @@ export function DashboardNav() {
                   href={item.href}
                   className={`text-sm font-medium transition-colors ${
                     pathname === item.href
-                      ? 'text-accent'
-                      : 'text-muted hover:text-dark'
+                      ? "text-accent"
+                      : "text-muted hover:text-dark"
                   }`}
                 >
                   {item.label}

@@ -1,46 +1,116 @@
 @import "tailwindcss";
 
+:root {
+  /* Brand Colors */
+  --color-primary: #F76F08;
+  --color-primary-hover: #C73E02;
+  --color-primary-light: rgba(199, 128, 40, 0.1);
+
+  /* Secondary Brand Colors */
+  --color-secondary: #48926b;
+  --color-secondary-hover: #3d7d5a;
+  --color-secondary-light: rgba(72, 146, 107, 0.1);
+
+  /* Background & Surface */
+  --color-background: #f9f8f7;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f9f8f7;
+
+  /* Text Colors */
+  --color-text-primary: #1c1917;
+  --color-text-secondary: #78716c;
+  --color-text-muted: #78716c;
+
+  /* Border Colors */
+  --color-border: #e7e5e4;
+  --color-border-highlight: #F76F08;
+
+  /* Semantic Colors */
+  --color-success: #48926b;
+  --color-warning: #F76F08;
+  --color-error: #dc2626;
+  --color-info: #3b82f6;
+
+  /* Typography */
+  --font-display: var(--font-syne), system-ui, sans-serif;
+  --font-body: var(--font-dm-sans), system-ui, sans-serif;
+
+  /* Gradients */
+  --gradient-gray-white: linear-gradient(to bottom, #f9f8f7, #ffffff);
+  --gradient-white-gray: linear-gradient(to bottom, #ffffff, #f9f8f7);
+}
+
 @theme {
-  /* New Color Palette */
-  --color-light-gray: #F9F8F7;
-  --color-highlight: #C78028;
-  --color-highlight-hover: #b07020;
-  --color-brand-green: #48926B;
+  /* New Color Palette - Legacy aliases for compatibility */
+  --color-light-gray: #f9f8f7;
+  --color-highlight: #F76F08;
+  --color-highlight-hover: #C73E02;
+  --color-brand-green: #48926b;
   --color-brand-green-hover: #3d7d5a;
-  
+
   /* Layout Colors */
-  --color-surface: #FFFFFF;
-  --color-surface-alt: #F9F8F7;
-  --color-dark: #1C1917;
-  --color-muted: #78716C;
-  --color-border: #E7E5E4;
-  --color-border-highlight: #C78028;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f9f8f7;
+  --color-dark: #1c1917;
+  --color-muted: #78716c;
+  --color-border: #e7e5e4;
+  --color-border-highlight: #F76F08;
 
   --font-display: var(--font-syne), system-ui, sans-serif;
   --font-body: var(--font-dm-sans), system-ui, sans-serif;
 
-  --background-image-gradient-gray: linear-gradient(to bottom, #F9F8F7, #FFFFFF);
-  --background-image-gradient-white: linear-gradient(to bottom, #FFFFFF, #F9F8F7);
+  --background-image-gradient-gray: linear-gradient(
+    to bottom,
+    #f9f8f7,
+    #ffffff
+  );
+  --background-image-gradient-white: linear-gradient(
+    to bottom,
+    #ffffff,
+    #f9f8f7
+  );
 
   /* Animation Utilities */
   @keyframes float {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-20px); }
+    0%,
+    100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-20px);
+    }
   }
 
   @keyframes pulse-soft {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.8; transform: scale(1.05); }
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.8;
+      transform: scale(1.05);
+    }
   }
 
   @keyframes slide-up {
-    from { opacity: 0; transform: translateY(30px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   @keyframes rotate-slow {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
   }
 }
 
@@ -114,14 +184,27 @@
   }
 
   .hero-grid {
-    background-image: radial-gradient(circle at 1px 1px, var(--color-border) 1px, transparent 0);
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      var(--color-border) 1px,
+      transparent 0
+    );
     background-size: 32px 32px;
   }
 
   .hero-mesh {
-    background: radial-gradient(at 20% 20%, rgba(199, 128, 40, 0.08) 0px, transparent 40%),
-                radial-gradient(at 80% 10%, rgba(72, 146, 107, 0.06) 0px, transparent 40%),
-                radial-gradient(at 50% 90%, rgba(199, 128, 40, 0.05) 0px, transparent 50%);
+    background:
+      radial-gradient(
+        at 20% 20%,
+        rgba(199, 128, 40, 0.08) 0px,
+        transparent 40%
+      ),
+      radial-gradient(
+        at 80% 10%,
+        rgba(72, 146, 107, 0.06) 0px,
+        transparent 40%
+      ),
+      radial-gradient(at 50% 90%, rgba(199, 128, 40, 0.05) 0px, transparent 50%);
   }
 
   .tracking-tightest {

@@ -10,10 +10,28 @@ app.use(express.json());
 
 const SECRET = process.env.SPAWNCLAW_SECRET;
 const PORT = process.env.PORT || 4000;
+const GATEWAY_PORT_START = parseInt(process.env.GATEWAY_PORT_START) || 18790;
+const GATEWAY_PORT_END = parseInt(process.env.GATEWAY_PORT_END) || 18850;
 
 if (!SECRET) {
   console.error("ERROR: SPAWNCLAW_SECRET environment variable is required");
   process.exit(1);
+}
+
+// Port allocator - tracks used ports and assigns unique ones per instance
+const usedPorts = new Map(); // instanceId -> port
+
+function allocatePort() {
+  for (let port = GATEWAY_PORT_START; port <= GATEWAY_PORT_END; port++) {
+    if (![...usedPorts.values()].includes(port)) {
+      return port;
+    }
+  }
+  throw new Error(`No available ports in range ${GATEWAY_PORT_START}-${GATEWAY_PORT_END}`);
+}
+
+function releasePort(instanceId) {
+  usedPorts.delete(instanceId);
 }
 
 // Sanitize input to prevent shell injection
@@ -21,6 +39,22 @@ function sanitizeInput(input) {
   if (typeof input !== 'string') return '';
   // Only allow alphanumeric, dash, underscore for IDs
   return input.replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+// Sanitize memory value (e.g., "512m", "1g")
+function sanitizeMemory(input) {
+  if (typeof input !== 'string') return '512m';
+  // Only allow digits and m/g suffix
+  const match = input.match(/^(\d+)(m|g)$/i);
+  return match ? `${match[1]}${match[2].toLowerCase()}` : '512m';
+}
+
+// Sanitize CPU value (e.g., "1", "0.5", "2")
+function sanitizeCpus(input) {
+  if (typeof input !== 'string') return '1';
+  // Only allow digits and optional decimal
+  const match = input.match(/^(\d+(?:\.\d+)?)$/);
+  return match ? match[1] : '1';
 }
 
 // Escape shell arguments for environment variables
@@ -52,13 +86,9 @@ app.post("/spawn", authenticate, async (req, res) => {
       tgToken,
       memory = "512m",
       cpus = "1",
-      anthropicApiKey,
-      openaiApiKey,
-      geminiApiKey,
-      zaiApiKey,
-      aiGatewayApiKey,
-      gatewayPort = "18789",
-      gatewayBind = "0.0.0.0",
+      openrouterApiKeys,  // Comma-separated keys for rotation
+      openrouterApiKey,   // Single key fallback
+      model = "openrouter/auto",  // Default to cheapest model
       whatsappPhone,
       installDaemon = "false"
     } = req.body;
@@ -73,28 +103,36 @@ app.post("/spawn", authenticate, async (req, res) => {
     }
 
     const safeInstanceId = sanitizeInput(instanceId);
-    const safeMemory = sanitizeInput(memory) || "512m";
-    const safeCpus = sanitizeInput(cpus) || "1";
-    const safePort = sanitizeInput(gatewayPort) || "18789";
-    const safeBind = gatewayBind === "0.0.0.0" ? "0.0.0.0" : sanitizeInput(gatewayBind);
+    const safeMemory = sanitizeMemory(memory);
+    const safeCpus = sanitizeCpus(cpus);
+
+    // Allocate a unique port for this instance
+    const assignedPort = allocatePort();
 
     // Build environment variables safely
     const envVars = [];
 
     if (tgToken) envVars.push(`-e TG_BOT_TOKEN=${escapeShellArg(tgToken)}`);
-    if (anthropicApiKey) envVars.push(`-e ANTHROPIC_API_KEY=${escapeShellArg(anthropicApiKey)}`);
-    if (openaiApiKey) envVars.push(`-e OPENAI_API_KEY=${escapeShellArg(openaiApiKey)}`);
-    if (geminiApiKey) envVars.push(`-e GEMINI_API_KEY=${escapeShellArg(geminiApiKey)}`);
-    if (zaiApiKey) envVars.push(`-e ZAI_API_KEY=${escapeShellArg(zaiApiKey)}`);
-    if (aiGatewayApiKey) envVars.push(`-e AI_GATEWAY_API_KEY=${escapeShellArg(aiGatewayApiKey)}`);
-    envVars.push(`-e GATEWAY_PORT=${escapeShellArg(safePort)}`);
-    envVars.push(`-e GATEWAY_BIND=${escapeShellArg(safeBind)}`);
+
+    // OpenRouter API key(s) - support rotation via comma-separated keys
+    if (openrouterApiKeys) {
+      envVars.push(`-e OPENROUTER_API_KEYS=${escapeShellArg(openrouterApiKeys)}`);
+    } else if (openrouterApiKey) {
+      envVars.push(`-e OPENROUTER_API_KEY=${escapeShellArg(openrouterApiKey)}`);
+    }
+
+    // Model selection (default: openrouter/auto for cheapest)
+    envVars.push(`-e OPENROUTER_MODEL=${escapeShellArg(model)}`);
+
+    // Each instance gets its own unique gateway port
+    envVars.push(`-e GATEWAY_PORT=${assignedPort}`);
     if (whatsappPhone) envVars.push(`-e WHATSAPP_PHONE=${escapeShellArg(whatsappPhone)}`);
     envVars.push(`-e INSTALL_DAEMON=${escapeShellArg(installDaemon)}`);
 
+    // Map host port directly to the same container port (1:1 mapping)
     const dockerCmd = `docker run -d --name ${safeInstanceId} \
       --memory=${safeMemory} --cpus=${safeCpus} \
-      -p ${safePort}:${safePort} \
+      -p ${assignedPort}:${assignedPort} \
       ${envVars.join(' ')} \
       spawnclaw-runtime`;
 
@@ -104,12 +142,16 @@ app.post("/spawn", authenticate, async (req, res) => {
       console.error("Docker stderr:", stderr);
     }
 
+    const containerId = stdout.trim();
+    usedPorts.set(safeInstanceId, assignedPort);
+    console.log(`Instance ${safeInstanceId} -> port ${assignedPort}`);
+
     res.json({
       status: "running",
       instanceId: safeInstanceId,
-      containerId: stdout.trim(),
-      gatewayPort: safePort,
-      gatewayEndpoint: `ws://${safeBind}:${safePort}`
+      containerId,
+      gatewayPort: String(assignedPort),
+      gatewayEndpoint: `ws://0.0.0.0:${assignedPort}`
     });
   } catch (error) {
     console.error("Spawn error:", error.message);
@@ -133,6 +175,7 @@ app.post("/stop", authenticate, async (req, res) => {
 
     await execAsync(`docker stop ${safeId}`);
     await execAsync(`docker rm ${safeId}`);
+    releasePort(safeId);
 
     res.json({ status: "stopped", instanceId: safeId });
   } catch (error) {

@@ -5,6 +5,7 @@ import {
   timestamp,
   integer,
   numeric,
+  index,
 } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
@@ -40,7 +41,11 @@ export const instances = pgTable('instances', {
   provider_instance_id: text('provider_instance_id'),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow(),
-});
+}, (table) => [
+  index('instances_user_id_idx').on(table.user_id),
+  index('instances_status_idx').on(table.status),
+  index('instances_provider_id_idx').on(table.provider_id),
+]);
 
 export const instancesChannels = pgTable('instances_channels', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -62,7 +67,10 @@ export const deposits = pgTable('deposits', {
   from_address: text('from_address').notNull(),
   amount: numeric('amount').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
-});
+}, (table) => [
+  index('deposits_user_id_idx').on(table.user_id),
+  index('deposits_from_address_idx').on(table.from_address),
+]);
 
 export const payments = pgTable('payments', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -75,4 +83,28 @@ export const payments = pgTable('payments', {
   external_id: text('external_id'),
   package_type: text('package_type'),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+}, (table) => [
+  index('payments_user_id_idx').on(table.user_id),
+  index('payments_status_idx').on(table.status),
+]);
+
+export const providers = pgTable('providers', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  type: text('type').notNull().default('docker'),
+  url: text('url').notNull(),
+  secret: text('secret').notNull(),
+  region: text('region').default('default'),
+  max_instances: integer('max_instances').default(50),
+  priority: integer('priority').default(5),
+  cost_per_hour: numeric('cost_per_hour').default('0.01'),
+  enabled: integer('enabled').default(1),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow(),
+});
+
+export const settings = pgTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 });

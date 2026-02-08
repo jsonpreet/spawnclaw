@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
 
 export interface Instance {
   id: string;
@@ -37,32 +37,32 @@ export class APIClient {
 
   setToken(token: string) {
     this.token = token;
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('authToken', token);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("authToken", token);
     }
   }
 
   getToken(): string | null {
-    if (!this.token && typeof window !== 'undefined') {
-      this.token = localStorage.getItem('authToken');
+    if (!this.token && typeof window !== "undefined") {
+      this.token = localStorage.getItem("authToken");
     }
     return this.token;
   }
 
   clearToken() {
     this.token = null;
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('authToken');
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("authToken");
     }
   }
 
   private getHeaders(): HeadersInit {
     const headers: HeadersInit = {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
     };
 
     if (this.getToken()) {
-      headers['Authorization'] = `Bearer ${this.getToken()}`;
+      headers["Authorization"] = `Bearer ${this.getToken()}`;
     }
 
     return headers;
@@ -74,7 +74,7 @@ export class APIClient {
     });
 
     if (!response.ok) {
-      throw new Error('Failed to fetch instances');
+      throw new Error("Failed to fetch instances");
     }
 
     return response.json();
@@ -86,49 +86,57 @@ export class APIClient {
     });
 
     if (!response.ok) {
-      throw new Error('Failed to fetch instance');
+      throw new Error("Failed to fetch instance");
     }
 
     return response.json();
   }
 
-  async createInstance(data: CreateInstanceRequest): Promise<CreateInstanceResponse> {
+  async createInstance(
+    data: CreateInstanceRequest,
+  ): Promise<CreateInstanceResponse> {
     const response = await fetch(`${API_URL}/api/instances/create`, {
-      method: 'POST',
+      method: "POST",
       headers: this.getHeaders(),
       body: JSON.stringify(data),
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: 'Failed to create instance' }));
-      throw new Error(error.error || 'Failed to create instance');
+      const error = await response
+        .json()
+        .catch(() => ({ error: "Failed to create instance" }));
+      throw new Error(error.error || "Failed to create instance");
     }
 
     return response.json();
   }
 
-  async stopInstance(id: string): Promise<{ instanceId: string; status: string; stoppedAt: string }> {
+  async stopInstance(
+    id: string,
+  ): Promise<{ instanceId: string; status: string; stoppedAt: string }> {
     const response = await fetch(`${API_URL}/api/instances/${id}/stop`, {
-      method: 'POST',
+      method: "POST",
       headers: this.getHeaders(),
     });
 
     if (!response.ok) {
       const error = await response.json();
-      throw new Error(error.error || 'Failed to stop instance');
+      throw new Error(error.error || "Failed to stop instance");
     }
 
     return response.json();
   }
 
-  async getInstanceStatus(id: string): Promise<{ instanceId: string; status: string; lastChecked: string }> {
+  async getInstanceStatus(
+    id: string,
+  ): Promise<{ instanceId: string; status: string; lastChecked: string }> {
     const response = await fetch(`${API_URL}/api/instances/${id}/status`, {
-      method: 'POST',
+      method: "POST",
       headers: this.getHeaders(),
     });
 
     if (!response.ok) {
-      throw new Error('Failed to fetch instance status');
+      throw new Error("Failed to fetch instance status");
     }
 
     return response.json();
@@ -145,31 +153,34 @@ export class APIClient {
     });
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to fetch balance');
+      throw new Error(err.error || "Failed to fetch balance");
     }
     return response.json();
   }
 
   async getTreasury(): Promise<{ base: string[]; solana: string[] }> {
     const response = await fetch(`${API_URL}/api/treasury`);
-    if (!response.ok) throw new Error('Failed to fetch treasury');
+    if (!response.ok) throw new Error("Failed to fetch treasury");
     return response.json();
   }
 
-  async verifyDeposit(chain: 'base' | 'solana', txHash: string): Promise<{
+  async verifyDeposit(
+    chain: "base" | "solana",
+    txHash: string,
+  ): Promise<{
     balance: number;
     packages: number;
     credited: number;
     alreadyCredited?: boolean;
   }> {
     const response = await fetch(`${API_URL}/api/deposits/verify`, {
-      method: 'POST',
+      method: "POST",
       headers: this.getHeaders(),
       body: JSON.stringify({ chain, txHash: txHash.trim() }),
     });
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || 'Verification failed');
+      throw new Error(err.error || "Verification failed");
     }
     return response.json();
   }

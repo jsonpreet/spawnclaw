@@ -4,9 +4,9 @@ import { resolve } from 'path';
 config({ path: resolve(process.cwd(), existsSync(resolve(process.cwd(), '.env.local')) ? '.env.local' : '.env') });
 
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { eq, and, desc, count } from 'drizzle-orm';
+import { eq, and, desc, count, sum, sql } from 'drizzle-orm';
 import { Pool } from 'pg';
-import { users, instances, instancesChannels, payments, deposits } from './schema.js';
+import { users, instances, instancesChannels, payments, deposits, providers, settings } from './schema.js';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -149,17 +149,51 @@ export async function insertDeposit(row) {
   await db.insert(deposits).values(row);
 }
 
+/**
+ * Atomically increment user balance using SQL to prevent race conditions
+ */
 export async function incrementUserBalance(userId, amount) {
-  const current = await db.select({ balance: users.balance }).from(users).where(eq(users.id, userId)).limit(1);
-  const prev = current[0] ? Number(current[0].balance ?? 0) : 0;
-  await db.update(users).set({ balance: String(prev + amount) }).where(eq(users.id, userId));
+  // Use atomic SQL UPDATE to prevent race conditions
+  const result = await db
+    .update(users)
+    .set({
+      balance: sql`COALESCE(${users.balance}, '0')::numeric + ${String(amount)}::numeric`
+    })
+    .where(eq(users.id, userId))
+    .returning({ newBalance: users.balance });
+
+  if (result.length === 0) {
+    throw new Error('User not found');
+  }
+
+  return Number(result[0].newBalance);
 }
 
+/**
+ * Atomically deduct user balance with check for sufficient funds
+ * Uses row-level locking to prevent race conditions
+ */
 export async function deductUserBalance(userId, amount) {
-  const current = await db.select({ balance: users.balance }).from(users).where(eq(users.id, userId)).limit(1);
-  const prev = current[0] ? Number(current[0].balance ?? 0) : 0;
-  if (prev < amount) throw new Error('Insufficient balance');
-  await db.update(users).set({ balance: String(prev - amount) }).where(eq(users.id, userId));
+  // First, check and deduct atomically using a CTE with FOR UPDATE
+  const result = await db.execute(sql`
+    UPDATE users
+    SET balance = balance::numeric - ${String(amount)}::numeric
+    WHERE id = ${userId}::uuid
+      AND COALESCE(balance, '0')::numeric >= ${String(amount)}::numeric
+    RETURNING balance
+  `);
+
+  if (result.rowCount === 0) {
+    // Either user doesn't exist or insufficient balance
+    const user = await db.select({ balance: users.balance }).from(users).where(eq(users.id, userId)).limit(1);
+    if (user.length === 0) {
+      throw new Error('User not found');
+    }
+    const currentBalance = Number(user[0].balance ?? 0);
+    throw new Error(`Insufficient balance. Current: $${currentBalance.toFixed(2)}, Required: $${amount.toFixed(2)}`);
+  }
+
+  return Number(result.rows[0].balance);
 }
 
 export async function ensureUserByWallet(walletAddress) {
@@ -167,4 +201,124 @@ export async function ensureUserByWallet(walletAddress) {
   if (existing[0]) return existing[0];
   const [user] = await db.insert(users).values({ wallet_address: walletAddress }).returning();
   return user;
+}
+
+// =============================================
+// Provider CRUD
+// =============================================
+
+export async function getAllProviders() {
+  return db.select().from(providers).orderBy(desc(providers.priority));
+}
+
+export async function getProviderById(id) {
+  const rows = await db.select().from(providers).where(eq(providers.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function insertProvider(row) {
+  const [result] = await db.insert(providers).values(row).returning();
+  return result;
+}
+
+export async function updateProvider(id, updates) {
+  const [result] = await db
+    .update(providers)
+    .set({ ...updates, updated_at: new Date() })
+    .where(eq(providers.id, id))
+    .returning();
+  return result;
+}
+
+export async function deleteProvider(id) {
+  await db.delete(providers).where(eq(providers.id, id));
+}
+
+// =============================================
+// Settings CRUD
+// =============================================
+
+export async function getAllSettings() {
+  return db.select().from(settings);
+}
+
+export async function getSetting(key) {
+  const rows = await db.select().from(settings).where(eq(settings.key, key)).limit(1);
+  return rows[0]?.value ?? null;
+}
+
+export async function upsertSetting(key, value) {
+  await db
+    .insert(settings)
+    .values({ key, value, updated_at: new Date() })
+    .onConflictDoUpdate({
+      target: settings.key,
+      set: { value, updated_at: new Date() },
+    });
+}
+
+// =============================================
+// Admin queries
+// =============================================
+
+export async function getAllUsers() {
+  const rows = await db
+    .select({
+      id: users.id,
+      wallet_address: users.wallet_address,
+      balance: users.balance,
+      blocked_at: users.blocked_at,
+      blocked_reason: users.blocked_reason,
+      created_at: users.created_at,
+      instance_count: sql`(SELECT COUNT(*) FROM instances WHERE instances.user_id = ${users.id})`.as('instance_count'),
+    })
+    .from(users)
+    .orderBy(desc(users.created_at));
+  return rows;
+}
+
+export async function getAllInstances() {
+  return db
+    .select({
+      id: instances.id,
+      user_id: instances.user_id,
+      wallet_address: users.wallet_address,
+      activator: instances.activator,
+      channel: instances.channel,
+      channel_config: instances.channel_config,
+      selected_models: instances.selected_models,
+      status: instances.status,
+      memory: instances.memory,
+      cpus: instances.cpus,
+      provider_id: instances.provider_id,
+      server_ip: instances.server_ip,
+      gateway_endpoint: instances.gateway_endpoint,
+      container_id: instances.container_id,
+      created_at: instances.created_at,
+      updated_at: instances.updated_at,
+    })
+    .from(instances)
+    .leftJoin(users, eq(instances.user_id, users.id))
+    .orderBy(desc(instances.created_at));
+}
+
+export async function getInstanceById(id) {
+  const rows = await db.select().from(instances).where(eq(instances.id, id)).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getAdminStats() {
+  const [userCount] = await db.select({ count: count() }).from(users);
+  const [instanceCount] = await db.select({ count: count() }).from(instances);
+  const [runningCount] = await db.select({ count: count() }).from(instances).where(eq(instances.status, 'running'));
+  const [stoppedCount] = await db.select({ count: count() }).from(instances).where(eq(instances.status, 'stopped'));
+  const [depositTotal] = await db.select({ total: sum(deposits.amount) }).from(deposits);
+
+  return {
+    totalUsers: Number(userCount?.count ?? 0),
+    totalInstances: Number(instanceCount?.count ?? 0),
+    runningInstances: Number(runningCount?.count ?? 0),
+    stoppedInstances: Number(stoppedCount?.count ?? 0),
+    totalDepositsUsd: Number(depositTotal?.total ?? 0),
+  };
 }

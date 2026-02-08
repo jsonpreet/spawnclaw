@@ -1,10 +1,11 @@
-'use client';
+"use client";
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useWallet } from '@/components/WalletProvider';
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useWallet } from "@/components/WalletProvider";
 
-const LANDING_URL = process.env.NEXT_PUBLIC_LANDING_URL || 'http://localhost:3000';
+const LANDING_URL =
+  process.env.NEXT_PUBLIC_LANDING_URL || "http://localhost:6700";
 
 export default function Home() {
   const router = useRouter();
@@ -12,7 +13,7 @@ export default function Home() {
 
   useEffect(() => {
     if (isConnected) {
-      router.push('/dashboard');
+      router.push("/dashboard");
     } else {
       // Redirect to landing page if not connected
       window.location.href = LANDING_URL;
