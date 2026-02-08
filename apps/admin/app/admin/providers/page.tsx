@@ -41,6 +41,7 @@ export default function ProvidersPage() {
   const [sshPassword, setSshPassword] = useState('');
   const [sshPrivateKey, setSshPrivateKey] = useState('');
   const [repoUrl, setRepoUrl] = useState('');
+  const [githubToken, setGithubToken] = useState('');
 
   useEffect(() => {
     loadProviders();
@@ -68,6 +69,7 @@ export default function ProvidersPage() {
     setSshPassword('');
     setSshPrivateKey('');
     setRepoUrl('');
+    setGithubToken('');
     setShowForm(true);
   };
 
@@ -400,14 +402,28 @@ export default function ProvidersPage() {
                       </div>
 
                       <div>
-                        <label className="text-xs text-gray-400 block mb-1">Git Repo URL <span className="text-gray-500">(optional)</span></label>
+                        <label className="text-xs text-gray-400 block mb-1">Git Repo URL</label>
                         <input
                           type="text"
                           value={repoUrl}
                           onChange={(e) => setRepoUrl(e.target.value)}
-                          placeholder="https://github.com/spawnclaw/spawnclaw.git"
+                          placeholder="https://github.com/your-org/spawnclaw.git"
                           className="w-full bg-[#12121a] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
                         />
+                      </div>
+
+                      <div>
+                        <label className="text-xs text-gray-400 block mb-1">GitHub Token <span className="text-gray-500">(required for private repos)</span></label>
+                        <input
+                          type="password"
+                          value={githubToken}
+                          onChange={(e) => setGithubToken(e.target.value)}
+                          placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                          className="w-full bg-[#12121a] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
+                        />
+                        <p className="text-xs text-gray-500 mt-1">
+                          Generate at GitHub → Settings → Developer Settings → Personal Access Tokens → Fine-grained. Needs "Contents" read access.
+                        </p>
                       </div>
                     </div>
                   )}
@@ -521,6 +537,7 @@ export default function ProvidersPage() {
               password: sshAuthMethod === 'password' ? sshPassword : undefined,
               privateKey: sshAuthMethod === 'key' ? sshPrivateKey : undefined,
               repoUrl: repoUrl || undefined,
+              githubToken: githubToken || undefined,
             } : undefined
           }
           onClose={() => {

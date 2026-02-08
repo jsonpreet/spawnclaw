@@ -116,6 +116,7 @@ class AdminAPI {
   async provisionProvider(id: string, sshConfig: {
     host: string; port?: number; username?: string;
     password?: string; privateKey?: string; repoUrl?: string;
+    githubToken?: string;
   }): Promise<{ status: string }> {
     return this.request(`/api/admin/providers/${id}/provision`, {
       method: 'POST',

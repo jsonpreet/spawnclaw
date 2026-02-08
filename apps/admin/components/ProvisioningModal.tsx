@@ -10,6 +10,7 @@ interface SshConfig {
   password?: string;
   privateKey?: string;
   repoUrl?: string;
+  githubToken?: string;
 }
 
 interface ProvisioningModalProps {
@@ -54,6 +55,7 @@ export default function ProvisioningModal({ providerId, providerUrl, initialSsh,
   const [password, setPassword] = useState(initialSsh?.password || '');
   const [privateKey, setPrivateKey] = useState(initialSsh?.privateKey || '');
   const [repoUrl, setRepoUrl] = useState(initialSsh?.repoUrl || '');
+  const [githubToken, setGithubToken] = useState(initialSsh?.githubToken || '');
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
   const [job, setJob] = useState<ProvisioningJob | null>(null);
@@ -87,6 +89,7 @@ export default function ProvisioningModal({ providerId, providerUrl, initialSsh,
       if (initialSsh.password) sshConfig.password = initialSsh.password;
       if (initialSsh.privateKey) sshConfig.privateKey = initialSsh.privateKey;
       if (initialSsh.repoUrl) sshConfig.repoUrl = initialSsh.repoUrl;
+      if (initialSsh.githubToken) sshConfig.githubToken = initialSsh.githubToken;
 
       await adminApi.provisionProvider(providerId, sshConfig);
       startStreaming();
@@ -126,6 +129,9 @@ export default function ProvisioningModal({ providerId, providerUrl, initialSsh,
       }
       if (repoUrl) {
         sshConfig.repoUrl = repoUrl;
+      }
+      if (githubToken) {
+        sshConfig.githubToken = githubToken;
       }
 
       await adminApi.provisionProvider(providerId, sshConfig);
@@ -285,14 +291,28 @@ export default function ProvisioningModal({ providerId, providerUrl, initialSsh,
               </div>
 
               <div>
-                <label className="text-xs text-gray-400 block mb-1">Git Repo URL <span className="text-gray-500">(optional)</span></label>
+                <label className="text-xs text-gray-400 block mb-1">Git Repo URL</label>
                 <input
                   type="text"
                   value={repoUrl}
                   onChange={(e) => setRepoUrl(e.target.value)}
-                  placeholder="https://github.com/spawnclaw/spawnclaw.git"
+                  placeholder="https://github.com/your-org/spawnclaw.git"
                   className="w-full bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
                 />
+              </div>
+
+              <div>
+                <label className="text-xs text-gray-400 block mb-1">GitHub Token <span className="text-gray-500">(required for private repos)</span></label>
+                <input
+                  type="password"
+                  value={githubToken}
+                  onChange={(e) => setGithubToken(e.target.value)}
+                  placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                  className="w-full bg-[#0a0a0f] border border-[#2a2a3a] rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-red-600"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  GitHub → Settings → Developer Settings → Personal Access Tokens. Needs "Contents" read access.
+                </p>
               </div>
             </div>
 

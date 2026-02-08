@@ -794,7 +794,7 @@ app.put("/api/admin/settings", requireAdminWallet, async (req, res) => {
 
 app.post("/api/admin/providers/:id/provision", requireAdminWallet, async (req, res) => {
   const { id } = req.params;
-  const { host, port, username, password, privateKey, repoUrl } = req.body;
+  const { host, port, username, password, privateKey, repoUrl, githubToken } = req.body;
   if (!host) {
     return res.status(400).json({ error: "host is required" });
   }
@@ -805,11 +805,25 @@ app.post("/api/admin/providers/:id/provision", requireAdminWallet, async (req, r
     const provider = await getProviderById(id);
     if (!provider) return res.status(404).json({ error: "Provider not found" });
 
+    // Build authenticated git URL if GitHub token provided
+    let finalRepoUrl = repoUrl;
+    if (githubToken && repoUrl) {
+      try {
+        const parsed = new URL(repoUrl);
+        parsed.username = githubToken;
+        parsed.password = 'x-oauth-basic';
+        finalRepoUrl = parsed.toString();
+      } catch {
+        // If URL parsing fails, embed token directly
+        finalRepoUrl = repoUrl.replace('https://', `https://${githubToken}@`);
+      }
+    }
+
     const result = await provisioner.startProvisioning(
       id,
       { host, port: port || 22, username: username || "root", password, privateKey },
       provider.secret,
-      repoUrl,
+      finalRepoUrl,
     );
     res.json(result);
   } catch (error) {
