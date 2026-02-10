@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { adminApi } from "@/lib/admin-api";
 import ProvisioningModal from "@/components/ProvisioningModal";
 import MetricsModal from "@/components/MetricsModal";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 interface ProviderForm {
   id: string;
@@ -51,6 +52,25 @@ export default function ProvidersPage() {
   const [showSshPassword, setShowSshPassword] = useState(false);
   const [showGithubToken, setShowGithubToken] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    variant?: "default" | "danger";
+    showCancel: boolean;
+    onConfirm: () => void;
+    loading?: boolean;
+  }>({
+    open: false,
+    title: "",
+    message: "",
+    showCancel: true,
+    onConfirm: () => {},
+  });
+
+  const closeDialog = () => setDialog((d) => ({ ...d, open: false }));
 
   useEffect(() => {
     loadProviders();
@@ -163,14 +183,32 @@ export default function ProvidersPage() {
     }
   };
 
-  const deleteProvider = async (id: string) => {
-    if (!confirm(`Delete provider "${id}"? This cannot be undone.`)) return;
-    try {
-      await adminApi.deleteProvider(id);
-      await loadProviders();
-    } catch (err) {
-      alert("Failed: " + (err as Error).message);
-    }
+  const deleteProvider = (id: string) => {
+    setDialog({
+      open: true,
+      title: "Delete provider",
+      message: `Delete provider "${id}"? This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+      showCancel: true,
+      onConfirm: () => {
+        (async () => {
+          try {
+            await adminApi.deleteProvider(id);
+            await loadProviders();
+          } catch (err) {
+            setDialog((d) => ({
+              ...d,
+              open: true,
+              title: "Error",
+              message: "Failed: " + (err as Error).message,
+              showCancel: false,
+              onConfirm: closeDialog,
+            }));
+          }
+        })();
+      },
+    });
   };
 
   const toggleEnabled = async (p: any) => {
@@ -178,25 +216,50 @@ export default function ProvidersPage() {
       await adminApi.toggleProvider(p.id, !p.enabled);
       await loadProviders();
     } catch (err) {
-      alert("Failed: " + (err as Error).message);
+      setDialog({
+        open: true,
+        title: "Error",
+        message: "Failed: " + (err as Error).message,
+        showCancel: false,
+        onConfirm: closeDialog,
+      });
     }
   };
 
-  const restartAgent = async (id: string) => {
-    if (
-      !confirm(
+  const restartAgent = (id: string) => {
+    setDialog({
+      open: true,
+      title: "Restart spawn-agent",
+      message:
         "Restart the spawn-agent process? Running instances will not be affected.",
-      )
-    )
-      return;
-    try {
-      await adminApi.restartProvider(id);
-      alert(
-        "Spawn agent is restarting. It will be back online in a few seconds.",
-      );
-    } catch (err) {
-      alert("Failed: " + (err as Error).message);
-    }
+      confirmLabel: "Restart",
+      showCancel: true,
+      onConfirm: () => {
+        (async () => {
+          try {
+            await adminApi.restartProvider(id);
+            setDialog((d) => ({
+              ...d,
+              open: true,
+              title: "Restarting",
+              message:
+                "Spawn agent is restarting. It will be back online in a few seconds.",
+              showCancel: false,
+              onConfirm: closeDialog,
+            }));
+          } catch (err) {
+            setDialog((d) => ({
+              ...d,
+              open: true,
+              title: "Error",
+              message: "Failed: " + (err as Error).message,
+              showCancel: false,
+              onConfirm: closeDialog,
+            }));
+          }
+        })();
+      },
+    });
   };
 
   const reinstallAgent = async (id: string) => {
@@ -209,24 +272,43 @@ export default function ProvidersPage() {
     setProvisioningId(id);
   };
 
-  const updateServer = async (id: string) => {
-    if (
-      !confirm(
+  const updateServer = (id: string) => {
+    setDialog({
+      open: true,
+      title: "Update server",
+      message:
         "Update this server? This will run git pull and restart the API and spawn-agent. The server may be briefly unavailable.",
-      )
-    )
-      return;
-    setUpdatingId(id);
-    try {
-      await adminApi.updateProvider(id);
-      alert(
-        "Update started. The server is pulling latest code and restarting. It may be back in 10–30 seconds.",
-      );
-    } catch (err) {
-      alert("Failed: " + (err as Error).message);
-    } finally {
-      setUpdatingId(null);
-    }
+      confirmLabel: "Update",
+      showCancel: true,
+      onConfirm: () => {
+        setUpdatingId(id);
+        (async () => {
+          try {
+            await adminApi.updateProvider(id);
+            setUpdatingId(null);
+            setDialog((d) => ({
+              ...d,
+              open: true,
+              title: "Update started",
+              message:
+                "The server is pulling latest code and restarting. It may be back in 10–30 seconds.",
+              showCancel: false,
+              onConfirm: closeDialog,
+            }));
+          } catch (err) {
+            setUpdatingId(null);
+            setDialog((d) => ({
+              ...d,
+              open: true,
+              title: "Error",
+              message: "Failed: " + (err as Error).message,
+              showCancel: false,
+              onConfirm: closeDialog,
+            }));
+          }
+        })();
+      },
+    });
   };
 
   const healthDot = (status: string) => {
@@ -860,6 +942,19 @@ export default function ProvidersPage() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={dialog.open}
+        onClose={closeDialog}
+        title={dialog.title}
+        message={dialog.message}
+        confirmLabel={dialog.confirmLabel}
+        cancelLabel={dialog.cancelLabel}
+        variant={dialog.variant}
+        showCancel={dialog.showCancel}
+        onConfirm={dialog.onConfirm}
+        loading={dialog.loading}
+      />
     </div>
   );
 }

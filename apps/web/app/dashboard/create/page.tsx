@@ -502,7 +502,10 @@ export default function CreateInstanceWizard() {
                       slack: "💼",
                     };
                     const icon = ch.icon || icons[ch.id] || "💬";
-                    const isEnabled = ch.id === "telegram" || ch.id === "whatsapp" || ch.id === "slack";
+                    const isEnabled =
+                      ch.id === "telegram" ||
+                      ch.id === "whatsapp" ||
+                      ch.id === "slack";
                     const isDisabled = !isEnabled;
                     return (
                       <button
@@ -691,8 +694,9 @@ export default function CreateInstanceWizard() {
                         QR Code Setup Required
                       </h4>
                       <p className="text-xs text-blue-700">
-                        After creating the instance, you'll scan a QR code to link WhatsApp.
-                        Go to instance details → WhatsApp tab to generate the QR code.
+                        After creating the instance, you'll scan a QR code to
+                        link WhatsApp. Go to instance details → WhatsApp tab to
+                        generate the QR code.
                       </p>
                     </div>
                   </div>
@@ -872,8 +876,6 @@ export default function CreateInstanceWizard() {
                         </span>
                       </div>
                     )}
-                      </span>
-                    </div>
                     <div className="border-t border-border" />
                     <div className="flex items-center justify-between">
                       <span className="text-muted">Provider</span>
