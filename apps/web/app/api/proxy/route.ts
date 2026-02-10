@@ -50,19 +50,33 @@ export async function GET(request: NextRequest) {
       headers,
     });
 
-    const data = await response.json();
+    const contentType = response.headers.get("content-type") ?? "";
+    let data: unknown;
+    try {
+      data = contentType.includes("application/json")
+        ? await response.json()
+        : { error: await response.text() || "Non-JSON response" };
+    } catch {
+      data = { error: "Invalid response from upstream" };
+    }
 
     if (!response.ok) {
-      return NextResponse.json(data, { status: response.status });
+      return NextResponse.json(
+        typeof data === "object" && data !== null && "error" in data
+          ? data
+          : { error: "Upstream error", data },
+        { status: response.status },
+      );
     }
 
     return NextResponse.json(data);
   } catch (error) {
-    console.error("Proxy error:", error);
+    const message = (error as Error).message;
+    console.error("Proxy GET error:", message);
     return NextResponse.json(
       {
         error: "Failed to proxy request",
-        details: (error as Error).message,
+        details: message,
       },
       { status: 500 },
     );
@@ -110,20 +124,31 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify(body),
     });
 
-    const data = await response.json();
+    const contentType = response.headers.get("content-type") ?? "";
+    let data: unknown;
+    try {
+      data = contentType.includes("application/json")
+        ? await response.json()
+        : { error: await response.text() || "Non-JSON response" };
+    } catch {
+      data = { error: "Invalid response from upstream" };
+    }
 
     if (!response.ok) {
-      return NextResponse.json(data, { status: response.status });
+      return NextResponse.json(
+        typeof data === "object" && data !== null && "error" in data
+          ? data
+          : { error: "Upstream error", data },
+        { status: response.status },
+      );
     }
 
     return NextResponse.json(data);
   } catch (error) {
-    console.error("Proxy error:", error);
+    const message = (error as Error).message;
+    console.error("Proxy POST error:", message);
     return NextResponse.json(
-      {
-        error: "Failed to proxy request",
-        details: (error as Error).message,
-      },
+      { error: "Failed to proxy request", details: message },
       { status: 500 },
     );
   }

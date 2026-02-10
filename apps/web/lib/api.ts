@@ -311,8 +311,13 @@ export class APIClient {
       },
     );
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to fetch pairing requests");
+      const err = await response.json().catch(() => ({})) as {
+        error?: string;
+        details?: string;
+      };
+      const msg =
+        err.details || err.error || "Failed to fetch pairing requests";
+      throw new Error(msg);
     }
     return response.json();
   }
@@ -331,8 +336,11 @@ export class APIClient {
       },
     );
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to approve pairing");
+      const err = await response.json().catch(() => ({})) as {
+        error?: string;
+        details?: string;
+      };
+      throw new Error(err.details || err.error || "Failed to approve pairing");
     }
     return response.json();
   }
@@ -342,8 +350,11 @@ export class APIClient {
       headers: this.getSpawnAgentHeaders(),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to fetch QR code");
+      const err = await response.json().catch(() => ({})) as {
+        error?: string;
+        details?: string;
+      };
+      throw new Error(err.details || err.error || "Failed to fetch QR code");
     }
     return response.json();
   }
@@ -358,8 +369,11 @@ export class APIClient {
       body: JSON.stringify({ force }),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to generate QR code");
+      const err = await response.json().catch(() => ({})) as {
+        error?: string;
+        details?: string;
+      };
+      throw new Error(err.details || err.error || "Failed to generate QR code");
     }
     return response.json();
   }
@@ -372,8 +386,13 @@ export class APIClient {
       },
     );
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to fetch WhatsApp status");
+      const err = await response.json().catch(() => ({})) as {
+        error?: string;
+        details?: string;
+      };
+      throw new Error(
+        err.details || err.error || "Failed to fetch WhatsApp status",
+      );
     }
     return response.json();
   }
@@ -383,8 +402,13 @@ export class APIClient {
       headers: this.getSpawnAgentHeaders(),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to fetch analytics summary");
+      const err = await response.json().catch(() => ({})) as {
+        error?: string;
+        details?: string;
+      };
+      throw new Error(
+        err.details || err.error || "Failed to fetch analytics summary",
+      );
     }
     return response.json();
   }
@@ -394,8 +418,13 @@ export class APIClient {
       headers: this.getSpawnAgentHeaders(),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to fetch instance analytics");
+      const err = await response.json().catch(() => ({})) as {
+        error?: string;
+        details?: string;
+      };
+      throw new Error(
+        err.details || err.error || "Failed to fetch instance analytics",
+      );
     }
     return response.json();
   }
