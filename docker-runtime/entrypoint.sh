@@ -83,7 +83,7 @@ if [ -n "$TG_BOT_TOKEN" ]; then
   export TELEGRAM_BOT_TOKEN="$TG_BOT_TOKEN"
   CONFIG_FILE="$HOME/.openclaw/openclaw.json"
 
-  # Write token into config (OpenClaw: "config first, env fallback") and credentials file
+  # Write token and enable Telegram plugin (OpenClaw requires plugins.entries.telegram.enabled=true)
   if [ -f "$CONFIG_FILE" ]; then
     CRED_DIR="$HOME/.openclaw/credentials/telegram"
     mkdir -p "$CRED_DIR"
@@ -97,6 +97,11 @@ if [ -n "$TG_BOT_TOKEN" ]; then
       config.channels.telegram = config.channels.telegram || {};
       config.channels.telegram.enabled = true;
       config.channels.telegram.botToken = token;
+      config.plugins = config.plugins || {};
+      config.plugins.entries = config.plugins.entries || {};
+      config.plugins.entries.telegram = { ...config.plugins.entries.telegram, enabled: true };
+      config.plugins.allow = Array.isArray(config.plugins.allow) ? config.plugins.allow : [];
+      if (!config.plugins.allow.includes('telegram')) config.plugins.allow.push('telegram');
       fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
     "
   fi
