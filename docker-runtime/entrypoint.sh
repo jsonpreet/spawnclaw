@@ -81,17 +81,23 @@ fi
 if [ -n "$TG_BOT_TOKEN" ]; then
   echo "Configuring Telegram channel..."
   export TELEGRAM_BOT_TOKEN="$TG_BOT_TOKEN"
-  
-  # Ensure Telegram is enabled in config
   CONFIG_FILE="$HOME/.openclaw/openclaw.json"
+
+  # Write token into config (OpenClaw: "config first, env fallback") and credentials file
   if [ -f "$CONFIG_FILE" ]; then
-    node -e "
+    CRED_DIR="$HOME/.openclaw/credentials/telegram"
+    mkdir -p "$CRED_DIR"
+    printf '%s' "$TG_BOT_TOKEN" > "$CRED_DIR/bot-token"
+    TG_TOKEN="$TG_BOT_TOKEN" CONFIG_PATH="$CONFIG_FILE" node -e "
       const fs = require('fs');
-      const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
+      const token = process.env.TG_TOKEN || '';
+      const configPath = process.env.CONFIG_PATH || '';
+      const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
       config.channels = config.channels || {};
       config.channels.telegram = config.channels.telegram || {};
       config.channels.telegram.enabled = true;
-      fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
+      config.channels.telegram.botToken = token;
+      fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
     "
   fi
   
