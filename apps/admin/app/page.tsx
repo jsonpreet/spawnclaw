@@ -1,16 +1,17 @@
-'use client';
+"use client";
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useWallet } from '@/components/WalletProvider';
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useWallet } from "@/components/WalletProvider";
 
 export default function AdminLogin() {
   const router = useRouter();
-  const { isConnected, isAdmin, connect, isConnecting, address, disconnect } = useWallet();
+  const { isConnected, isAdmin, connect, isConnecting, address, disconnect } =
+    useWallet();
 
   useEffect(() => {
     if (isConnected && isAdmin === true) {
-      router.push('/admin');
+      router.push("/admin");
     }
   }, [isConnected, isAdmin, router]);
 
@@ -18,9 +19,12 @@ export default function AdminLogin() {
     <div className="min-h-screen flex items-center justify-center px-4 bg-light-gray">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="font-display font-bold text-3xl tracking-tight text-dark">
-            Spawn<span className="text-highlight">Claw</span>
-          </h1>
+          <div className="flex items-center justify-center gap-2 mb-2">
+            <img src="/logo.png" alt="SpawnClaw Logo" className="w-10 h-10" />
+            <h1 className="font-display font-bold text-3xl tracking-tight text-dark">
+              Spawn<span className="text-highlight">Claw</span>
+            </h1>
+          </div>
           <p className="text-muted text-sm mt-2">Admin Panel</p>
         </div>
 
@@ -35,7 +39,7 @@ export default function AdminLogin() {
                 disabled={isConnecting}
                 className="w-full py-3 px-4 bg-highlight hover:bg-highlight-hover text-white rounded-full font-bold text-sm transition-all duration-300 disabled:opacity-50"
               >
-                {isConnecting ? 'Connecting...' : 'Connect Wallet'}
+                {isConnecting ? "Connecting..." : "Connect Wallet"}
               </button>
             </>
           ) : isAdmin === null ? (
@@ -55,7 +59,8 @@ export default function AdminLogin() {
               </div>
               <p className="text-sm text-red-500 mb-1">Access Denied</p>
               <p className="text-xs text-muted mb-4">
-                {address?.slice(0, 6)}...{address?.slice(-4)} is not an admin wallet.
+                {address?.slice(0, 6)}...{address?.slice(-4)} is not an admin
+                wallet.
               </p>
               <button
                 onClick={disconnect}

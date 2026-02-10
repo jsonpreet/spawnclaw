@@ -13,7 +13,16 @@ class AdminAPI {
 
   private headers(): HeadersInit {
     const h: HeadersInit = { 'Content-Type': 'application/json' };
-    if (this.token) h['Authorization'] = `Bearer ${this.token}`;
+    // Prefer Dynamic JWT over manually set token
+    let token = this.token;
+    try {
+      const { getAuthToken } = require('@dynamic-labs/sdk-react-core');
+      const dynamicToken = getAuthToken();
+      if (dynamicToken) token = dynamicToken;
+    } catch {
+      // Not in Dynamic context
+    }
+    if (token) h['Authorization'] = `Bearer ${token}`;
     return h;
   }
 
@@ -237,6 +246,11 @@ class AdminAPI {
 
   async deleteInstancePackage(id: string): Promise<any> {
     return this.request(`/api/admin/instance-packages/${id}`, { method: 'DELETE' });
+  }
+
+  // Billing
+  async getBilling(): Promise<any[]> {
+    return this.request('/api/admin/billing');
   }
 
   // Provider Metrics

@@ -183,6 +183,46 @@ export const creditTransactions = pgTable('credit_transactions', {
   index('credit_tx_user_id_idx').on(table.user_id),
 ]);
 
+// OpenRouter provisioned keys (per-instance)
+export const openrouterKeys = pgTable('openrouter_keys', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  user_id: uuid('user_id')
+    .notNull()
+    .references(() => users.id),
+  instance_id: uuid('instance_id')
+    .references(() => instances.id),
+  key_hash: text('key_hash').notNull().unique(),
+  key_name: text('key_name').notNull(),
+  limit_usd: numeric('limit_usd'),
+  usage_usd: numeric('usage_usd').default('0'),
+  last_synced_at: timestamp('last_synced_at', { withTimezone: true }),
+  status: text('status').default('active'),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+}, (table) => [
+  index('or_keys_user_id_idx').on(table.user_id),
+  index('or_keys_instance_id_idx').on(table.instance_id),
+  index('or_keys_status_idx').on(table.status),
+]);
+
+// AI usage records (per-sync usage log)
+export const aiUsageRecords = pgTable('ai_usage_records', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  user_id: uuid('user_id')
+    .notNull()
+    .references(() => users.id),
+  instance_id: uuid('instance_id')
+    .references(() => instances.id),
+  openrouter_key_hash: text('openrouter_key_hash'),
+  cost_usd: numeric('cost_usd').notNull(),
+  credits_deducted: numeric('credits_deducted').notNull(),
+  description: text('description').default(''),
+  created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
+}, (table) => [
+  index('ai_usage_user_id_idx').on(table.user_id),
+  index('ai_usage_instance_id_idx').on(table.instance_id),
+  index('ai_usage_created_at_idx').on(table.created_at),
+]);
+
 // Coupons
 export const coupons = pgTable('coupons', {
   id: uuid('id').primaryKey().defaultRandom(),

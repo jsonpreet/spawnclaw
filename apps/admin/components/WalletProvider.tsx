@@ -1,68 +1,55 @@
 'use client';
 
-import React, { useState, useEffect, ReactNode } from 'react';
+import React, { useState, useEffect, useCallback, ReactNode } from 'react';
 import { WalletContext } from './WalletContext';
 import { adminApi } from '@/lib/admin-api';
+import {
+  useDynamicContext,
+  useIsLoggedIn,
+  getAuthToken,
+} from '@dynamic-labs/sdk-react-core';
 
 export function WalletProvider({ children }: { children: ReactNode }) {
-  const [address, setAddress] = useState<string | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
-  const [isConnecting, setIsConnecting] = useState(false);
+  const { primaryWallet, setShowAuthFlow, handleLogOut } =
+    useDynamicContext();
+  const isLoggedIn = useIsLoggedIn();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 
+  const address = primaryWallet?.address ?? null;
+  const isConnected = isLoggedIn && !!address;
+
+  // Check admin status when connected
   useEffect(() => {
-    const saved = localStorage.getItem('adminWallet');
-    if (saved) {
-      setAddress(saved);
-      setIsConnected(true);
-      checkAdmin(saved);
-    }
-  }, []);
-
-  const checkAdmin = async (wallet: string) => {
-    try {
-      adminApi.setToken(wallet);
-      const res = await adminApi.checkAuth();
-      setIsAdmin(res.isAdmin);
-    } catch {
-      setIsAdmin(false);
-    }
-  };
-
-  const connect = async () => {
-    setIsConnecting(true);
-    try {
-      if (typeof window !== 'undefined' && (window as any).ethereum) {
-        const accounts = await (window as any).ethereum.request({
-          method: 'eth_requestAccounts',
-        });
-        if (accounts.length > 0) {
-          const wallet = accounts[0];
-          setAddress(wallet);
-          setIsConnected(true);
-          localStorage.setItem('adminWallet', wallet);
-          await checkAdmin(wallet);
-        }
-      } else {
-        alert('Please install MetaMask to connect your wallet');
+    if (isConnected && address) {
+      const token = getAuthToken();
+      if (token) {
+        adminApi.setToken(token);
+        adminApi
+          .checkAuth()
+          .then((res) => setIsAdmin(res.isAdmin))
+          .catch(() => setIsAdmin(false));
       }
-    } catch (error) {
-      console.error('Failed to connect wallet:', error);
-    } finally {
-      setIsConnecting(false);
+    } else {
+      setIsAdmin(null);
     }
-  };
+    // Clean up legacy localStorage
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('adminWallet');
+    }
+  }, [isConnected, address]);
 
-  const disconnect = () => {
-    setAddress(null);
-    setIsConnected(false);
+  const connect = useCallback(async () => {
+    setShowAuthFlow(true);
+  }, [setShowAuthFlow]);
+
+  const disconnect = useCallback(() => {
+    handleLogOut();
     setIsAdmin(null);
-    localStorage.removeItem('adminWallet');
     adminApi.clearToken();
-  };
+  }, [handleLogOut]);
 
   return (
-    <WalletContext.Provider value={{ address, isConnected, isAdmin, connect, disconnect, isConnecting }}>
+    <WalletContext.Provider value={{ address, isConnected, isAdmin, connect, disconnect, isConnecting: false }}>
       {children}
     </WalletContext.Provider>
   );

@@ -90,7 +90,7 @@ export default function ProvidersPage() {
       id: p.id,
       name: p.name,
       vpsIp,
-      secret: p.secret || '',
+      secret: '',
       region: p.region || 'default',
       maxInstances: p.max_instances || 50,
       priority: p.priority || 5,
@@ -102,8 +102,8 @@ export default function ProvidersPage() {
   };
 
   const saveProvider = async () => {
-    if (!form.id || !form.name || !form.vpsIp || !form.secret) {
-      setError('ID, name, VPS IP, and secret are required.');
+    if (!form.id || !form.name || !form.vpsIp || (!editingId && !form.secret)) {
+      setError(editingId ? 'ID, name, and VPS IP are required.' : 'ID, name, VPS IP, and secret are required.');
       return;
     }
     if (provisionAfterAdd && !editingId) {
@@ -122,14 +122,15 @@ export default function ProvidersPage() {
     try {
       const url = `http://${form.vpsIp}:4000`;
       if (editingId) {
-        await adminApi.updateProvider(editingId, {
+        const updateData: any = {
           name: form.name,
           url,
-          secret: form.secret,
           region: form.region,
           maxInstances: form.maxInstances,
           priority: form.priority,
-        });
+        };
+        if (form.secret) updateData.secret = form.secret;
+        await adminApi.updateProvider(editingId, updateData);
         setShowForm(false);
         await loadProviders();
       } else {
@@ -300,7 +301,7 @@ export default function ProvidersPage() {
                     type="text"
                     value={form.secret}
                     onChange={(e) => setForm({ ...form, secret: e.target.value })}
-                    placeholder="spawn-agent secret"
+                    placeholder={editingId ? "Leave blank to keep current" : "spawn-agent secret"}
                     className="flex-1 bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
                   <button

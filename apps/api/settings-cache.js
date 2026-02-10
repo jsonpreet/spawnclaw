@@ -12,8 +12,9 @@ const DEFAULTS = {
   INSTANCE_COST_USD: '15',
   BASE_RPC_URL: 'https://mainnet.base.org',
   SOLANA_RPC_URL: 'https://api.mainnet-beta.solana.com',
-  MONTHLY_FREE_CREDITS: '5',
-  FREE_CREDIT_DAY: '1',
+  OPENROUTER_PROVISIONING_KEY: '',
+  MONTHLY_KEY_LIMIT_USD: '5',
+  USAGE_SYNC_INTERVAL_MS: '60000',
 };
 
 export async function loadSettings() {

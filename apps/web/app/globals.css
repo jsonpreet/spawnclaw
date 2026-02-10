@@ -2,8 +2,8 @@
 
 :root {
   /* Brand Colors */
-  --color-primary: #F76F08;
-  --color-primary-hover: #C73E02;
+  --color-primary: #f76f08;
+  --color-primary-hover: #c73e02;
   --color-primary-light: rgba(199, 128, 40, 0.1);
 
   /* Secondary Brand Colors */
@@ -23,11 +23,11 @@
 
   /* Border Colors */
   --color-border: #e7e5e4;
-  --color-border-highlight: #F76F08;
+  --color-border-highlight: #f76f08;
 
   /* Semantic Colors */
   --color-success: #48926b;
-  --color-warning: #F76F08;
+  --color-warning: #f76f08;
   --color-error: #dc2626;
   --color-info: #3b82f6;
 
@@ -43,10 +43,12 @@
 @theme {
   /* New Color Palette - Legacy aliases for compatibility */
   --color-light-gray: #f9f8f7;
-  --color-highlight: #F76F08;
-  --color-highlight-hover: #C73E02;
+  --color-highlight: #f76f08;
+  --color-highlight-hover: #c73e02;
   --color-brand-green: #48926b;
   --color-brand-green-hover: #3d7d5a;
+  --color-accent: #f76f08;
+  --color-accent-hover: #c73e02;
 
   /* Layout Colors */
   --color-surface: #ffffff;
@@ -54,7 +56,7 @@
   --color-dark: #1c1917;
   --color-muted: #78716c;
   --color-border: #e7e5e4;
-  --color-border-highlight: #F76F08;
+  --color-border-highlight: #f76f08;
 
   --font-display: var(--font-syne), system-ui, sans-serif;
   --font-body: var(--font-dm-sans), system-ui, sans-serif;
@@ -209,5 +211,13 @@
 
   .tracking-tightest {
     letter-spacing: -0.05em;
+  }
+
+  .btn-danger {
+    @apply bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 px-5 rounded-full transition-all duration-300;
+  }
+
+  .highlight-box {
+    @apply bg-highlight/5 border-l-4 border-highlight rounded-r-lg p-4 my-4;
   }
 }

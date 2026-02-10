@@ -27,7 +27,7 @@ export default function AdminPanelLayout({ children }: { children: React.ReactNo
     <div className="flex min-h-screen">
       <AdminSidebar />
       <main className="flex-1 min-w-0 bg-light-gray">
-        <div className="p-6 md:p-8 max-w-7xl">
+        <div className="p-6 md:p-8 max-w-full">
           {children}
         </div>
       </main>

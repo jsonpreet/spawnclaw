@@ -2,9 +2,8 @@
 //https://github.com/Sarai-Chinwag/spawn
 import { useState, useEffect } from "react";
 import { useWallet } from "@/components/WalletProvider";
+import { Footer } from "@/components/Footer";
 
-const DASHBOARD_URL =
-  process.env.NEXT_PUBLIC_DASHBOARD_URL || "http://localhost:6701";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
 
 export default function Home() {
@@ -14,14 +13,14 @@ export default function Home() {
 
   useEffect(() => {
     fetch(`${API_URL}/api/config/instance-packages`)
-      .then(r => r.ok ? r.json() : [])
+      .then((r) => (r.ok ? r.json() : []))
       .then(setPackages)
       .catch(() => {});
   }, []);
 
   const handleGetStarted = () => {
     if (isConnected) {
-      window.location.href = `${DASHBOARD_URL}/dashboard`;
+      window.location.href = "/dashboard";
     } else {
       openAuthModal();
     }
@@ -29,7 +28,7 @@ export default function Home() {
 
   const handleDeployNow = () => {
     if (isConnected) {
-      window.location.href = `${DASHBOARD_URL}/dashboard/create`;
+      window.location.href = "/dashboard/create";
     } else {
       openAuthModal();
     }
@@ -465,8 +464,8 @@ export default function Home() {
                   key={pkg.id}
                   className={`card relative bg-white text-center ${
                     isFeatured
-                      ? 'border-2 border-highlight shadow-xl shadow-highlight/5 md:col-span-2 lg:col-span-2 lg:row-span-2'
-                      : ''
+                      ? "border-2 border-highlight shadow-xl shadow-highlight/5 md:col-span-2 lg:col-span-2 lg:row-span-2"
+                      : ""
                   }`}
                 >
                   {pkg.badge && (
@@ -486,7 +485,10 @@ export default function Home() {
                   {features.length > 0 && (
                     <ul className="text-muted space-y-3 mb-8 text-left text-sm">
                       {features.map((f: string, i: number) => (
-                        <li key={i} className="flex items-center gap-2 font-medium">
+                        <li
+                          key={i}
+                          className="flex items-center gap-2 font-medium"
+                        >
                           <span className="text-brand-green">&#10003;</span> {f}
                         </li>
                       ))}
@@ -496,7 +498,7 @@ export default function Home() {
                     onClick={handleGetStarted}
                     className="btn-primary w-full shadow-highlight/20"
                   >
-                    {pkg.button_text || 'Spawn Instance'}
+                    {pkg.button_text || "Spawn Instance"}
                   </button>
                 </div>
               );
@@ -510,22 +512,28 @@ export default function Home() {
                 <h3 className="font-display font-semibold text-xl mb-2 text-dark">
                   Starter Instance
                 </h3>
-                <div className="text-4xl font-bold text-highlight mb-2">$15</div>
+                <div className="text-4xl font-bold text-highlight mb-2">
+                  $15
+                </div>
                 <div className="text-muted mb-6">
                   One-time payment per AI instance
                 </div>
                 <ul className="text-muted space-y-3 mb-8 text-left text-sm">
                   <li className="flex items-center gap-2 font-medium">
-                    <span className="text-brand-green">&#10003;</span> 1 Dedicated Instance
+                    <span className="text-brand-green">&#10003;</span> 1
+                    Dedicated Instance
                   </li>
                   <li className="flex items-center gap-2 font-medium">
-                    <span className="text-brand-green">&#10003;</span> Pay with $SPAWNCLAW
+                    <span className="text-brand-green">&#10003;</span> Pay with
+                    $SPAWNCLAW
                   </li>
                   <li className="flex items-center gap-2 font-medium">
-                    <span className="text-brand-green">&#10003;</span> Telegram or WhatsApp
+                    <span className="text-brand-green">&#10003;</span> Telegram
+                    or WhatsApp
                   </li>
                   <li className="flex items-center gap-2 font-medium">
-                    <span className="text-brand-green">&#10003;</span> Standard support
+                    <span className="text-brand-green">&#10003;</span> Standard
+                    support
                   </li>
                 </ul>
                 <button
@@ -598,20 +606,24 @@ export default function Home() {
           <div className="space-y-4">
             {[
               {
-                q: "Is SpawnClaw part of OpenClaw?",
-                a: "SpawnClaw is a specialized deployment layer built specifically for the OpenClaw framework. While OpenClaw provides the AI engine, SpawnClaw provides the infrastructure to run it reliably in the real world.",
+                q: "Do I need to provide my own AI API keys?",
+                a: "No. SpawnClaw provides and manages the AI models for you. You don't need to connect OpenAI, Claude, or any third-party API keys.",
               },
               {
-                q: "Which tokens can I use to buy packages?",
-                a: "We exclusively accept $SPAWNCLAW token. Each instance costs $15 worth of $SPAWNCLAW at current market price. Simply deposit to our treasury address and your balance will be credited automatically.",
+                q: "What is $SPAWNCLAW?",
+                a: "$SPAWNCLAW is the utility token used to access SpawnClaw infrastructure. It is required to purchase packages, spawn instances, and access platform resources.",
+              },
+              {
+                q: "Do you store or read my chat conversations?",
+                a: "No. SpawnClaw does not store or review your chat conversations for training or analytics. Messages are processed in real time and are not retained as historical chat logs.",
+              },
+              {
+                q: "Is my data isolated from other users?",
+                a: "Yes. Every SpawnClaw package provisions a dedicated, containerized instance with separate runtime, memory, and environment.",
               },
               {
                 q: "How long does a deployment take?",
                 a: "Once your package is unlocked, deploying an agent instance takes less than 60 seconds. Our automated pipeline handles the setup instantly.",
-              },
-              {
-                q: "Can I move an agent from Telegram to WhatsApp?",
-                a: "Yes! You can re-configure your instances at any time from your command center dashboard. Your conversation history and settings are preserved.",
               },
             ].map((faq, i) => (
               <div
@@ -634,6 +646,11 @@ export default function Home() {
                 )}
               </div>
             ))}
+          </div>
+          <div className="text-center mt-12">
+            <a href="/faq" className="btn-secondary text-base px-6 py-3">
+              View All FAQs →
+            </a>
           </div>
         </div>
       </section>
@@ -746,54 +763,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-light-gray border-t border-border py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-8">
-            <div className="flex items-center gap-2">
-              <span className="text-2xl font-bold text-dark tracking-tighter">
-                Spawn<span className="text-highlight">Claw</span>
-              </span>
-            </div>
-            <div className="flex gap-10">
-              <a
-                href="#pricing"
-                className="text-sm font-bold text-muted hover:text-highlight transition-colors"
-              >
-                Pricing
-              </a>
-              <a
-                href="#how-it-works"
-                className="text-sm font-bold text-muted hover:text-highlight transition-colors"
-              >
-                How It Works
-              </a>
-              <a
-                href="#services"
-                className="text-sm font-bold text-muted hover:text-highlight transition-colors"
-              >
-                Services
-              </a>
-              <a
-                href="#faq"
-                className="text-sm font-bold text-muted hover:text-highlight transition-colors"
-              >
-                FAQ
-              </a>
-
-              <a
-                href="#contact"
-                className="text-sm font-bold text-muted hover:text-highlight transition-colors"
-              >
-                Contact
-              </a>
-            </div>
-            <div className="text-muted text-sm font-medium">
-              © {new Date().getFullYear()} SpawnClaw. AI Agent Infrastructure.
-            </div>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

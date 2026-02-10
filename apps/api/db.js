@@ -1,16 +1,38 @@
-import { config } from 'dotenv';
-import { existsSync } from 'fs';
-import { resolve } from 'path';
-config({ path: resolve(process.cwd(), existsSync(resolve(process.cwd(), '.env.local')) ? '.env.local' : '.env') });
+import { config } from "dotenv";
+import { existsSync } from "fs";
+import { resolve } from "path";
+config({
+  path: resolve(
+    process.cwd(),
+    existsSync(resolve(process.cwd(), ".env.local")) ? ".env.local" : ".env",
+  ),
+});
 
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { eq, and, desc, count, sum, sql } from 'drizzle-orm';
-import { Pool } from 'pg';
-import { users, instances, instancesChannels, payments, deposits, providers, settings, aiProviders, channels, creditPackages, creditTransactions, coupons, couponRedemptions, instancePackages } from './schema.js';
+import { drizzle } from "drizzle-orm/node-postgres";
+import { eq, and, desc, count, sum, sql } from "drizzle-orm";
+import { Pool } from "pg";
+import {
+  users,
+  instances,
+  instancesChannels,
+  payments,
+  deposits,
+  providers,
+  settings,
+  aiProviders,
+  channels,
+  creditPackages,
+  creditTransactions,
+  coupons,
+  couponRedemptions,
+  instancePackages,
+  openrouterKeys,
+  aiUsageRecords,
+} from "./schema.js";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
-  throw new Error('DATABASE_URL is required');
+  throw new Error("DATABASE_URL is required");
 }
 
 const pool = new Pool({ connectionString });
@@ -19,7 +41,7 @@ export const db = drizzle({ client: pool });
 export function toCamel(obj) {
   if (obj === null || obj === undefined) return obj;
   if (Array.isArray(obj)) return obj.map(toCamel);
-  if (typeof obj !== 'object') return obj;
+  if (typeof obj !== "object") return obj;
   const out = {};
   for (const [k, v] of Object.entries(obj)) {
     const camel = k.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
@@ -29,8 +51,19 @@ export function toCamel(obj) {
 }
 
 export async function getUserByWalletOrId(walletOrId) {
-  const byId = await db.select().from(users).where(eq(users.id, walletOrId)).limit(1);
-  if (byId.length > 0) return byId[0];
+  // UUID format check — avoid Postgres cast error when walletOrId is a hex wallet address
+  const isUuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      walletOrId,
+    );
+  if (isUuid) {
+    const byId = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, walletOrId))
+      .limit(1);
+    if (byId.length > 0) return byId[0];
+  }
   const byWallet = await db
     .select()
     .from(users)
@@ -96,18 +129,20 @@ export async function updateInstanceStatus(id, status) {
     .where(eq(instances.id, id));
 }
 
-export async function updateInstanceProvider(id, providerId, serverIp = null, providerInstanceId = null) {
+export async function updateInstanceProvider(
+  id,
+  providerId,
+  serverIp = null,
+  providerInstanceId = null,
+) {
   const updates = {
     provider_id: providerId,
-    updated_at: new Date()
+    updated_at: new Date(),
   };
   if (serverIp) updates.server_ip = serverIp;
   if (providerInstanceId) updates.provider_instance_id = providerInstanceId;
 
-  await db
-    .update(instances)
-    .set(updates)
-    .where(eq(instances.id, id));
+  await db.update(instances).set(updates).where(eq(instances.id, id));
 }
 
 export async function insertPayment(row) {
@@ -136,8 +171,8 @@ export async function getUserBalance(userId) {
   return balance;
 }
 
-export async function getDepositByTxHash(txHash) {
-  const rows = await db
+export async function getDepositByTxHash(txHash, tx = db) {
+  const rows = await tx
     .select()
     .from(deposits)
     .where(eq(deposits.tx_hash, txHash))
@@ -145,25 +180,42 @@ export async function getDepositByTxHash(txHash) {
   return rows[0] ?? null;
 }
 
-export async function insertDeposit(row) {
-  await db.insert(deposits).values(row);
+export async function getUserLedgerTotals(userId) {
+  const depositResult = await db
+    .select({ total: sum(deposits.amount) })
+    .from(deposits)
+    .where(eq(deposits.user_id, userId));
+
+  const paymentResult = await db
+    .select({ total: sum(payments.amount) })
+    .from(payments)
+    .where(eq(payments.user_id, userId));
+
+  return {
+    totalDeposits: Number(depositResult[0]?.total || 0),
+    totalPayments: Number(paymentResult[0]?.total || 0),
+  };
+}
+
+export async function insertDeposit(row, tx = db) {
+  await tx.insert(deposits).values(row);
 }
 
 /**
  * Atomically increment user balance using SQL to prevent race conditions
  */
-export async function incrementUserBalance(userId, amount) {
+export async function incrementUserBalance(userId, amount, tx = db) {
   // Use atomic SQL UPDATE to prevent race conditions
-  const result = await db
+  const result = await tx
     .update(users)
     .set({
-      balance: sql`COALESCE(${users.balance}, '0')::numeric + ${String(amount)}::numeric`
+      balance: sql`COALESCE(${users.balance}, '0')::numeric + ${String(amount)}::numeric`,
     })
     .where(eq(users.id, userId))
     .returning({ newBalance: users.balance });
 
   if (result.length === 0) {
-    throw new Error('User not found');
+    throw new Error("User not found");
   }
 
   return Number(result[0].newBalance);
@@ -185,21 +237,41 @@ export async function deductUserBalance(userId, amount) {
 
   if (result.rowCount === 0) {
     // Either user doesn't exist or insufficient balance
-    const user = await db.select({ balance: users.balance }).from(users).where(eq(users.id, userId)).limit(1);
+    const user = await db
+      .select({ balance: users.balance })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
     if (user.length === 0) {
-      throw new Error('User not found');
+      throw new Error("User not found");
     }
     const currentBalance = Number(user[0].balance ?? 0);
-    throw new Error(`Insufficient balance. Current: $${currentBalance.toFixed(2)}, Required: $${amount.toFixed(2)}`);
+    throw new Error(
+      `Insufficient balance. Current: $${currentBalance.toFixed(2)}, Required: $${amount.toFixed(2)}`,
+    );
   }
 
   return Number(result.rows[0].balance);
 }
 
+export async function updateUserBalance(userId, balance) {
+  await db
+    .update(users)
+    .set({ balance: String(balance), updated_at: new Date() })
+    .where(eq(users.id, userId));
+}
+
 export async function ensureUserByWallet(walletAddress) {
-  const existing = await db.select().from(users).where(eq(users.wallet_address, walletAddress)).limit(1);
+  const existing = await db
+    .select()
+    .from(users)
+    .where(eq(users.wallet_address, walletAddress))
+    .limit(1);
   if (existing[0]) return existing[0];
-  const [user] = await db.insert(users).values({ wallet_address: walletAddress }).returning();
+  const [user] = await db
+    .insert(users)
+    .values({ wallet_address: walletAddress })
+    .returning();
   return user;
 }
 
@@ -212,7 +284,11 @@ export async function getAllProviders() {
 }
 
 export async function getProviderById(id) {
-  const rows = await db.select().from(providers).where(eq(providers.id, id)).limit(1);
+  const rows = await db
+    .select()
+    .from(providers)
+    .where(eq(providers.id, id))
+    .limit(1);
   return rows[0] ?? null;
 }
 
@@ -243,7 +319,11 @@ export async function getAllSettings() {
 }
 
 export async function getSetting(key) {
-  const rows = await db.select().from(settings).where(eq(settings.key, key)).limit(1);
+  const rows = await db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, key))
+    .limit(1);
   return rows[0]?.value ?? null;
 }
 
@@ -270,7 +350,10 @@ export async function getAllUsers() {
       blocked_at: users.blocked_at,
       blocked_reason: users.blocked_reason,
       created_at: users.created_at,
-      instance_count: sql`(SELECT COUNT(*) FROM instances WHERE instances.user_id = ${users.id})`.as('instance_count'),
+      instance_count:
+        sql`(SELECT COUNT(*) FROM instances WHERE instances.user_id = ${users.id})`.as(
+          "instance_count",
+        ),
     })
     .from(users)
     .orderBy(desc(users.created_at));
@@ -303,16 +386,28 @@ export async function getAllInstances() {
 }
 
 export async function getInstanceById(id) {
-  const rows = await db.select().from(instances).where(eq(instances.id, id)).limit(1);
+  const rows = await db
+    .select()
+    .from(instances)
+    .where(eq(instances.id, id))
+    .limit(1);
   return rows[0] ?? null;
 }
 
 export async function getAdminStats() {
   const [userCount] = await db.select({ count: count() }).from(users);
   const [instanceCount] = await db.select({ count: count() }).from(instances);
-  const [runningCount] = await db.select({ count: count() }).from(instances).where(eq(instances.status, 'running'));
-  const [stoppedCount] = await db.select({ count: count() }).from(instances).where(eq(instances.status, 'stopped'));
-  const [depositTotal] = await db.select({ total: sum(deposits.amount) }).from(deposits);
+  const [runningCount] = await db
+    .select({ count: count() })
+    .from(instances)
+    .where(eq(instances.status, "running"));
+  const [stoppedCount] = await db
+    .select({ count: count() })
+    .from(instances)
+    .where(eq(instances.status, "stopped"));
+  const [depositTotal] = await db
+    .select({ total: sum(deposits.amount) })
+    .from(deposits);
   const [providerCount] = await db.select({ count: count() }).from(providers);
 
   return {
@@ -333,7 +428,7 @@ export async function getRunningInstanceCountByProvider() {
       count: count(),
     })
     .from(instances)
-    .where(eq(instances.status, 'running'))
+    .where(eq(instances.status, "running"))
     .groupBy(instances.provider_id);
   const map = {};
   for (const row of rows) {
@@ -351,7 +446,11 @@ export async function getAllAiProviders() {
 }
 
 export async function getAiProviderById(id) {
-  const rows = await db.select().from(aiProviders).where(eq(aiProviders.id, id)).limit(1);
+  const rows = await db
+    .select()
+    .from(aiProviders)
+    .where(eq(aiProviders.id, id))
+    .limit(1);
   return rows[0] ?? null;
 }
 
@@ -374,15 +473,19 @@ export async function deleteAiProvider(id) {
 }
 
 export async function getEnabledAiProviders() {
-  return db.select({
-    id: aiProviders.id,
-    name: aiProviders.name,
-    type: aiProviders.type,
-    models: aiProviders.models,
-    icon: aiProviders.icon,
-    description: aiProviders.description,
-    priority: aiProviders.priority,
-  }).from(aiProviders).where(eq(aiProviders.enabled, 1)).orderBy(desc(aiProviders.priority));
+  return db
+    .select({
+      id: aiProviders.id,
+      name: aiProviders.name,
+      type: aiProviders.type,
+      models: aiProviders.models,
+      icon: aiProviders.icon,
+      description: aiProviders.description,
+      priority: aiProviders.priority,
+    })
+    .from(aiProviders)
+    .where(eq(aiProviders.enabled, 1))
+    .orderBy(desc(aiProviders.priority));
 }
 
 // =============================================
@@ -394,7 +497,11 @@ export async function getAllChannels() {
 }
 
 export async function getChannelById(id) {
-  const rows = await db.select().from(channels).where(eq(channels.id, id)).limit(1);
+  const rows = await db
+    .select()
+    .from(channels)
+    .where(eq(channels.id, id))
+    .limit(1);
   return rows[0] ?? null;
 }
 
@@ -417,13 +524,17 @@ export async function deleteChannel(id) {
 }
 
 export async function getEnabledChannels() {
-  return db.select({
-    id: channels.id,
-    name: channels.name,
-    icon: channels.icon,
-    description: channels.description,
-    config_schema: channels.config_schema,
-  }).from(channels).where(eq(channels.enabled, 1)).orderBy(channels.id);
+  return db
+    .select({
+      id: channels.id,
+      name: channels.name,
+      icon: channels.icon,
+      description: channels.description,
+      config_schema: channels.config_schema,
+    })
+    .from(channels)
+    .where(eq(channels.enabled, 1))
+    .orderBy(channels.id);
 }
 
 // =============================================
@@ -435,7 +546,11 @@ export async function getAllCreditPackages() {
 }
 
 export async function getCreditPackageById(id) {
-  const rows = await db.select().from(creditPackages).where(eq(creditPackages.id, id)).limit(1);
+  const rows = await db
+    .select()
+    .from(creditPackages)
+    .where(eq(creditPackages.id, id))
+    .limit(1);
   return rows[0] ?? null;
 }
 
@@ -458,7 +573,11 @@ export async function deleteCreditPackage(id) {
 }
 
 export async function getEnabledCreditPackages() {
-  return db.select().from(creditPackages).where(eq(creditPackages.enabled, 1)).orderBy(creditPackages.sort_order);
+  return db
+    .select()
+    .from(creditPackages)
+    .where(eq(creditPackages.enabled, 1))
+    .orderBy(creditPackages.sort_order);
 }
 
 // =============================================
@@ -467,18 +586,26 @@ export async function getEnabledCreditPackages() {
 
 export async function getUserCredits(userId) {
   const rows = await db
-    .select({ credits: users.credits, last_free_credit_at: users.last_free_credit_at })
+    .select({
+      credits: users.credits,
+      last_free_credit_at: users.last_free_credit_at,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
-  return rows[0] ? { credits: Number(rows[0].credits ?? 0), lastFreeCreditAt: rows[0].last_free_credit_at } : { credits: 0, lastFreeCreditAt: null };
+  return rows[0]
+    ? {
+        credits: Number(rows[0].credits ?? 0),
+        lastFreeCreditAt: rows[0].last_free_credit_at,
+      }
+    : { credits: 0, lastFreeCreditAt: null };
 }
 
 export async function incrementUserCredits(userId, amount) {
   const result = await db
     .update(users)
     .set({
-      credits: sql`COALESCE(${users.credits}, '0')::numeric + ${String(amount)}::numeric`
+      credits: sql`COALESCE(${users.credits}, '0')::numeric + ${String(amount)}::numeric`,
     })
     .where(eq(users.id, userId))
     .returning({ newCredits: users.credits });
@@ -494,13 +621,16 @@ export async function deductUserCredits(userId, amount) {
     RETURNING credits
   `);
   if (result.rowCount === 0) {
-    throw new Error('Insufficient credits');
+    throw new Error("Insufficient credits");
   }
   return Number(result.rows[0].credits);
 }
 
 export async function updateLastFreeCredit(userId) {
-  await db.update(users).set({ last_free_credit_at: new Date() }).where(eq(users.id, userId));
+  await db
+    .update(users)
+    .set({ last_free_credit_at: new Date() })
+    .where(eq(users.id, userId));
 }
 
 export async function insertCreditTransaction(row) {
@@ -526,17 +656,28 @@ export async function getAllCoupons() {
 }
 
 export async function getCouponById(id) {
-  const rows = await db.select().from(coupons).where(eq(coupons.id, id)).limit(1);
+  const rows = await db
+    .select()
+    .from(coupons)
+    .where(eq(coupons.id, id))
+    .limit(1);
   return rows[0] ?? null;
 }
 
 export async function getCouponByCode(code) {
-  const rows = await db.select().from(coupons).where(eq(coupons.code, code.toUpperCase())).limit(1);
+  const rows = await db
+    .select()
+    .from(coupons)
+    .where(eq(coupons.code, code.toUpperCase()))
+    .limit(1);
   return rows[0] ?? null;
 }
 
 export async function insertCoupon(row) {
-  const [result] = await db.insert(coupons).values({ ...row, code: row.code.toUpperCase() }).returning();
+  const [result] = await db
+    .insert(coupons)
+    .values({ ...row, code: row.code.toUpperCase() })
+    .returning();
   return result;
 }
 
@@ -571,7 +712,12 @@ export async function getCouponRedemptionsByUser(userId, couponId) {
   return db
     .select()
     .from(couponRedemptions)
-    .where(and(eq(couponRedemptions.user_id, userId), eq(couponRedemptions.coupon_id, couponId)));
+    .where(
+      and(
+        eq(couponRedemptions.user_id, userId),
+        eq(couponRedemptions.coupon_id, couponId),
+      ),
+    );
 }
 
 // =============================================
@@ -579,16 +725,26 @@ export async function getCouponRedemptionsByUser(userId, couponId) {
 // =============================================
 
 export async function getAllInstancePackages() {
-  return db.select().from(instancePackages).orderBy(instancePackages.sort_order);
+  return db
+    .select()
+    .from(instancePackages)
+    .orderBy(instancePackages.sort_order);
 }
 
 export async function getInstancePackageById(id) {
-  const rows = await db.select().from(instancePackages).where(eq(instancePackages.id, id));
+  const rows = await db
+    .select()
+    .from(instancePackages)
+    .where(eq(instancePackages.id, id));
   return rows[0] || null;
 }
 
 export async function getEnabledInstancePackages() {
-  return db.select().from(instancePackages).where(eq(instancePackages.enabled, 1)).orderBy(instancePackages.sort_order);
+  return db
+    .select()
+    .from(instancePackages)
+    .where(eq(instancePackages.enabled, 1))
+    .orderBy(instancePackages.sort_order);
 }
 
 export async function insertInstancePackage(data) {
@@ -598,7 +754,11 @@ export async function insertInstancePackage(data) {
 
 export async function updateInstancePackage(id, data) {
   data.updated_at = new Date();
-  const rows = await db.update(instancePackages).set(data).where(eq(instancePackages.id, id)).returning();
+  const rows = await db
+    .update(instancePackages)
+    .set(data)
+    .where(eq(instancePackages.id, id))
+    .returning();
   return rows[0];
 }
 
@@ -607,18 +767,255 @@ export async function deleteInstancePackage(id) {
 }
 
 // =============================================
+// OpenRouter Keys
+// =============================================
+
+export async function insertOpenRouterKey(row) {
+  const [result] = await db.insert(openrouterKeys).values(row).returning();
+  return result;
+}
+
+export async function getActiveOpenRouterKeys() {
+  return db
+    .select()
+    .from(openrouterKeys)
+    .where(eq(openrouterKeys.status, "active"));
+}
+
+export async function getActiveKeysByUser(userId) {
+  return db
+    .select()
+    .from(openrouterKeys)
+    .where(
+      and(
+        eq(openrouterKeys.user_id, userId),
+        eq(openrouterKeys.status, "active"),
+      ),
+    );
+}
+
+export async function getOpenRouterKeyByInstance(instanceId) {
+  const rows = await db
+    .select()
+    .from(openrouterKeys)
+    .where(eq(openrouterKeys.instance_id, instanceId))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function updateOpenRouterKeyUsage(id, usageUsd) {
+  await db
+    .update(openrouterKeys)
+    .set({
+      usage_usd: String(usageUsd),
+      last_synced_at: new Date(),
+    })
+    .where(eq(openrouterKeys.id, id));
+}
+
+export async function updateOpenRouterKeyStatus(id, status) {
+  await db
+    .update(openrouterKeys)
+    .set({ status })
+    .where(eq(openrouterKeys.id, id));
+}
+
+export async function updateOpenRouterKeyLimit(id, limitUsd) {
+  await db
+    .update(openrouterKeys)
+    .set({ limit_usd: String(limitUsd) })
+    .where(eq(openrouterKeys.id, id));
+}
+
+// =============================================
+// AI Usage Records
+// =============================================
+
+export async function insertAiUsageRecord(row) {
+  const [result] = await db.insert(aiUsageRecords).values(row).returning();
+  return result;
+}
+
+export async function getAiUsageByUser(userId, limit = 50) {
+  return db
+    .select()
+    .from(aiUsageRecords)
+    .where(eq(aiUsageRecords.user_id, userId))
+    .orderBy(desc(aiUsageRecords.created_at))
+    .limit(limit);
+}
+
+export async function getAiUsageSummaryByUser(userId) {
+  const rows = await db
+    .select({
+      totalCostUsd: sum(aiUsageRecords.cost_usd),
+      totalCreditsDeducted: sum(aiUsageRecords.credits_deducted),
+      recordCount: count(),
+    })
+    .from(aiUsageRecords)
+    .where(eq(aiUsageRecords.user_id, userId));
+  return (
+    rows[0] ?? { totalCostUsd: "0", totalCreditsDeducted: "0", recordCount: 0 }
+  );
+}
+
+export async function getAiUsageByInstance(instanceId, limit = 50) {
+  return db
+    .select()
+    .from(aiUsageRecords)
+    .where(eq(aiUsageRecords.instance_id, instanceId))
+    .orderBy(desc(aiUsageRecords.created_at))
+    .limit(limit);
+}
+
+export async function getPlatformUsageSummary() {
+  const rows = await db
+    .select({
+      totalCostUsd: sum(aiUsageRecords.cost_usd),
+      totalCreditsDeducted: sum(aiUsageRecords.credits_deducted),
+      recordCount: count(),
+    })
+    .from(aiUsageRecords);
+  return (
+    rows[0] ?? { totalCostUsd: "0", totalCreditsDeducted: "0", recordCount: 0 }
+  );
+}
+
+export async function getAllOpenRouterKeys() {
+  return db
+    .select()
+    .from(openrouterKeys)
+    .orderBy(desc(openrouterKeys.created_at));
+}
+
+// =============================================
+// Billing queries
+// =============================================
+
+export async function getDepositsByUser(userId, limit = 100) {
+  return db
+    .select()
+    .from(deposits)
+    .where(eq(deposits.user_id, userId))
+    .orderBy(desc(deposits.created_at))
+    .limit(limit);
+}
+
+export async function getPaymentsByUser(userId, limit = 100) {
+  return db
+    .select()
+    .from(payments)
+    .where(eq(payments.user_id, userId))
+    .orderBy(desc(payments.created_at))
+    .limit(limit);
+}
+
+export async function getAllDeposits(limit = 200) {
+  return db
+    .select({
+      id: deposits.id,
+      user_id: deposits.user_id,
+      wallet_address: users.wallet_address,
+      chain: deposits.chain,
+      tx_hash: deposits.tx_hash,
+      from_address: deposits.from_address,
+      amount: deposits.amount,
+      created_at: deposits.created_at,
+    })
+    .from(deposits)
+    .leftJoin(users, eq(deposits.user_id, users.id))
+    .orderBy(desc(deposits.created_at))
+    .limit(limit);
+}
+
+export async function getAllPayments(limit = 200) {
+  return db
+    .select({
+      id: payments.id,
+      user_id: payments.user_id,
+      wallet_address: users.wallet_address,
+      amount: payments.amount,
+      currency: payments.currency,
+      status: payments.status,
+      package_type: payments.package_type,
+      created_at: payments.created_at,
+    })
+    .from(payments)
+    .leftJoin(users, eq(payments.user_id, users.id))
+    .orderBy(desc(payments.created_at))
+    .limit(limit);
+}
+
+export async function getAllCreditTransactions(limit = 200) {
+  return db
+    .select({
+      id: creditTransactions.id,
+      user_id: creditTransactions.user_id,
+      wallet_address: users.wallet_address,
+      type: creditTransactions.type,
+      amount: creditTransactions.amount,
+      description: creditTransactions.description,
+      reference_id: creditTransactions.reference_id,
+      created_at: creditTransactions.created_at,
+    })
+    .from(creditTransactions)
+    .leftJoin(users, eq(creditTransactions.user_id, users.id))
+    .orderBy(desc(creditTransactions.created_at))
+    .limit(limit);
+}
+
+// =============================================
 // Seed data for AI providers and channels
 // =============================================
 
 export async function seedAiProviders() {
-  const existing = await db.select({ id: aiProviders.id }).from(aiProviders).limit(1);
+  const existing = await db
+    .select({ id: aiProviders.id })
+    .from(aiProviders)
+    .limit(1);
   if (existing.length > 0) return false;
 
   const defaults = [
-    { id: 'openrouter', name: 'OpenRouter', type: 'openrouter', enabled: 1, icon: '🌐', description: 'Multi-model gateway with auto-routing', models: JSON.stringify(['openrouter/auto']), priority: 10 },
-    { id: 'openai', name: 'OpenAI', type: 'openai', enabled: 0, icon: '🧠', description: 'GPT-4o, GPT-4, GPT-3.5', models: JSON.stringify(['gpt-4o', 'gpt-4-turbo', 'gpt-3.5-turbo']), priority: 8 },
-    { id: 'anthropic', name: 'Anthropic', type: 'anthropic', enabled: 0, icon: '🤖', description: 'Claude 4.5 Sonnet, Claude 4.6 Opus', models: JSON.stringify(['claude-sonnet-4-5-20250929', 'claude-opus-4-6']), priority: 9 },
-    { id: 'z-ai', name: 'Z.ai', type: 'z-ai', enabled: 0, icon: '⚡', description: 'Z.ai models', models: JSON.stringify([]), priority: 5 },
+    {
+      id: "openrouter",
+      name: "OpenRouter",
+      type: "openrouter",
+      enabled: 1,
+      icon: "🌐",
+      description: "Multi-model gateway with auto-routing",
+      models: JSON.stringify(["openrouter/auto"]),
+      priority: 10,
+    },
+    {
+      id: "openai",
+      name: "OpenAI",
+      type: "openai",
+      enabled: 0,
+      icon: "🧠",
+      description: "GPT-4o, GPT-4, GPT-3.5",
+      models: JSON.stringify(["gpt-4o", "gpt-4-turbo", "gpt-3.5-turbo"]),
+      priority: 8,
+    },
+    {
+      id: "anthropic",
+      name: "Anthropic",
+      type: "anthropic",
+      enabled: 0,
+      icon: "🤖",
+      description: "Claude 4.5 Sonnet, Claude 4.6 Opus",
+      models: JSON.stringify(["claude-sonnet-4-5-20250929", "claude-opus-4-6"]),
+      priority: 9,
+    },
+    {
+      id: "z-ai",
+      name: "Z.ai",
+      type: "z-ai",
+      enabled: 0,
+      icon: "⚡",
+      description: "Z.ai models",
+      models: JSON.stringify([]),
+      priority: 5,
+    },
   ];
 
   for (const p of defaults) {
@@ -632,10 +1029,77 @@ export async function seedChannels() {
   if (existing.length > 0) return false;
 
   const defaults = [
-    { id: 'telegram', name: 'Telegram', enabled: 1, icon: '📱', description: 'Telegram bot integration via BotFather', config_schema: JSON.stringify([{ key: 'TELEGRAM_BOT_TOKEN', label: 'Bot Token', type: 'password', placeholder: 'e.g. 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11', help: 'Get from @BotFather on Telegram' }]) },
-    { id: 'whatsapp', name: 'WhatsApp', enabled: 1, icon: '💬', description: 'WhatsApp via QR code authentication', config_schema: JSON.stringify([{ key: 'phoneNumber', label: 'Phone Number', type: 'text', placeholder: '+15555550123', help: 'Phone number for allowlist (QR auth happens at runtime)' }]) },
-    { id: 'discord', name: 'Discord', enabled: 0, icon: '🎮', description: 'Discord bot integration', config_schema: JSON.stringify([{ key: 'DISCORD_BOT_TOKEN', label: 'Bot Token', type: 'password', placeholder: 'Discord bot token', help: 'Get from Discord Developer Portal' }]) },
-    { id: 'slack', name: 'Slack', enabled: 0, icon: '💼', description: 'Slack app integration', config_schema: JSON.stringify([{ key: 'botToken', label: 'Bot Token', type: 'password', placeholder: 'xoxb-...', help: 'Slack Bot User OAuth Token' }, { key: 'appToken', label: 'App Token', type: 'password', placeholder: 'xapp-...', help: 'Slack App-Level Token (Socket Mode)' }]) },
+    {
+      id: "telegram",
+      name: "Telegram",
+      enabled: 1,
+      icon: "📱",
+      description: "Telegram bot integration via BotFather",
+      config_schema: JSON.stringify([
+        {
+          key: "TELEGRAM_BOT_TOKEN",
+          label: "Bot Token",
+          type: "password",
+          placeholder: "e.g. 123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
+          help: "Get from @BotFather on Telegram",
+        },
+      ]),
+    },
+    {
+      id: "whatsapp",
+      name: "WhatsApp",
+      enabled: 1,
+      icon: "💬",
+      description: "WhatsApp via QR code authentication",
+      config_schema: JSON.stringify([
+        {
+          key: "phoneNumber",
+          label: "Phone Number",
+          type: "text",
+          placeholder: "+15555550123",
+          help: "Phone number for allowlist (QR auth happens at runtime)",
+        },
+      ]),
+    },
+    {
+      id: "discord",
+      name: "Discord",
+      enabled: 0,
+      icon: "🎮",
+      description: "Discord bot integration",
+      config_schema: JSON.stringify([
+        {
+          key: "DISCORD_BOT_TOKEN",
+          label: "Bot Token",
+          type: "password",
+          placeholder: "Discord bot token",
+          help: "Get from Discord Developer Portal",
+        },
+      ]),
+    },
+    {
+      id: "slack",
+      name: "Slack",
+      enabled: 0,
+      icon: "💼",
+      description: "Slack app integration",
+      config_schema: JSON.stringify([
+        {
+          key: "botToken",
+          label: "Bot Token",
+          type: "password",
+          placeholder: "xoxb-...",
+          help: "Slack Bot User OAuth Token",
+        },
+        {
+          key: "appToken",
+          label: "App Token",
+          type: "password",
+          placeholder: "xapp-...",
+          help: "Slack App-Level Token (Socket Mode)",
+        },
+      ]),
+    },
   ];
 
   for (const c of defaults) {
@@ -645,16 +1109,24 @@ export async function seedChannels() {
 }
 
 export async function seedInstancePackages() {
-  const existing = await db.select({ id: instancePackages.id }).from(instancePackages).limit(1);
+  const existing = await db
+    .select({ id: instancePackages.id })
+    .from(instancePackages)
+    .limit(1);
   if (existing.length > 0) return false;
 
   await db.insert(instancePackages).values({
-    name: 'Starter Instance',
-    badge: 'Starting Pack',
-    price_usd: '15',
-    subtitle: 'One-time payment per AI instance',
-    features: JSON.stringify(['1 Dedicated Instance', 'Pay with $SPAWNCLAW', 'Telegram or WhatsApp', 'Standard support']),
-    button_text: 'Spawn Instance',
+    name: "Starter Instance",
+    badge: "Starting Pack",
+    price_usd: "15",
+    subtitle: "One-time payment per AI instance",
+    features: JSON.stringify([
+      "1 Dedicated Instance",
+      "Pay with $SPAWNCLAW",
+      "Telegram or WhatsApp",
+      "Standard support",
+    ]),
+    button_text: "Spawn Instance",
     is_featured: 1,
     enabled: 1,
     sort_order: 0,

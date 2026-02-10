@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Syne, DM_Sans } from "next/font/google";
 import "./globals.css";
-import { Navbar } from "@/components/Navbar";
-import { WalletProvider } from "@/components/WalletProvider";
+import { ConditionalNavbar } from "@/components/ConditionalNavbar";
+import { DynamicProviders } from "@/components/DynamicProviders";
 
 const syne = Syne({
   subsets: ["latin"],
@@ -32,10 +32,10 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${syne.variable} ${dmSans.variable}`}>
       <body>
-        <WalletProvider>
-          <Navbar />
+        <DynamicProviders>
+          <ConditionalNavbar />
           <main className="min-h-screen">{children}</main>
-        </WalletProvider>
+        </DynamicProviders>
       </body>
     </html>
   );
