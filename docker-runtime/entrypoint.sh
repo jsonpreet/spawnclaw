@@ -2,8 +2,12 @@
 
 set -e
 
-# Increase Node.js memory limit to prevent OOM errors during onboarding
-export NODE_OPTIONS="--max-old-space-size=4096"
+# Increase Node.js memory limit to prevent OOM errors during onboarding and gateway
+if [ -z "$NODE_OPTIONS" ]; then
+  export NODE_OPTIONS="--max-old-space-size=8192"
+else
+  export NODE_OPTIONS="$NODE_OPTIONS --max-old-space-size=8192"
+fi
 
 echo "Starting SpawnClaw OpenClaw Runtime..."
 
@@ -38,9 +42,10 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
 
   # Run onboard directly - may fail gateway connection test since gateway not started yet, that's OK
   echo "Running: openclaw onboard --non-interactive --accept-risk --mode local --auth-choice openrouter-api-key --openrouter-api-key [REDACTED] --skip-skills"
-  
-  # Capture the output and exit code
-  ONBOARD_OUTPUT=$(openclaw onboard --non-interactive --accept-risk --mode local \
+  echo "NODE_OPTIONS=$NODE_OPTIONS (heap limit for onboard)"
+
+  # Capture the output and exit code (ensure openclaw subprocess sees NODE_OPTIONS)
+  ONBOARD_OUTPUT=$(env NODE_OPTIONS="$NODE_OPTIONS" openclaw onboard --non-interactive --accept-risk --mode local \
     --auth-choice openrouter-api-key \
     --openrouter-api-key "$SELECTED_KEY" \
     --skip-skills 2>&1) || ONBOARD_EXIT_CODE=$?

@@ -60,7 +60,10 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("Proxy error:", error);
     return NextResponse.json(
-      { error: "Failed to proxy request" },
+      {
+        error: "Failed to proxy request",
+        details: (error as Error).message,
+      },
       { status: 500 },
     );
   }
@@ -117,7 +120,10 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Proxy error:", error);
     return NextResponse.json(
-      { error: "Failed to proxy request" },
+      {
+        error: "Failed to proxy request",
+        details: (error as Error).message,
+      },
       { status: 500 },
     );
   }

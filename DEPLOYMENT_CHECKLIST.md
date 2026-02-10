@@ -29,7 +29,8 @@ DATABASE_URL=postgresql://...
 
 # apps/web/.env.local (Next.js frontend)
 NEXT_PUBLIC_API_URL=http://173.249.24.210:6702
-NEXT_PUBLIC_SPAWN_AGENT_URL=http://173.249.24.210:4000
+# Use 127.0.0.1 for internal communication between frontend and spawn-agent
+NEXT_PUBLIC_SPAWN_AGENT_URL=http://127.0.0.1:4000
 NEXT_PUBLIC_SPAWNCLAW_SECRET=34042aa7d7f34ccc9232a3be490a2399565e402617f343c8
 NEXT_PUBLIC_DYNAMIC_ENVIRONMENT_ID=a4e71ff4-ddcd-49f8-a27b-3e88d539abf7
 ```
@@ -51,7 +52,7 @@ secret: 34042aa7d7f34ccc9232a3be490a2399565e402617f343c8
 
 ## 🚀 NEXT STEPS (TO DO ON SERVER)
 
-### 1. Rebuild Docker Runtime Image (UPDATED)
+### 1. Rebuild Docker Runtime Image
 
 **SSH into your server (173.249.24.210) and run:**
 
@@ -81,6 +82,7 @@ pm2 restart spawnclaw-web
 This fixes the API client issue:
 
 - ✅ **Fixed Fetch Error**: Now uses relative `/api/proxy` path instead of absolute URL
+- ✅ **Fixed Proxy Connection**: Changed `NEXT_PUBLIC_SPAWN_AGENT_URL` to `http://127.0.0.1:4000` to fix connection refused errors
 
 ### 3. Restart Services
 
@@ -210,6 +212,7 @@ Once services are restarted:
 4. **JSX Syntax** - Removed duplicate closing tags in create page
 5. **Proxy API** - Created `/api/proxy/route.ts` for intelligent routing
 6. **API Client** - Updated to use relative paths for proxy requests
+7. **Proxy Connection** - Switched spawn-agent URL to localhost
 
 ---
 
@@ -258,7 +261,7 @@ Once server is updated and restarted:
 3. Test spawn-agent directly:
    ```bash
    curl -H "Authorization: Bearer 34042aa7d7f34ccc9232a3be490a2399565e402617f343c8" \
-     http://173.249.24.210:4000/analytics/summary/all
+     http://127.0.0.1:4000/analytics/summary/all
    ```
 
 ### If Docker containers fail to start (OOM):
@@ -277,4 +280,4 @@ Once server is updated and restarted:
 ---
 
 **Last Updated:** Feb 11, 2026  
-**Status:** OOM fix applied, ready for server deployment
+**Status:** Connectivity fix applied, ready for server deployment
