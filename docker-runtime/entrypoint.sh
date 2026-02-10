@@ -80,23 +80,30 @@ fi
 # Configure Telegram channel if token provided
 if [ -n "$TG_BOT_TOKEN" ]; then
   echo "Configuring Telegram channel..."
-  # OpenClaw detects TELEGRAM_BOT_TOKEN env var automatically
   export TELEGRAM_BOT_TOKEN="$TG_BOT_TOKEN"
   
-  # Optional: Configure Telegram to allow all DMs without pairing (less secure)
+  # Ensure Telegram is enabled in config
+  CONFIG_FILE="$HOME/.openclaw/openclaw.json"
+  if [ -f "$CONFIG_FILE" ]; then
+    node -e "
+      const fs = require('fs');
+      const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
+      config.channels = config.channels || {};
+      config.channels.telegram = config.channels.telegram || {};
+      config.channels.telegram.enabled = true;
+      fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
+    "
+  fi
+  
+  # Optional: Allow all DMs without pairing (less secure)
   if [ -n "$TELEGRAM_ALLOW_ALL" ] && [ "$TELEGRAM_ALLOW_ALL" = "true" ]; then
     echo "WARNING: Configuring Telegram with dmPolicy=open (no pairing required)"
-    
-    # Update openclaw.json to set dmPolicy=open and allowFrom=["*"]
-    CONFIG_FILE="$HOME/.openclaw/openclaw.json"
     if [ -f "$CONFIG_FILE" ]; then
-      # Use node to safely update JSON
       node -e "
         const fs = require('fs');
         const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
         config.channels = config.channels || {};
         config.channels.telegram = config.channels.telegram || {};
-        config.channels.telegram.enabled = true;
         config.channels.telegram.dmPolicy = 'open';
         config.channels.telegram.allowFrom = ['*'];
         fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
@@ -104,6 +111,10 @@ if [ -n "$TG_BOT_TOKEN" ]; then
       echo "Telegram dmPolicy set to 'open' - WARNING: This allows ANY user to message the bot!"
     fi
   fi
+  
+  # Apply doctor so "Telegram configured, not enabled yet" is resolved
+  echo "Applying OpenClaw doctor to enable Telegram..."
+  openclaw doctor --fix 2>/dev/null || true
 fi
 
 # Configure Slack if tokens provided
