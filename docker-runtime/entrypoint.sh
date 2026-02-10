@@ -2,10 +2,8 @@
 
 set -e
 
-# Increase Node.js memory limit to prevent OOM errors during onboarding and gateway
-if [ -z "$NODE_OPTIONS" ] || [[ "$NODE_OPTIONS" != *"max-old-space-size"* ]]; then
-  export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=8192"
-fi
+# Single Node heap limit (avoid duplicate from Dockerfile + entrypoint)
+export NODE_OPTIONS="--max-old-space-size=8192"
 
 echo "Starting SpawnClaw OpenClaw Runtime..."
 
@@ -40,12 +38,11 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
 
   # Run onboard directly - may fail gateway connection test since gateway not started yet, that's OK
   echo "Running: openclaw onboard --non-interactive --accept-risk --mode local --auth-choice openrouter-api-key --openrouter-api-key [REDACTED] --skip-skills"
-  echo "NODE_OPTIONS=$NODE_OPTIONS (heap limit for onboard)"
+  echo "NODE_OPTIONS=$NODE_OPTIONS"
 
-  # Capture output and real exit code (avoid set -e exiting before we can read $?)
   tmpout=$(mktemp)
   set +e
-  env NODE_OPTIONS="$NODE_OPTIONS" openclaw onboard --non-interactive --accept-risk --mode local \
+  openclaw onboard --non-interactive --accept-risk --mode local \
     --auth-choice openrouter-api-key \
     --openrouter-api-key "$SELECTED_KEY" \
     --skip-skills > "$tmpout" 2>&1
@@ -55,13 +52,22 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
   rm -f "$tmpout"
 
   echo "--- OpenClaw onboard output (exit code $ONBOARD_EXIT_CODE) ---"
-  echo "$ONBOARD_OUTPUT"
+  if [ -n "$ONBOARD_OUTPUT" ]; then
+    echo "$ONBOARD_OUTPUT"
+  else
+    echo "(no stdout/stderr captured)"
+    # Show any recent OpenClaw logs that might explain the failure
+    for log in /tmp/openclaw/openclaw-*.log "$HOME/.openclaw"/*.log 2>/dev/null; do
+      [ -f "$log" ] && [ -r "$log" ] || continue
+      echo "--- tail of $log ---"
+      tail -n 50 "$log" 2>/dev/null || true
+    done
+  fi
   echo "--- end onboard output ---"
 
-  # Verify config was created
   if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
     echo "ERROR: OpenClaw onboard failed to create config (exit code $ONBOARD_EXIT_CODE)"
-    echo "Check the output above for: JavaScript heap out of memory, API/network errors, or invalid key."
+    [ -z "$ONBOARD_OUTPUT" ] && echo "Tip: Empty output often means OpenRouter API key invalid/rejected, or network blocked from container."
     exit 1
   fi
   echo "OpenClaw configured successfully"
