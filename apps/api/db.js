@@ -1,12 +1,12 @@
 import { config } from "dotenv";
 import { existsSync } from "fs";
-import { resolve } from "path";
-config({
-  path: resolve(
-    process.cwd(),
-    existsSync(resolve(process.cwd(), ".env.local")) ? ".env.local" : ".env",
-  ),
-});
+import { resolve, dirname } from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const envDir = resolve(__dirname);
+const envFile = existsSync(resolve(envDir, ".env.local")) ? ".env.local" : ".env";
+config({ path: resolve(envDir, envFile) });
 
 import { drizzle } from "drizzle-orm/node-postgres";
 import { eq, and, desc, count, sum, sql } from "drizzle-orm";

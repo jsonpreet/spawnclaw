@@ -2855,9 +2855,10 @@ async function bootstrap() {
     startUsageSync();
   }
 
-  // 6. Start server
-  app.listen(PORT, () => {
-    console.log(`Control Plane API running on port ${PORT}`);
+  // 6. Start server (bind to all interfaces so external clients can reach /health, etc.)
+  const HOST = process.env.HOST || "0.0.0.0";
+  app.listen(PORT, HOST, () => {
+    console.log(`Control Plane API running on http://${HOST}:${PORT}`);
     console.log(
       `Admin wallets: ${ADMIN_WALLETS.length > 0 ? ADMIN_WALLETS.join(", ") : "(none - set ADMIN_WALLETS env)"}`,
     );
