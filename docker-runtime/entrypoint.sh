@@ -44,18 +44,26 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
   echo "Running: openclaw onboard --non-interactive --accept-risk --mode local --auth-choice openrouter-api-key --openrouter-api-key [REDACTED] --skip-skills"
   echo "NODE_OPTIONS=$NODE_OPTIONS (heap limit for onboard)"
 
-  # Capture the output and exit code (ensure openclaw subprocess sees NODE_OPTIONS)
-  ONBOARD_OUTPUT=$(env NODE_OPTIONS="$NODE_OPTIONS" openclaw onboard --non-interactive --accept-risk --mode local \
+  # Capture output and real exit code (avoid set -e exiting before we can read $?)
+  tmpout=$(mktemp)
+  set +e
+  env NODE_OPTIONS="$NODE_OPTIONS" openclaw onboard --non-interactive --accept-risk --mode local \
     --auth-choice openrouter-api-key \
     --openrouter-api-key "$SELECTED_KEY" \
-    --skip-skills 2>&1) || ONBOARD_EXIT_CODE=$?
-  
-  # Show output for debugging
+    --skip-skills > "$tmpout" 2>&1
+  ONBOARD_EXIT_CODE=$?
+  set -e
+  ONBOARD_OUTPUT=$(cat "$tmpout")
+  rm -f "$tmpout"
+
+  echo "--- OpenClaw onboard output (exit code $ONBOARD_EXIT_CODE) ---"
   echo "$ONBOARD_OUTPUT"
+  echo "--- end onboard output ---"
 
   # Verify config was created
   if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
-    echo "ERROR: OpenClaw onboard failed to create config"
+    echo "ERROR: OpenClaw onboard failed to create config (exit code $ONBOARD_EXIT_CODE)"
+    echo "Check the output above for: JavaScript heap out of memory, API/network errors, or invalid key."
     exit 1
   fi
   echo "OpenClaw configured successfully"

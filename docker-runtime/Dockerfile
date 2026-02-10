@@ -20,6 +20,8 @@ RUN chmod +x /opt/openclaw/setup.sh
 
 USER claw
 
+# Avoid OOM during openclaw onboard (Node heap limit; process uses only what it needs)
+ENV NODE_OPTIONS="--max-old-space-size=8192"
 ENV PATH="/home/claw/.npm-global/bin:/home/claw/.openclaw/bin:$PATH"
 
 # Pre-install OpenClaw during build (saves ~4 min on each container start)
