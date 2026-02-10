@@ -3,10 +3,8 @@
 set -e
 
 # Increase Node.js memory limit to prevent OOM errors during onboarding and gateway
-if [ -z "$NODE_OPTIONS" ]; then
-  export NODE_OPTIONS="--max-old-space-size=8192"
-else
-  export NODE_OPTIONS="$NODE_OPTIONS --max-old-space-size=8192"
+if [ -z "$NODE_OPTIONS" ] || [[ "$NODE_OPTIONS" != *"max-old-space-size"* ]]; then
+  export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=8192"
 fi
 
 echo "Starting SpawnClaw OpenClaw Runtime..."
