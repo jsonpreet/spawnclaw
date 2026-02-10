@@ -31,15 +31,15 @@ All of these can run `node apps/api/index.js` (or `pnpm --filter api start`) wit
 - **API:** deploy to Railway, Render, Fly.io, or a VPS so it can keep one process running, hold in-memory state, and support long-lived provisioning streams.
 
 
-   cd /path/to/spawnclaw   # or /opt/spawnclaw on server
-   git pull
-      pnpm install
-      bash scripts/copy-env.sh
-      pm2 restart spawnclaw-api spawn-agent
-      curl http://localhost:6702/health
-        pm2 logs spawnclaw-api
-        sudo ufw status | grep 6702
+cd /path/to/spawnclaw   # or /opt/spawnclaw on server
+git pull
+pnpm install
+bash scripts/copy-env.sh
+pm2 restart spawnclaw-api spawn-agent
+curl http://localhost:6702/health
+pm2 logs spawnclaw-api
+sudo ufw status | grep 6702
 ss -tlnp | grep 6702
-  sudo ufw allow 6702/tcp
-  sudo ufw reload
-  sudo ufw status
+sudo ufw allow 6702/tcp
+sudo ufw reload
+sudo ufw status

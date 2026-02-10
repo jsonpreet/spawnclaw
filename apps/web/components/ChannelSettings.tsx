@@ -26,6 +26,9 @@ interface ChannelSettingsProps {
   onUpdate?: () => void;
 }
 
+// Get the spawn agent secret from environment
+const SPAWN_AGENT_SECRET = process.env.NEXT_PUBLIC_SPAWNCLAW_SECRET || "";
+
 export default function ChannelSettings({
   instanceId,
   onUpdate,
@@ -62,11 +65,7 @@ export default function ChannelSettings({
   const loadTelegramPairingRequests = async () => {
     try {
       setTelegramLoading(true);
-      const response = await fetch(
-        `/api/proxy?path=/pairing/telegram/${instanceId}`,
-      );
-      if (!response.ok) throw new Error("Failed to load pairing requests");
-      const data = await response.json();
+      const data = await apiClient.getTelegramPairingRequests(instanceId);
       setTelegramRequests(data.requests || []);
     } catch (error) {
       console.error("Failed to load Telegram pairing requests:", error);
@@ -81,20 +80,7 @@ export default function ChannelSettings({
   ) => {
     try {
       setApproving(code);
-      const response = await fetch(
-        `/api/proxy?path=/pairing/telegram/${instanceId}/approve`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code, notify }),
-        },
-      );
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to approve pairing");
-      }
-
+      await apiClient.approveTelegramPairing(instanceId, code, notify);
       await loadTelegramPairingRequests();
       onUpdate?.();
     } catch (error) {
@@ -107,11 +93,7 @@ export default function ChannelSettings({
   const loadWhatsAppStatus = async () => {
     try {
       setWhatsappLoading(true);
-      const response = await fetch(
-        `/api/proxy?path=/whatsapp/status/${instanceId}`,
-      );
-      if (!response.ok) throw new Error("Failed to load WhatsApp status");
-      const data = await response.json();
+      const data = await apiClient.getWhatsAppStatus(instanceId);
       setWhatsappStatus(data);
     } catch (error) {
       console.error("Failed to load WhatsApp status:", error);
@@ -124,21 +106,8 @@ export default function ChannelSettings({
     try {
       setGeneratingQr(true);
       setWhatsappQr(null);
-      const response = await fetch(
-        `/api/proxy?path=/whatsapp/qr/${instanceId}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ force }),
-        },
-      );
+      const data = await apiClient.generateWhatsAppQR(instanceId, force);
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to generate QR code");
-      }
-
-      const data = await response.json();
       if (data.qrDataUrl) {
         setWhatsappQr(data.qrDataUrl);
         // Poll for connection status

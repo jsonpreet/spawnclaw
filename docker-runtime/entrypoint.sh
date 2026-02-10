@@ -2,6 +2,9 @@
 
 set -e
 
+# Increase Node.js memory limit to prevent OOM errors during onboarding
+export NODE_OPTIONS="--max-old-space-size=4096"
+
 echo "Starting SpawnClaw OpenClaw Runtime..."
 
 # Ensure PATH includes npm global bin and openclaw bin

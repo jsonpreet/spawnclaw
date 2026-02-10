@@ -54,11 +54,8 @@ export default function AnalyticsPage() {
       setInstances(instancesData);
 
       // Load analytics summary
-      const response = await fetch("/api/proxy?path=/analytics/summary/all");
-      if (response.ok) {
-        const data = await response.json();
-        setSummary(data);
-      }
+      const data = await apiClient.getAnalyticsSummary();
+      setSummary(data);
     } catch (error) {
       console.error("Failed to load analytics:", error);
     } finally {
@@ -68,12 +65,9 @@ export default function AnalyticsPage() {
 
   const loadInstanceAnalytics = async (instanceId: string) => {
     try {
-      const response = await fetch(`/api/proxy?path=/analytics/${instanceId}`);
-      if (response.ok) {
-        const data = await response.json();
-        setInstanceAnalytics(data.analytics);
-        setSelectedInstance(instanceId);
-      }
+      const data = await apiClient.getInstanceAnalytics(instanceId);
+      setInstanceAnalytics(data.analytics);
+      setSelectedInstance(instanceId);
     } catch (error) {
       console.error("Failed to load instance analytics:", error);
     }

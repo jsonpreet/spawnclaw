@@ -292,6 +292,113 @@ export class APIClient {
     }
     return response.json();
   }
+
+  // Spawn-agent methods (via proxy)
+  private getSpawnAgentHeaders(): HeadersInit {
+    const secret = process.env.NEXT_PUBLIC_SPAWNCLAW_SECRET || "";
+    return {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${secret}`,
+    };
+  }
+
+  async getTelegramPairingRequests(instanceId: string): Promise<any> {
+    // Use relative path for proxy requests as they are handled by Next.js API routes
+    const response = await fetch(
+      `/api/proxy?path=/pairing/telegram/${instanceId}`,
+      {
+        headers: this.getSpawnAgentHeaders(),
+      },
+    );
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to fetch pairing requests");
+    }
+    return response.json();
+  }
+
+  async approveTelegramPairing(
+    instanceId: string,
+    code: string,
+    notify: boolean = false,
+  ): Promise<any> {
+    const response = await fetch(
+      `/api/proxy?path=/pairing/telegram/${instanceId}/approve`,
+      {
+        method: "POST",
+        headers: this.getSpawnAgentHeaders(),
+        body: JSON.stringify({ code, notify }),
+      },
+    );
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to approve pairing");
+    }
+    return response.json();
+  }
+
+  async getWhatsAppQR(instanceId: string): Promise<any> {
+    const response = await fetch(`/api/proxy?path=/whatsapp/${instanceId}/qr`, {
+      headers: this.getSpawnAgentHeaders(),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to fetch QR code");
+    }
+    return response.json();
+  }
+
+  async generateWhatsAppQR(
+    instanceId: string,
+    force: boolean = false,
+  ): Promise<any> {
+    const response = await fetch(`/api/proxy?path=/whatsapp/qr/${instanceId}`, {
+      method: "POST",
+      headers: this.getSpawnAgentHeaders(),
+      body: JSON.stringify({ force }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to generate QR code");
+    }
+    return response.json();
+  }
+
+  async getWhatsAppStatus(instanceId: string): Promise<any> {
+    const response = await fetch(
+      `/api/proxy?path=/whatsapp/status/${instanceId}`,
+      {
+        headers: this.getSpawnAgentHeaders(),
+      },
+    );
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to fetch WhatsApp status");
+    }
+    return response.json();
+  }
+
+  async getAnalyticsSummary(): Promise<any> {
+    const response = await fetch(`/api/proxy?path=/analytics/summary/all`, {
+      headers: this.getSpawnAgentHeaders(),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to fetch analytics summary");
+    }
+    return response.json();
+  }
+
+  async getInstanceAnalytics(instanceId: string): Promise<any> {
+    const response = await fetch(`/api/proxy?path=/analytics/${instanceId}`, {
+      headers: this.getSpawnAgentHeaders(),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to fetch instance analytics");
+    }
+    return response.json();
+  }
 }
 
 export const apiClient = new APIClient();
