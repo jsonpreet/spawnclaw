@@ -6,6 +6,7 @@ export interface WalletContextType {
   address: string | null;
   isConnected: boolean;
   isAdmin: boolean | null;
+  authError: string | null;
   connect: () => Promise<void>;
   disconnect: () => void;
   isConnecting: boolean;

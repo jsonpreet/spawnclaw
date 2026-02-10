@@ -6,7 +6,7 @@ import { useWallet } from "@/components/WalletProvider";
 
 export default function AdminLogin() {
   const router = useRouter();
-  const { isConnected, isAdmin, connect, isConnecting, address, disconnect } =
+  const { isConnected, isAdmin, authError, connect, isConnecting, address, disconnect } =
     useWallet();
 
   useEffect(() => {
@@ -57,16 +57,19 @@ export default function AdminLogin() {
               <div className="w-10 h-10 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-3">
                 <span className="text-red-500 text-lg">!</span>
               </div>
-              <p className="text-sm text-red-500 mb-1">Access Denied</p>
+              <p className="text-sm text-red-500 mb-1">
+                {authError ? 'Verification failed' : 'Access Denied'}
+              </p>
               <p className="text-xs text-muted mb-4">
-                {address?.slice(0, 6)}...{address?.slice(-4)} is not an admin
-                wallet.
+                {authError
+                  ? authError
+                  : `${address?.slice(0, 6)}...${address?.slice(-4)} is not an admin wallet.`}
               </p>
               <button
                 onClick={disconnect}
                 className="text-sm text-highlight hover:underline"
               >
-                Try another wallet
+                {authError ? 'Try again' : 'Try another wallet'}
               </button>
             </div>
           )}
