@@ -178,9 +178,14 @@ export default function ChannelSettings({
         <div>
           <div className="mb-4">
             <h4 className="font-medium mb-2">Pending Pairing Requests</h4>
-            <p className="text-sm text-muted-foreground mb-4">
-              Users who messaged your bot will appear here. Approve them to
-              allow access.
+            <p className="text-sm text-muted-foreground mb-2">
+              Users who message your bot get a pairing code from the bot. Their
+              request (with that code) appears here for you to approve.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              There is no code to copy in advance. Share your bot’s link or
+              @username with users; when they message the bot, the bot gives
+              them a code and their request shows up below.
             </p>
           </div>
 
@@ -190,9 +195,13 @@ export default function ChannelSettings({
             </div>
           ) : telegramRequests.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              <p>No pending pairing requests</p>
-              <p className="text-xs mt-2">
-                Users will appear here after messaging your bot
+              <p className="font-medium text-foreground">
+                No pending pairing requests
+              </p>
+              <p className="text-sm mt-2">
+                When someone messages your Telegram bot, the bot will reply
+                with a pairing code and their request will appear here. You then
+                click Approve to allow them access.
               </p>
             </div>
           ) : (

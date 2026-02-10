@@ -303,21 +303,17 @@ export class APIClient {
   }
 
   async getTelegramPairingRequests(instanceId: string): Promise<any> {
-    // Use relative path for proxy requests as they are handled by Next.js API routes
+    // Same-origin: Next.js API route /api/proxy forwards to spawn-agent
     const response = await fetch(
       `/api/proxy?path=/pairing/telegram/${instanceId}`,
-      {
-        headers: this.getSpawnAgentHeaders(),
-      },
+      { headers: this.getSpawnAgentHeaders() },
     );
     if (!response.ok) {
-      const err = await response.json().catch(() => ({})) as {
-        error?: string;
-        details?: string;
-      };
+      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
       const msg =
-        err.details || err.error || "Failed to fetch pairing requests";
-      throw new Error(msg);
+        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
+        `Failed to fetch pairing requests (${response.status})`;
+      throw new Error(String(msg));
     }
     return response.json();
   }
@@ -336,11 +332,11 @@ export class APIClient {
       },
     );
     if (!response.ok) {
-      const err = await response.json().catch(() => ({})) as {
-        error?: string;
-        details?: string;
-      };
-      throw new Error(err.details || err.error || "Failed to approve pairing");
+      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const msg =
+        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
+        `Failed to approve pairing (${response.status})`;
+      throw new Error(String(msg));
     }
     return response.json();
   }
@@ -350,11 +346,11 @@ export class APIClient {
       headers: this.getSpawnAgentHeaders(),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({})) as {
-        error?: string;
-        details?: string;
-      };
-      throw new Error(err.details || err.error || "Failed to fetch QR code");
+      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const msg =
+        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
+        `Failed to fetch QR code (${response.status})`;
+      throw new Error(String(msg));
     }
     return response.json();
   }
@@ -369,11 +365,11 @@ export class APIClient {
       body: JSON.stringify({ force }),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({})) as {
-        error?: string;
-        details?: string;
-      };
-      throw new Error(err.details || err.error || "Failed to generate QR code");
+      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const msg =
+        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
+        `Failed to generate QR code (${response.status})`;
+      throw new Error(String(msg));
     }
     return response.json();
   }
@@ -381,18 +377,14 @@ export class APIClient {
   async getWhatsAppStatus(instanceId: string): Promise<any> {
     const response = await fetch(
       `/api/proxy?path=/whatsapp/status/${instanceId}`,
-      {
-        headers: this.getSpawnAgentHeaders(),
-      },
+      { headers: this.getSpawnAgentHeaders() },
     );
     if (!response.ok) {
-      const err = await response.json().catch(() => ({})) as {
-        error?: string;
-        details?: string;
-      };
-      throw new Error(
-        err.details || err.error || "Failed to fetch WhatsApp status",
-      );
+      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const msg =
+        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
+        `Failed to fetch WhatsApp status (${response.status})`;
+      throw new Error(String(msg));
     }
     return response.json();
   }
@@ -402,13 +394,11 @@ export class APIClient {
       headers: this.getSpawnAgentHeaders(),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({})) as {
-        error?: string;
-        details?: string;
-      };
-      throw new Error(
-        err.details || err.error || "Failed to fetch analytics summary",
-      );
+      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const msg =
+        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
+        `Failed to fetch analytics summary (${response.status})`;
+      throw new Error(String(msg));
     }
     return response.json();
   }
@@ -418,13 +408,11 @@ export class APIClient {
       headers: this.getSpawnAgentHeaders(),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({})) as {
-        error?: string;
-        details?: string;
-      };
-      throw new Error(
-        err.details || err.error || "Failed to fetch instance analytics",
-      );
+      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const msg =
+        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
+        `Failed to fetch instance analytics (${response.status})`;
+      throw new Error(String(msg));
     }
     return response.json();
   }

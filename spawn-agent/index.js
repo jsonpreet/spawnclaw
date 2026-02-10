@@ -330,7 +330,7 @@ app.post("/whatsapp/qr/:id", authenticate, async (req, res) => {
     const forceFlag = force ? "--force" : "";
     const { stdout } = await execAsync(
       `docker exec ${safeId} node -e "
-        const { startWebLoginWithQr } = require('/usr/local/lib/node_modules/openclaw/dist/web/login-qr.js');
+        const { startWebLoginWithQr } = require('/home/claw/.npm-global/lib/node_modules/openclaw/dist/web/login-qr.js');
         startWebLoginWithQr({ force: ${Boolean(force)}, verbose: true })
           .then(result => console.log(JSON.stringify(result)))
           .catch(err => console.error(JSON.stringify({ error: String(err) })));
@@ -368,9 +368,9 @@ app.get("/whatsapp/status/:id", authenticate, async (req, res) => {
 
     const { stdout } = await execAsync(
       `docker exec ${safeId} node -e "
-        const { webAuthExists, readWebSelfId } = require('/usr/local/lib/node_modules/openclaw/dist/web/session.js');
-        const { resolveWhatsAppAccount } = require('/usr/local/lib/node_modules/openclaw/dist/web/accounts.js');
-        const { loadConfig } = require('/usr/local/lib/node_modules/openclaw/dist/config/config.js');
+        const { webAuthExists, readWebSelfId } = require('/home/claw/.npm-global/lib/node_modules/openclaw/dist/web/session.js');
+        const { resolveWhatsAppAccount } = require('/home/claw/.npm-global/lib/node_modules/openclaw/dist/web/accounts.js');
+        const { loadConfig } = require('/home/claw/.npm-global/lib/node_modules/openclaw/dist/config/config.js');
         
         (async () => {
           const cfg = loadConfig();
