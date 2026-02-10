@@ -50,6 +50,7 @@ export default function ProvidersPage() {
   const [githubToken, setGithubToken] = useState("");
   const [showSshPassword, setShowSshPassword] = useState(false);
   const [showGithubToken, setShowGithubToken] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   useEffect(() => {
     loadProviders();
@@ -206,6 +207,26 @@ export default function ProvidersPage() {
     setGithubToken("");
     setForm(emptyForm);
     setProvisioningId(id);
+  };
+
+  const updateServer = async (id: string) => {
+    if (
+      !confirm(
+        "Update this server? This will run git pull and restart the API and spawn-agent. The server may be briefly unavailable.",
+      )
+    )
+      return;
+    setUpdatingId(id);
+    try {
+      await adminApi.updateProvider(id);
+      alert(
+        "Update started. The server is pulling latest code and restarting. It may be back in 10–30 seconds.",
+      );
+    } catch (err) {
+      alert("Failed: " + (err as Error).message);
+    } finally {
+      setUpdatingId(null);
+    }
   };
 
   const healthDot = (status: string) => {
@@ -753,6 +774,14 @@ export default function ProvidersPage() {
                   className="text-xs px-3 py-1.5 rounded-md text-blue-600 hover:bg-blue-50 transition-all duration-300"
                 >
                   Metrics
+                </button>
+                <button
+                  onClick={() => updateServer(p.id)}
+                  disabled={updatingId === p.id}
+                  className="text-xs px-3 py-1.5 rounded-md text-sky-600 hover:bg-sky-50 transition-all duration-300 disabled:opacity-50"
+                  title="Git pull and restart API + spawn-agent"
+                >
+                  {updatingId === p.id ? "Updating…" : "Update"}
                 </button>
                 <button
                   onClick={() => restartAgent(p.id)}

@@ -293,6 +293,10 @@ class AdminAPI {
   async reinstallProvider(id: string): Promise<any> {
     return this.request(`/api/admin/providers/${id}/reinstall`, { method: 'POST' });
   }
+
+  async updateProvider(id: string): Promise<any> {
+    return this.request(`/api/admin/providers/${id}/update`, { method: 'POST' });
+  }
 }
 
 export const adminApi = new AdminAPI();

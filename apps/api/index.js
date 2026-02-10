@@ -2408,6 +2408,37 @@ app.post(
   },
 );
 
+app.post(
+  "/api/admin/providers/:id/update",
+  requireAdminWallet,
+  async (req, res) => {
+    try {
+      const provider = await getProviderById(req.params.id);
+      if (!provider)
+        return res.status(404).json({ error: "Provider not found" });
+      const response = await fetch(`${provider.url}/update`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${provider.secret}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(10000), // quick ack; actual work is async on VPS
+      });
+      if (!response.ok) {
+        return res
+          .status(502)
+          .json({ error: `Spawn agent returned ${response.status}` });
+      }
+      const data = await response.json();
+      res.json(data);
+    } catch (error) {
+      res
+        .status(502)
+        .json({ error: `Failed to trigger update: ${error.message}` });
+    }
+  },
+);
+
 // --- Admin: Usage & OpenRouter Keys ---
 
 app.get("/api/admin/usage/summary", requireAdminWallet, async (_req, res) => {

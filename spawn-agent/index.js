@@ -567,6 +567,31 @@ app.post("/reinstall", authenticate, async (req, res) => {
   }
 });
 
+// Update: git pull at repo root, then restart API + spawn-agent via PM2
+app.post("/update", authenticate, async (req, res) => {
+  console.log("Update requested via API");
+  const repoRoot = path.resolve(__dirname, "..");
+  res.json({
+    status: "updating",
+    message: "Git pull and PM2 restart started. Server will restart in a few seconds.",
+  });
+  setTimeout(async () => {
+    try {
+      const { stdout: pullOut } = await execAsync(`cd ${repoRoot} && git pull`, {
+        timeout: 60000,
+      });
+      console.log("Git pull:", pullOut.trim());
+      await execAsync(
+        "pm2 restart spawnclaw-api spawn-agent",
+        { timeout: 15000, cwd: repoRoot },
+      );
+      console.log("PM2 restart completed");
+    } catch (err) {
+      console.error("Update error:", err.message);
+    }
+  }, 500);
+});
+
 app.listen(PORT, () => {
   console.log(`Spawn Agent API running on port ${PORT}`);
   console.log(`Protect with firewall: allow only Control Plane IP`);
