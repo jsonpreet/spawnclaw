@@ -10,4 +10,9 @@ fi
 mkdir -p apps/api spawn-agent
 cp spawnclaw-api.env apps/api/.env
 cp spawnclaw-spawn-agent.env spawn-agent/.env
+# Ensure API port is 6702 so admin access works (UFW and NEXT_PUBLIC_API_URL expect 6702)
+if grep -q '^PORT=3000' apps/api/.env 2>/dev/null; then
+  sed -i.bak 's/^PORT=3000/PORT=6702/' apps/api/.env
+  echo "Fixed PORT=3000 -> PORT=6702 in apps/api/.env so admin panel can connect."
+fi
 echo "Copied spawnclaw-api.env -> apps/api/.env and spawnclaw-spawn-agent.env -> spawn-agent/.env"
