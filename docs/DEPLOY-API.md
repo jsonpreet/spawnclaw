@@ -43,3 +43,13 @@ ss -tlnp | grep 6702
 sudo ufw allow 6702/tcp
 sudo ufw reload
 sudo ufw status
+
+
+
+docker run -d --name a30c75a4-e835-4c6e-8714-e0a0e47d0556 \
+  -e OPENROUTER_API_KEY="331c645c03a89c9b5fbcea02a11ee4bde6e5e8426a264600fd1a73a46e271ecd" \
+  -e TG_BOT_TOKEN="8301905692:AAFqzj8jakz0wqNsuesCqTfNobspiTYdkg8" \
+  -p 18789:18789 \
+  spawnclaw-runtime
+
+  docker exec a30c75a4-e835-4c6e-8714-e0a0e47d0556 openclaw doctor --fix

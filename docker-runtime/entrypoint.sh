@@ -144,8 +144,8 @@ if [ -n "$WHATSAPP_PHONE" ]; then
 fi
 
 GATEWAY_PORT=${GATEWAY_PORT:-18789}
-# OpenClaw gateway accepts: loopback, lan, tailnet, auto, custom
-# Always use "lan" for Docker (binds to 0.0.0.0 for external access)
+# Apply any pending doctor fixes so channels (e.g. Telegram) show as enabled at gateway startup
+openclaw doctor --fix 2>/dev/null || true
 
 echo "Starting OpenClaw Gateway on port $GATEWAY_PORT (bind: lan)..."
 exec openclaw gateway --port $GATEWAY_PORT --bind lan
