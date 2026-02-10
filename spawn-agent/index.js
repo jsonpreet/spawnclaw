@@ -415,6 +415,166 @@ app.get("/logs/:id", authenticate, async (req, res) => {
   }
 });
 
+// ===== ANALYTICS ENDPOINTS =====
+
+// Get analytics for a specific instance
+app.get("/analytics/:id", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    const safeId = sanitizeInput(id);
+
+    // Check if container exists
+    try {
+      await execAsync(`docker inspect ${safeId}`);
+    } catch (err) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    // Get logs and parse for analytics
+    const { stdout: logs } = await execAsync(
+      `docker logs --tail 1000 ${safeId}`,
+    );
+
+    // Parse logs for message counts, tool usage, etc.
+    const analytics = parseLogsForAnalytics(logs);
+
+    res.json({
+      instanceId: safeId,
+      analytics,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("Analytics error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get analytics summary for all instances
+app.get("/analytics/summary/all", authenticate, async (req, res) => {
+  try {
+    const { stdout } = await execAsync(
+      `docker ps -a --filter "label=spawnclaw=instance" --format "{{.Names}}"`,
+    );
+
+    const instanceIds = stdout
+      .trim()
+      .split("\n")
+      .filter((id) => id && isValidInstanceId(id));
+
+    const summaries = await Promise.all(
+      instanceIds.map(async (id) => {
+        try {
+          const { stdout: logs } = await execAsync(
+            `docker logs --tail 1000 ${id}`,
+          );
+          const analytics = parseLogsForAnalytics(logs);
+          return {
+            instanceId: id,
+            ...analytics,
+          };
+        } catch {
+          return {
+            instanceId: id,
+            messageCount: 0,
+            errorCount: 0,
+            toolUsage: {},
+          };
+        }
+      }),
+    );
+
+    const totalMessages = summaries.reduce((sum, s) => sum + s.messageCount, 0);
+    const totalErrors = summaries.reduce((sum, s) => sum + s.errorCount, 0);
+
+    res.json({
+      totalInstances: instanceIds.length,
+      totalMessages,
+      totalErrors,
+      instances: summaries,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("Analytics summary error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Helper function to parse logs for analytics
+function parseLogsForAnalytics(logs) {
+  const lines = logs.split("\n");
+
+  let messageCount = 0;
+  let errorCount = 0;
+  let toolUsage = {};
+  let channelActivity = {};
+  let dailyActivity = {};
+
+  lines.forEach((line) => {
+    // Count messages (look for common log patterns)
+    if (
+      line.includes("Received message") ||
+      line.includes("Processing message") ||
+      line.includes("telegram") ||
+      line.includes("whatsapp")
+    ) {
+      messageCount++;
+
+      // Extract channel
+      const channelMatch = line.match(/(telegram|whatsapp|discord|slack)/i);
+      if (channelMatch) {
+        const channel = channelMatch[1].toLowerCase();
+        channelActivity[channel] = (channelActivity[channel] || 0) + 1;
+      }
+
+      // Extract date
+      const dateMatch = line.match(/\d{4}-\d{2}-\d{2}/);
+      if (dateMatch) {
+        const date = dateMatch[0];
+        dailyActivity[date] = (dailyActivity[date] || 0) + 1;
+      }
+    }
+
+    // Count errors
+    if (
+      line.includes("ERROR") ||
+      line.includes("Error:") ||
+      line.includes("failed")
+    ) {
+      errorCount++;
+    }
+
+    // Count tool usage
+    const toolMatch = line.match(/tool[_\s]?call[:\s]+([a-z_]+)/i);
+    if (toolMatch) {
+      const tool = toolMatch[1];
+      toolUsage[tool] = (toolUsage[tool] || 0) + 1;
+    }
+  });
+
+  // Convert daily activity to array
+  const activityByDay = Object.entries(dailyActivity)
+    .map(([date, count]) => ({ date, count }))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-7); // Last 7 days
+
+  return {
+    messageCount,
+    errorCount,
+    toolUsage,
+    channelActivity,
+    activityByDay,
+    successRate:
+      messageCount > 0
+        ? (((messageCount - errorCount) / messageCount) * 100).toFixed(2)
+        : 100,
+  };
+}
+
 app.post("/restart-instance/:id", authenticate, async (req, res) => {
   try {
     const { id } = req.params;
@@ -573,18 +733,22 @@ app.post("/update", authenticate, async (req, res) => {
   const repoRoot = path.resolve(__dirname, "..");
   res.json({
     status: "updating",
-    message: "Git pull and PM2 restart started. Server will restart in a few seconds.",
+    message:
+      "Git pull and PM2 restart started. Server will restart in a few seconds.",
   });
   setTimeout(async () => {
     try {
-      const { stdout: pullOut } = await execAsync(`cd ${repoRoot} && git pull`, {
-        timeout: 60000,
-      });
-      console.log("Git pull:", pullOut.trim());
-      await execAsync(
-        "pm2 restart spawnclaw-api spawn-agent",
-        { timeout: 15000, cwd: repoRoot },
+      const { stdout: pullOut } = await execAsync(
+        `cd ${repoRoot} && git pull`,
+        {
+          timeout: 60000,
+        },
       );
+      console.log("Git pull:", pullOut.trim());
+      await execAsync("pm2 restart spawnclaw-api spawn-agent", {
+        timeout: 15000,
+        cwd: repoRoot,
+      });
       console.log("PM2 restart completed");
     } catch (err) {
       console.error("Update error:", err.message);

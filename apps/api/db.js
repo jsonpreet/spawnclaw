@@ -5,7 +5,9 @@ import { fileURLToPath } from "url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const envDir = resolve(__dirname);
-const envFile = existsSync(resolve(envDir, ".env.local")) ? ".env.local" : ".env";
+const envFile = existsSync(resolve(envDir, ".env.local"))
+  ? ".env.local"
+  : ".env";
 config({ path: resolve(envDir, envFile) });
 
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -135,8 +137,12 @@ export async function updateInstanceStatus(id, status) {
  * instances_channels are removed by FK cascade.
  */
 export async function deleteInstance(instanceId) {
-  await db.delete(openrouterKeys).where(eq(openrouterKeys.instance_id, instanceId));
-  await db.delete(aiUsageRecords).where(eq(aiUsageRecords.instance_id, instanceId));
+  await db
+    .delete(openrouterKeys)
+    .where(eq(openrouterKeys.instance_id, instanceId));
+  await db
+    .delete(aiUsageRecords)
+    .where(eq(aiUsageRecords.instance_id, instanceId));
   await db.delete(instances).where(eq(instances.id, instanceId));
 }
 
@@ -1080,14 +1086,14 @@ export async function seedChannels() {
       name: "WhatsApp",
       enabled: 1,
       icon: "💬",
-      description: "WhatsApp via QR code authentication",
+      description: "WhatsApp via QR code (scan after creation)",
       config_schema: JSON.stringify([
         {
-          key: "phoneNumber",
-          label: "Phone Number",
+          key: "allowedPhone",
+          label: "Allowed Phone Number (Optional)",
           type: "text",
           placeholder: "+15555550123",
-          help: "Phone number for allowlist (QR auth happens at runtime)",
+          help: "Phone number to whitelist (leave empty to require pairing)",
         },
       ]),
     },
@@ -1110,19 +1116,19 @@ export async function seedChannels() {
     {
       id: "slack",
       name: "Slack",
-      enabled: 0,
+      enabled: 1,
       icon: "💼",
-      description: "Slack app integration",
+      description: "Slack workspace integration",
       config_schema: JSON.stringify([
         {
-          key: "botToken",
+          key: "SLACK_BOT_TOKEN",
           label: "Bot Token",
           type: "password",
           placeholder: "xoxb-...",
           help: "Slack Bot User OAuth Token",
         },
         {
-          key: "appToken",
+          key: "SLACK_APP_TOKEN",
           label: "App Token",
           type: "password",
           placeholder: "xapp-...",

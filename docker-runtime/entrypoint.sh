@@ -84,6 +84,27 @@ if [ -n "$TG_BOT_TOKEN" ]; then
   fi
 fi
 
+# Configure Slack if tokens provided
+if [ -n "$SLACK_BOT_TOKEN" ] && [ -n "$SLACK_APP_TOKEN" ]; then
+  echo "Configuring Slack channel..."
+  export SLACK_BOT_TOKEN="$SLACK_BOT_TOKEN"
+  export SLACK_APP_TOKEN="$SLACK_APP_TOKEN"
+  
+  # Update openclaw.json to enable Slack
+  CONFIG_FILE="$HOME/.openclaw/openclaw.json"
+  if [ -f "$CONFIG_FILE" ]; then
+    node -e "
+      const fs = require('fs');
+      const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
+      config.channels = config.channels || {};
+      config.channels.slack = config.channels.slack || {};
+      config.channels.slack.enabled = true;
+      fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
+    "
+    echo "Slack channel configured"
+  fi
+fi
+
 # Log WhatsApp configuration
 if [ -n "$WHATSAPP_PHONE" ]; then
   echo "WhatsApp phone number set for allowlist: $WHATSAPP_PHONE"

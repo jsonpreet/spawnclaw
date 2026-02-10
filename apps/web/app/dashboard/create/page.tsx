@@ -497,12 +497,12 @@ export default function CreateInstanceWizard() {
                   {channels.map((ch) => {
                     const icons: Record<string, string> = {
                       telegram: "✈",
-                      whatsapp: "☎",
+                      whatsapp: "💬",
                       discord: "🎮",
-                      slack: "⚡",
+                      slack: "💼",
                     };
                     const icon = ch.icon || icons[ch.id] || "💬";
-                    const isEnabled = ch.id === "telegram";
+                    const isEnabled = ch.id === "telegram" || ch.id === "whatsapp" || ch.id === "slack";
                     const isDisabled = !isEnabled;
                     return (
                       <button
@@ -666,6 +666,36 @@ export default function CreateInstanceWizard() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* WhatsApp QR Note */}
+              {formData.channel === "whatsapp" && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                  <div className="flex gap-3">
+                    <svg
+                      className="w-5 h-5 text-blue-600 shrink-0 mt-0.5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                      />
+                    </svg>
+                    <div>
+                      <h4 className="text-sm font-medium text-blue-900 mb-1">
+                        QR Code Setup Required
+                      </h4>
+                      <p className="text-xs text-blue-700">
+                        After creating the instance, you'll scan a QR code to link WhatsApp.
+                        Go to instance details → WhatsApp tab to generate the QR code.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
 
