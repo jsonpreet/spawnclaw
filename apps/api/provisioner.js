@@ -287,7 +287,8 @@ async function runProvisioning(job, conn, sshConfig, providerSecret, repoUrl) {
     conn,
     'test -d /opt/spawnclaw/.git && echo "EXISTS" || echo "MISSING"',
   ).catch(() => "MISSING");
-  const gitUrl = repoUrl || "https://github.com/spawnclaw/spawnclaw.git";
+  const DEFAULT_REPO_URL = "https://github.com/jsonpreet/spawnclaw.git";
+  const gitUrl = repoUrl || DEFAULT_REPO_URL;
 
   if (repoExists.includes("MISSING")) {
     await execRemote(

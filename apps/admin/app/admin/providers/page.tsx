@@ -46,7 +46,7 @@ export default function ProvidersPage() {
   );
   const [sshPassword, setSshPassword] = useState("");
   const [sshPrivateKey, setSshPrivateKey] = useState("");
-  const [repoUrl, setRepoUrl] = useState("");
+  const [repoUrl, setRepoUrl] = useState("https://github.com/jsonpreet/spawnclaw.git");
   const [githubToken, setGithubToken] = useState("");
   const [showSshPassword, setShowSshPassword] = useState(false);
   const [showGithubToken, setShowGithubToken] = useState(false);
@@ -77,7 +77,7 @@ export default function ProvidersPage() {
     setSshAuthMethod("password");
     setSshPassword("");
     setSshPrivateKey("");
-    setRepoUrl("");
+    setRepoUrl("https://github.com/jsonpreet/spawnclaw.git");
     setGithubToken("");
     setShowForm(true);
   };
@@ -203,7 +203,7 @@ export default function ProvidersPage() {
     // Clear any previous provisioning state so modal doesn't auto-start
     setSshPassword("");
     setSshPrivateKey("");
-    setRepoUrl("");
+    setRepoUrl("https://github.com/jsonpreet/spawnclaw.git");
     setGithubToken("");
     setForm(emptyForm);
     setProvisioningId(id);
@@ -590,7 +590,7 @@ export default function ProvidersPage() {
                           type="text"
                           value={repoUrl}
                           onChange={(e) => setRepoUrl(e.target.value)}
-                          placeholder="https://github.com/your-org/spawnclaw.git"
+                          placeholder="https://github.com/jsonpreet/spawnclaw.git"
                           className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                         />
                       </div>

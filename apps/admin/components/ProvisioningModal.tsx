@@ -54,7 +54,7 @@ export default function ProvisioningModal({ providerId, providerUrl, initialSsh,
   const [authMethod, setAuthMethod] = useState<'password' | 'key'>(initialSsh?.privateKey ? 'key' : 'password');
   const [password, setPassword] = useState(initialSsh?.password || '');
   const [privateKey, setPrivateKey] = useState(initialSsh?.privateKey || '');
-  const [repoUrl, setRepoUrl] = useState(initialSsh?.repoUrl || '');
+  const [repoUrl, setRepoUrl] = useState(initialSsh?.repoUrl || 'https://github.com/jsonpreet/spawnclaw.git');
   const [githubToken, setGithubToken] = useState(initialSsh?.githubToken || '');
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
@@ -316,7 +316,7 @@ export default function ProvisioningModal({ providerId, providerUrl, initialSsh,
                   type="text"
                   value={repoUrl}
                   onChange={(e) => setRepoUrl(e.target.value)}
-                  placeholder="https://github.com/your-org/spawnclaw.git"
+                  placeholder="https://github.com/jsonpreet/spawnclaw.git"
                   className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                 />
               </div>
