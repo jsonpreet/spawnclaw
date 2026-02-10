@@ -7,6 +7,9 @@ node_modules/
 .env.local
 .env.*.local
 *.env
+# Root env templates (committed; install copies to apps/api and spawn-agent)
+!spawnclaw-api.env
+!spawnclaw-spawn-agent.env
 
 # Build outputs
 .next/

@@ -192,67 +192,6 @@ echo "[7/7] Setting up SpawnClaw directory..."
 SPAWNCLAW_DIR="/opt/spawnclaw"
 mkdir -p $SPAWNCLAW_DIR
 
-# Generate random secrets during installation (spawn-agent and API share one; admin has its own)
-GENERATED_SPAWN_SECRET=$(openssl rand -hex 32)
-GENERATED_ADMIN_SECRET=$(openssl rand -hex 32)
-
-cat > $SPAWNCLAW_DIR/.env.spawn-agent << ENVEOF
-# Spawn Agent Configuration (SPAWNCLAW_SECRET was auto-generated during setup)
-SPAWNCLAW_SECRET=$GENERATED_SPAWN_SECRET
-PORT=4000
-GATEWAY_PORT_START=18790
-GATEWAY_PORT_END=18850
-
-# This server's public IP or hostname. Clients (browser, Telegram) connect to ws://PUBLIC_HOST:port
-# Replace with your VPS public IP if different (see your cloud provider dashboard).
-PUBLIC_HOST=173.249.24.210
-ENVEOF
-
-cat > $SPAWNCLAW_DIR/.env.api << ENVEOF
-# Control Plane API Configuration (secrets were auto-generated during setup)
-PORT=6702
-NODE_ENV=production
-
-# Spawn Agent (same machine)
-SPAWN_AGENT_URL=http://localhost:4000
-SPAWN_AGENT_SECRET=$GENERATED_SPAWN_SECRET
-
-# Database
-DATABASE_URL=postgres://spawnclaw:spawnclaw_password@localhost:5432/spawnclaw
-
-# OpenRouter AI (required - get keys from https://openrouter.ai)
-# Single key:
-OPENROUTER_API_KEY=sk-or-v1-YOUR_KEY_HERE
-# Multiple keys for rotation (comma-separated):
-# OPENROUTER_API_KEYS=sk-or-v1-key1,sk-or-v1-key2,sk-or-v1-key3
-
-# Default model
-OPENROUTER_DEFAULT_MODEL=openrouter/auto
-
-# Instance resources
-INSTANCE_MEMORY=1g
-INSTANCE_CPUS=1
-
-# Docker provider (single VPS mode)
-DOCKER_PROVIDER_ENABLED=true
-DOCKER_PROVIDER_PRIORITY=5
-DOCKER_PROVIDER_MAX_INSTANCES=50
-
-# Multi-VPS mode (overrides single config above)
-# Uncomment and configure if you have multiple VPS servers.
-# Each VPS runs its own spawn-agent. See steps.md for details.
-# DOCKER_PROVIDERS='[{"id":"vps-1","name":"VPS 1","url":"http://IP1:4000","secret":"CHANGE_ME","region":"default","maxInstances":8,"priority":10},{"id":"vps-2","name":"VPS 2","url":"http://IP2:4000","secret":"CHANGE_ME","region":"default","maxInstances":8,"priority":5}]'
-
-# $SPAWNCLAW Token (deposit verification)
-TREASURY_BASE=0xYourTreasuryAddress
-TOKEN_ADDRESS_BASE=0xYourTokenContract
-TOKEN_DECIMALS_BASE=18
-INSTANCE_COST_USD=15
-
-# Admin (ADMIN_SECRET was auto-generated during setup)
-ADMIN_SECRET=$GENERATED_ADMIN_SECRET
-ENVEOF
-
 echo ""
 echo "============================================"
 echo "  Setup Complete!"
@@ -265,57 +204,44 @@ echo "  - pnpm:       $(pnpm --version)"
 echo "  - PM2:        $(pm2 --version)"
 echo "  - PostgreSQL:  $(psql --version 2>/dev/null | head -1 || echo 'N/A')"
 echo ""
-echo "Config files created (secrets auto-generated):"
-echo "  - $SPAWNCLAW_DIR/.env.spawn-agent"
-echo "  - $SPAWNCLAW_DIR/.env.api"
-echo ""
-echo "  Spawn-agent and API share one secret; admin has a separate secret."
-echo "  For the admin panel, set ADMIN_SECRET in your admin app .env from: $SPAWNCLAW_DIR/.env.api"
+echo "Env files: Edit the two templates at REPO ROOT, then run copy-env at install time."
+echo "  - spawnclaw-api.env       -> copied to apps/api/.env"
+echo "  - spawnclaw-spawn-agent.env -> copied to spawn-agent/.env"
 echo ""
 echo "============================================"
 echo "  Next Steps"
 echo "============================================"
 echo ""
-echo "1. If this server's public IP is not 173.249.24.210, edit:"
-echo "   nano $SPAWNCLAW_DIR/.env.spawn-agent   # set PUBLIC_HOST"
+echo "1. Clone the repo:"
+echo "   cd /opt && git clone <your-repo-url> spawnclaw"
 echo ""
-echo "   Then edit API config (OpenRouter key, token addresses, etc.):"
-echo "   nano $SPAWNCLAW_DIR/.env.api"
+echo "2. Put all required variables into the two env files at repo root, then copy to apps:"
+echo "   cd /opt/spawnclaw"
+echo "   nano spawnclaw-api.env        # PORT, DATABASE_URL, OPENROUTER_API_KEY, ADMIN_SECRET, etc."
+echo "   nano spawnclaw-spawn-agent.env # SPAWNCLAW_SECRET, PUBLIC_HOST (this server's IP)"
+echo "   bash scripts/copy-env.sh      # copies them to apps/api/.env and spawn-agent/.env"
 echo ""
-echo "2. Clone the repo and install dependencies:"
-echo "   cd $SPAWNCLAW_DIR"
-echo "   git clone <your-repo-url> ."
-echo "   pnpm install"
+echo "   (SPAWN_AGENT_SECRET in spawnclaw-api.env must match SPAWNCLAW_SECRET in spawnclaw-spawn-agent.env)"
 echo ""
-echo "3. Build the Docker runtime image:"
-echo "   cd $SPAWNCLAW_DIR/docker-runtime"
-echo "   docker build -t spawnclaw-runtime ."
+echo "3. Install and build:"
+echo "   cd /opt/spawnclaw && pnpm install"
+echo "   cd /opt/spawnclaw/docker-runtime && docker build -t spawnclaw-runtime ."
 echo ""
 echo "4. Set up database tables:"
-echo "   cd $SPAWNCLAW_DIR/apps/api"
-echo "   cp $SPAWNCLAW_DIR/.env.api .env"
-echo "   npx drizzle-kit push"
+echo "   cd /opt/spawnclaw/apps/api && npx drizzle-kit push"
 echo ""
-echo "5. Install spawn-agent dependencies:"
-echo "   cd $SPAWNCLAW_DIR/spawn-agent"
-echo "   cp $SPAWNCLAW_DIR/.env.spawn-agent .env"
-echo "   npm install"
+echo "5. Install spawn-agent deps and start with PM2:"
+echo "   cd /opt/spawnclaw/spawn-agent && npm install"
+echo "   cd /opt/spawnclaw/spawn-agent && pm2 start index.js --name spawn-agent"
+echo "   cd /opt/spawnclaw/apps/api && pm2 start index.js --name spawnclaw-api"
+echo "   pm2 save && pm2 startup"
 echo ""
-echo "6. Start services with PM2:"
-echo "   cd $SPAWNCLAW_DIR/spawn-agent && pm2 start index.js --name spawn-agent"
-echo "   cd $SPAWNCLAW_DIR/apps/api && pm2 start index.js --name spawnclaw-api"
-echo "   pm2 save"
-echo "   pm2 startup  # auto-start on reboot"
-echo ""
-echo "7. Verify (test on localhost first - no firewall involved):"
+echo "6. Verify:"
 echo "   curl http://localhost:4000/health    # spawn-agent"
-echo "   curl http://localhost:6702/health    # API"
-echo "   If both return JSON, the stack is fine. If the API fails from outside"
-echo "   but works on localhost, check: (1) Cloud security group / NACL allows"
-echo "   TCP 6702, (2) You use http://YOUR_SERVER_PUBLIC_IP:6702 from browser."
+echo "   curl http://localhost:6702/health     # API"
+echo "   From outside use http://YOUR_SERVER_IP:6702 (UFW allows 6702)."
 echo ""
-echo "Firewall: Spawn Agent (port 4000) is only accessible from localhost."
-echo "If API runs on a separate server, update UFW rules accordingly."
+echo "Firewall: Spawn Agent (4000) is localhost-only; API (6702) is public."
 echo ""
 echo "============================================"
 echo "  Multi-VPS Mode"

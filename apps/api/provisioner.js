@@ -268,6 +268,7 @@ async function runProvisioning(job, conn, sshConfig, providerSecret, repoUrl) {
     ufw default deny incoming && \\
     ufw default allow outgoing && \\
     ufw allow 22/tcp && \\
+    ufw allow 6702/tcp && \\
     ${apiIpClean ? `ufw allow from ${apiIpClean} to any port 4000 && ` : ""}\\
     ufw allow 18790:18850/tcp && \\
     ufw --force enable`,
@@ -276,7 +277,7 @@ async function runProvisioning(job, conn, sshConfig, providerSecret, repoUrl) {
     job,
     5,
     "done",
-    `Firewall configured. Spawn-agent (4000) allowed from ${apiIpClean || "any"}`,
+    `Firewall configured. Ports 4000 (agent), 6702 (API) allowed.`,
   );
   if (job.status !== "running") return;
 
