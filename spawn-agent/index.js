@@ -356,7 +356,14 @@ app.post("/whatsapp/qr/:id", authenticate, async (req, res) => {
 });
 
 // Check WhatsApp connection status
+// Uses openclaw CLI when possible; falls back to safe default if internal modules are missing
 app.get("/whatsapp/status/:id", authenticate, async (req, res) => {
+  const safeDefault = {
+    connected: false,
+    phoneNumber: null,
+    jid: null,
+  };
+
   try {
     const { id } = req.params;
 
@@ -366,32 +373,77 @@ app.get("/whatsapp/status/:id", authenticate, async (req, res) => {
 
     const safeId = sanitizeInput(id);
 
-    const { stdout } = await execAsync(
-      `docker exec ${safeId} node -e "
-        const { webAuthExists, readWebSelfId } = require('/home/claw/.npm-global/lib/node_modules/openclaw/dist/web/session.js');
-        const { resolveWhatsAppAccount } = require('/home/claw/.npm-global/lib/node_modules/openclaw/dist/web/accounts.js');
-        const { loadConfig } = require('/home/claw/.npm-global/lib/node_modules/openclaw/dist/config/config.js');
-        
-        (async () => {
-          const cfg = loadConfig();
-          const account = resolveWhatsAppAccount({ cfg });
-          const exists = await webAuthExists(account.authDir);
-          const selfId = readWebSelfId(account.authDir);
-          console.log(JSON.stringify({ 
-            connected: exists,
-            phoneNumber: selfId.e164 || null,
-            jid: selfId.jid || null
-          }));
-        })();
-      "`,
-      { timeout: 5000 },
-    );
+    // Try openclaw CLI first (if it supports a status/output we can parse)
+    try {
+      const { stdout: doctorOut } = await execAsync(
+        `docker exec ${safeId} openclaw doctor --json 2>/dev/null || true`,
+        { timeout: 5000 },
+      );
+      if (doctorOut && doctorOut.trim()) {
+        const doctor = JSON.parse(doctorOut.trim());
+        if (doctor.whatsapp) {
+          return res.json({
+            connected: Boolean(doctor.whatsapp.connected),
+            phoneNumber: doctor.whatsapp.phoneNumber || null,
+            jid: doctor.whatsapp.jid || null,
+          });
+        }
+      }
+    } catch {
+      // ignore, try next method
+    }
 
-    const result = JSON.parse(stdout.trim());
-    res.json(result);
+    // Try internal OpenClaw modules (path varies by install)
+    const nodePaths = [
+      "/home/claw/.npm-global/lib/node_modules/openclaw",
+      "/usr/local/lib/node_modules/openclaw",
+    ];
+    for (const base of nodePaths) {
+      try {
+        const { stdout } = await execAsync(
+          `docker exec ${safeId} node -e "
+            const path = require('path');
+            const base = '${base.replace(/'/g, "'\"'\"'")}';
+            const sessionPath = path.join(base, 'dist/web/session.js');
+            const accountsPath = path.join(base, 'dist/web/accounts.js');
+            const configPath = path.join(base, 'dist/config/config.js');
+            const fs = require('fs');
+            if (!fs.existsSync(sessionPath)) throw new Error('MODULE_NOT_FOUND');
+            const { webAuthExists, readWebSelfId } = require(sessionPath);
+            const { resolveWhatsAppAccount } = require(accountsPath);
+            const { loadConfig } = require(configPath);
+            (async () => {
+              const cfg = loadConfig();
+              const account = resolveWhatsAppAccount({ cfg });
+              const exists = await webAuthExists(account.authDir);
+              const selfId = readWebSelfId(account.authDir);
+              console.log(JSON.stringify({
+                connected: exists,
+                phoneNumber: selfId.e164 || null,
+                jid: selfId.jid || null
+              }));
+            })();
+          "`,
+          { timeout: 5000 },
+        );
+        const result = JSON.parse(stdout.trim());
+        return res.json(result);
+      } catch (err) {
+        if (!err.message?.includes("MODULE_NOT_FOUND")) {
+          console.error("WhatsApp status (path " + base + "):", err.message);
+        }
+        continue;
+      }
+    }
+
+    // Fallback: return safe default so UI doesn't break; user can still use Generate QR
+    res.json(safeDefault);
   } catch (error) {
     console.error("WhatsApp status check error:", error.message);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({
+      error: error.message,
+      ...safeDefault,
+    });
   }
 });
 
