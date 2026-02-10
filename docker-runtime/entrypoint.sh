@@ -57,11 +57,13 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
   else
     echo "(no stdout/stderr captured)"
     # Show any recent OpenClaw logs that might explain the failure
-    for log in /tmp/openclaw/openclaw-*.log "$HOME/.openclaw"/*.log 2>/dev/null; do
+    shopt -s nullglob 2>/dev/null || true
+    for log in /tmp/openclaw/openclaw-*.log "$HOME/.openclaw"/*.log; do
       [ -f "$log" ] && [ -r "$log" ] || continue
       echo "--- tail of $log ---"
       tail -n 50 "$log" 2>/dev/null || true
     done
+    shopt -u nullglob 2>/dev/null || true
   fi
   echo "--- end onboard output ---"
 
