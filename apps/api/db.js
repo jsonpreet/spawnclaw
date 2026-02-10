@@ -40,6 +40,7 @@ export const db = drizzle({ client: pool });
 
 export function toCamel(obj) {
   if (obj === null || obj === undefined) return obj;
+  if (obj instanceof Date) return obj; // preserve Date objects
   if (Array.isArray(obj)) return obj.map(toCamel);
   if (typeof obj !== "object") return obj;
   const out = {};
@@ -262,15 +263,18 @@ export async function updateUserBalance(userId, balance) {
 }
 
 export async function ensureUserByWallet(walletAddress) {
+  const normalized = walletAddress.toLowerCase();
+
+  // Look up by lower(wallet_address) so we don't create duplicates
   const existing = await db
     .select()
     .from(users)
-    .where(eq(users.wallet_address, walletAddress))
+    .where(sql`lower(${users.wallet_address}) = ${normalized}`)
     .limit(1);
   if (existing[0]) return existing[0];
   const [user] = await db
     .insert(users)
-    .values({ wallet_address: walletAddress })
+    .values({ wallet_address: normalized })
     .returning();
   return user;
 }
@@ -347,6 +351,8 @@ export async function getAllUsers() {
       id: users.id,
       wallet_address: users.wallet_address,
       balance: users.balance,
+      credits: users.credits,
+      last_free_credit_at: users.last_free_credit_at,
       blocked_at: users.blocked_at,
       blocked_reason: users.blocked_reason,
       created_at: users.created_at,
@@ -405,9 +411,18 @@ export async function getAdminStats() {
     .select({ count: count() })
     .from(instances)
     .where(eq(instances.status, "stopped"));
-  const [depositTotal] = await db
+  // Real user deposits (base/solana/etc. — everything except admin adjustments)
+  const [userDepositTotal] = await db
     .select({ total: sum(deposits.amount) })
-    .from(deposits);
+    .from(deposits)
+    .where(sql`${deposits.chain} != 'admin_adjustment'`);
+
+  // Admin adjustments (refunds/credits added by admin)
+  const [adminAdjustmentTotal] = await db
+    .select({ total: sum(deposits.amount) })
+    .from(deposits)
+    .where(eq(deposits.chain, "admin_adjustment"));
+
   const [providerCount] = await db.select({ count: count() }).from(providers);
 
   return {
@@ -415,7 +430,8 @@ export async function getAdminStats() {
     totalInstances: Number(instanceCount?.count ?? 0),
     runningInstances: Number(runningCount?.count ?? 0),
     stoppedInstances: Number(stoppedCount?.count ?? 0),
-    totalDepositsUsd: Number(depositTotal?.total ?? 0),
+    userDepositsUsd: Number(userDepositTotal?.total ?? 0),
+    adminAdjustmentsUsd: Number(adminAdjustmentTotal?.total ?? 0),
     totalProviders: Number(providerCount?.count ?? 0),
   };
 }
@@ -777,7 +793,11 @@ export async function insertOpenRouterKey(row) {
 
 export async function getActiveOpenRouterKeys() {
   return db
-    .select()
+    .select({
+      id: openrouterKeys.id,
+      key_hash: openrouterKeys.key_hash,
+      status: openrouterKeys.status,
+    })
     .from(openrouterKeys)
     .where(eq(openrouterKeys.status, "active"));
 }

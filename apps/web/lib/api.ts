@@ -146,6 +146,18 @@ export class APIClient {
     return response.json();
   }
 
+  // Instance logs
+  async getInstanceLogs(id: string): Promise<any> {
+    const response = await fetch(`${API_URL}/api/instances/${id}/logs`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to fetch instance logs");
+    }
+    return response.json();
+  }
+
   async getHealth(): Promise<any> {
     const response = await fetch(`${API_URL}/health`);
     return response.json();

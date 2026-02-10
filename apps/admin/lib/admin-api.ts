@@ -49,7 +49,8 @@ class AdminAPI {
     totalInstances: number;
     runningInstances: number;
     stoppedInstances: number;
-    totalDepositsUsd: number;
+    userDepositsUsd: number;
+    adminAdjustmentsUsd: number;
     totalProviders?: number;
   }> {
     return this.request('/api/admin/stats');
@@ -229,6 +230,11 @@ class AdminAPI {
   // Credits
   async grantCredits(data: { userId?: string; walletAddress?: string; amount: number; description?: string }): Promise<any> {
     return this.request('/api/admin/credits/grant', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  // Platform balance (USD) adjustments
+  async grantBalance(data: { userId?: string; walletAddress?: string; amount: number; description?: string }): Promise<any> {
+    return this.request('/api/admin/balance/grant', { method: 'POST', body: JSON.stringify(data) });
   }
 
   // Instance Packages

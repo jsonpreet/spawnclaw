@@ -4,24 +4,24 @@
  * This provider communicates with the spawn-agent service to manage
  * Docker containers running OpenClaw instances.
  */
-import { ComputeProviderInterface } from './interface.js';
+import { ComputeProviderInterface } from "./interface.js";
 
 export class DockerProvider extends ComputeProviderInterface {
   constructor(config) {
     super({
       ...config,
-      type: 'docker',
-      name: config.name || 'Docker Provider'
+      type: "docker",
+      name: config.name || "Docker Provider",
     });
 
     this.url = config.url;
     this.secret = config.secret;
 
     if (!this.url) {
-      throw new Error('DockerProvider requires url in config');
+      throw new Error("DockerProvider requires url in config");
     }
     if (!this.secret) {
-      throw new Error('DockerProvider requires secret in config');
+      throw new Error("DockerProvider requires secret in config");
     }
 
     // Track instances locally for capacity management
@@ -36,12 +36,12 @@ export class DockerProvider extends ComputeProviderInterface {
     const options = {
       method,
       headers: {
-        'Authorization': `Bearer ${this.secret}`,
-        'Content-Type': 'application/json'
-      }
+        Authorization: `Bearer ${this.secret}`,
+        "Content-Type": "application/json",
+      },
     };
 
-    if (data && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
+    if (data && (method === "POST" || method === "PUT" || method === "PATCH")) {
       options.body = JSON.stringify(data);
     }
 
@@ -55,10 +55,12 @@ export class DockerProvider extends ComputeProviderInterface {
 
       return await response.json();
     } catch (error) {
-      if (error.message.includes('Spawn Agent error')) {
+      if (error.message.includes("Spawn Agent error")) {
         throw error;
       }
-      throw new Error(`Failed to connect to Spawn Agent at ${this.url}: ${error.message}`);
+      throw new Error(
+        `Failed to connect to Spawn Agent at ${this.url}: ${error.message}`,
+      );
     }
   }
 
@@ -69,17 +71,17 @@ export class DockerProvider extends ComputeProviderInterface {
     const {
       instanceId,
       tgToken,
-      openrouterApiKeys,  // Comma-separated keys for rotation
-      openrouterApiKey,   // Single key fallback
-      model = 'openrouter/auto',  // AI model selection
-      memory = '1g',
-      cpus = '1',
+      openrouterApiKeys, // Comma-separated keys for rotation
+      openrouterApiKey, // Single key fallback
+      model = "openrouter/auto", // AI model selection
+      memory = "1g",
+      cpus = "1",
       whatsappPhone,
-      installDaemon = 'false'
+      installDaemon = "false",
     } = config;
 
     if (!instanceId) {
-      throw new Error('instanceId is required');
+      throw new Error("instanceId is required");
     }
 
     // Build spawn agent payload
@@ -89,7 +91,7 @@ export class DockerProvider extends ComputeProviderInterface {
       memory,
       cpus,
       installDaemon,
-      model
+      model,
     };
 
     // Add OpenRouter API key(s)
@@ -103,23 +105,24 @@ export class DockerProvider extends ComputeProviderInterface {
     if (tgToken) payload.tgToken = tgToken;
     if (whatsappPhone) payload.whatsappPhone = whatsappPhone;
 
-    const result = await this.apiCall('POST', '/spawn', payload);
+    const result = await this.apiCall("POST", "/spawn", payload);
 
     // Track instance locally
     this.instances.set(instanceId, {
       instanceId,
       containerId: result.containerId,
-      status: result.status || 'running',
+      status: result.status || "running",
       gatewayEndpoint: result.gatewayEndpoint,
-      createdAt: new Date()
+      createdAt: new Date(),
     });
 
     return {
-      status: result.status || 'running',
+      status: result.status || "running",
       instanceId,
       containerId: result.containerId,
-      gatewayEndpoint: result.gatewayEndpoint || `ws://${gatewayBind}:${gatewayPort}`,
-      provider: this.id
+      gatewayEndpoint:
+        result.gatewayEndpoint || `ws://${gatewayBind}:${gatewayPort}`,
+      provider: this.id,
     };
   }
 
@@ -127,14 +130,14 @@ export class DockerProvider extends ComputeProviderInterface {
    * Stop and remove a Docker container
    */
   async stop(instanceId) {
-    const result = await this.apiCall('POST', '/stop', { instanceId });
+    const result = await this.apiCall("POST", "/stop", { instanceId });
 
     // Remove from local tracking
     this.instances.delete(instanceId);
 
     return {
-      status: 'stopped',
-      instanceId
+      status: "stopped",
+      instanceId,
     };
   }
 
@@ -142,7 +145,7 @@ export class DockerProvider extends ComputeProviderInterface {
    * Get instance status
    */
   async status(instanceId) {
-    const result = await this.apiCall('GET', `/status/${instanceId}`);
+    const result = await this.apiCall("GET", `/status/${instanceId}`);
 
     // Update local tracking
     if (this.instances.has(instanceId)) {
@@ -151,7 +154,7 @@ export class DockerProvider extends ComputeProviderInterface {
 
     return {
       instanceId,
-      status: result.status
+      status: result.status,
     };
   }
 
@@ -169,23 +172,23 @@ export class DockerProvider extends ComputeProviderInterface {
    */
   async health() {
     try {
-      const result = await this.apiCall('GET', '/health');
+      const result = await this.apiCall("GET", "/health");
       return {
-        status: result.status === 'ok' ? 'ok' : 'degraded',
+        status: result.status === "ok" ? "ok" : "degraded",
         timestamp: result.timestamp || new Date().toISOString(),
         details: {
           spawnAgent: result.status,
-          url: this.url
-        }
+          url: this.url,
+        },
       };
     } catch (error) {
       return {
-        status: 'error',
+        status: "error",
         timestamp: new Date().toISOString(),
         details: {
           error: error.message,
-          url: this.url
-        }
+          url: this.url,
+        },
       };
     }
   }
@@ -198,40 +201,24 @@ export class DockerProvider extends ComputeProviderInterface {
     return {
       available: this.maxInstances - used,
       total: this.maxInstances,
-      used
+      used,
     };
   }
 
   /**
-   * Restart an instance (stop + spawn with same config)
-   * Note: This loses the original config, so it's better to use
-   * the orchestrator which has the full config stored in DB
+   * Restart an instance using spawn-agent's native restart endpoint
    */
   async restart(instanceId) {
-    const instance = this.instances.get(instanceId);
-
-    if (!instance) {
-      throw new Error(`Instance ${instanceId} not found in this provider`);
-    }
-
-    // For Docker, we need to stop and the orchestrator will respawn
-    // because we don't have the original config here
-    await this.stop(instanceId);
-
-    return {
-      status: 'stopped_for_restart',
-      instanceId,
-      message: 'Instance stopped. Orchestrator should respawn with stored config.'
-    };
+    const result = await this.apiCall("POST", `/restart-instance/${instanceId}`);
+    return result;
   }
 
   /**
    * Get container logs
    */
-  async logs(instanceId, options = {}) {
-    // This would need to be implemented in spawn-agent
-    // For now, return a placeholder
-    throw new Error('logs() not implemented for Docker provider - add endpoint to spawn-agent');
+  async logs(instanceId) {
+    const result = await this.apiCall("GET", `/logs/${instanceId}`);
+    return result;
   }
 
   /**
@@ -239,7 +226,9 @@ export class DockerProvider extends ComputeProviderInterface {
    */
   async exec(instanceId, command) {
     // This would need to be implemented in spawn-agent
-    throw new Error('exec() not implemented for Docker provider - add endpoint to spawn-agent');
+    throw new Error(
+      "exec() not implemented for Docker provider - add endpoint to spawn-agent",
+    );
   }
 
   /**
@@ -255,7 +244,7 @@ export class DockerProvider extends ComputeProviderInterface {
         instance.status = result.status;
 
         // Mark stopped/error instances for removal
-        if (result.status === 'stopped' || result.status === 'exited') {
+        if (result.status === "stopped" || result.status === "exited") {
           toRemove.push(instanceId);
         }
       } catch (error) {
@@ -271,7 +260,7 @@ export class DockerProvider extends ComputeProviderInterface {
 
     return {
       synced: this.instances.size,
-      removed: toRemove.length
+      removed: toRemove.length,
     };
   }
 }

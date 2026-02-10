@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { adminApi } from '@/lib/admin-api';
-import ProvisioningModal from '@/components/ProvisioningModal';
-import MetricsModal from '@/components/MetricsModal';
+import { useState, useEffect } from "react";
+import { adminApi } from "@/lib/admin-api";
+import ProvisioningModal from "@/components/ProvisioningModal";
+import MetricsModal from "@/components/MetricsModal";
 
 interface ProviderForm {
   id: string;
@@ -16,11 +16,11 @@ interface ProviderForm {
 }
 
 const emptyForm: ProviderForm = {
-  id: '',
-  name: '',
-  vpsIp: '',
-  secret: '',
-  region: 'default',
+  id: "",
+  name: "",
+  vpsIp: "",
+  secret: "",
+  region: "default",
   maxInstances: 50,
   priority: 5,
 };
@@ -32,18 +32,22 @@ export default function ProvidersPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProviderForm>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [provisioningId, setProvisioningId] = useState<string | null>(null);
-  const [metricsProviderId, setMetricsProviderId] = useState<string | null>(null);
+  const [metricsProviderId, setMetricsProviderId] = useState<string | null>(
+    null,
+  );
   const [provisionAfterAdd, setProvisionAfterAdd] = useState(true);
   // SSH fields for inline provisioning
-  const [sshPort, setSshPort] = useState('22');
-  const [sshUsername, setSshUsername] = useState('root');
-  const [sshAuthMethod, setSshAuthMethod] = useState<'password' | 'key'>('password');
-  const [sshPassword, setSshPassword] = useState('');
-  const [sshPrivateKey, setSshPrivateKey] = useState('');
-  const [repoUrl, setRepoUrl] = useState('');
-  const [githubToken, setGithubToken] = useState('');
+  const [sshPort, setSshPort] = useState("22");
+  const [sshUsername, setSshUsername] = useState("root");
+  const [sshAuthMethod, setSshAuthMethod] = useState<"password" | "key">(
+    "password",
+  );
+  const [sshPassword, setSshPassword] = useState("");
+  const [sshPrivateKey, setSshPrivateKey] = useState("");
+  const [repoUrl, setRepoUrl] = useState("");
+  const [githubToken, setGithubToken] = useState("");
   const [showSshPassword, setShowSshPassword] = useState(false);
   const [showGithubToken, setShowGithubToken] = useState(false);
 
@@ -56,7 +60,7 @@ export default function ProvidersPage() {
       const data = await adminApi.getProviders();
       setProviders(data);
     } catch (err) {
-      console.error('Failed to load providers:', err);
+      console.error("Failed to load providers:", err);
     } finally {
       setLoading(false);
     }
@@ -65,60 +69,64 @@ export default function ProvidersPage() {
   const openAddForm = () => {
     setForm(emptyForm);
     setEditingId(null);
-    setError('');
+    setError("");
     setProvisionAfterAdd(true);
-    setSshPort('22');
-    setSshUsername('root');
-    setSshAuthMethod('password');
-    setSshPassword('');
-    setSshPrivateKey('');
-    setRepoUrl('');
-    setGithubToken('');
+    setSshPort("22");
+    setSshUsername("root");
+    setSshAuthMethod("password");
+    setSshPassword("");
+    setSshPrivateKey("");
+    setRepoUrl("");
+    setGithubToken("");
     setShowForm(true);
   };
 
   const openEditForm = (p: any) => {
     // Extract IP from URL for editing
-    let vpsIp = '';
+    let vpsIp = "";
     try {
       const u = new URL(p.url);
       vpsIp = u.hostname;
     } catch {
-      vpsIp = p.url || '';
+      vpsIp = p.url || "";
     }
     setForm({
       id: p.id,
       name: p.name,
       vpsIp,
-      secret: '',
-      region: p.region || 'default',
+      secret: "",
+      region: p.region || "default",
       maxInstances: p.max_instances || 50,
       priority: p.priority || 5,
     });
     setEditingId(p.id);
-    setError('');
+    setError("");
     setProvisionAfterAdd(false);
     setShowForm(true);
   };
 
   const saveProvider = async () => {
     if (!form.id || !form.name || !form.vpsIp || (!editingId && !form.secret)) {
-      setError(editingId ? 'ID, name, and VPS IP are required.' : 'ID, name, VPS IP, and secret are required.');
+      setError(
+        editingId
+          ? "ID, name, and VPS IP are required."
+          : "ID, name, VPS IP, and secret are required.",
+      );
       return;
     }
     if (provisionAfterAdd && !editingId) {
-      if (sshAuthMethod === 'password' && !sshPassword) {
-        setError('SSH password is required for provisioning.');
+      if (sshAuthMethod === "password" && !sshPassword) {
+        setError("SSH password is required for provisioning.");
         return;
       }
-      if (sshAuthMethod === 'key' && !sshPrivateKey) {
-        setError('SSH private key is required for provisioning.');
+      if (sshAuthMethod === "key" && !sshPrivateKey) {
+        setError("SSH private key is required for provisioning.");
         return;
       }
     }
 
     setSaving(true);
-    setError('');
+    setError("");
     try {
       const url = `http://${form.vpsIp}:4000`;
       if (editingId) {
@@ -160,7 +168,7 @@ export default function ProvidersPage() {
       await adminApi.deleteProvider(id);
       await loadProviders();
     } catch (err) {
-      alert('Failed: ' + (err as Error).message);
+      alert("Failed: " + (err as Error).message);
     }
   };
 
@@ -169,47 +177,64 @@ export default function ProvidersPage() {
       await adminApi.toggleProvider(p.id, !p.enabled);
       await loadProviders();
     } catch (err) {
-      alert('Failed: ' + (err as Error).message);
+      alert("Failed: " + (err as Error).message);
     }
   };
 
   const restartAgent = async (id: string) => {
-    if (!confirm('Restart the spawn-agent process? Running instances will not be affected.')) return;
+    if (
+      !confirm(
+        "Restart the spawn-agent process? Running instances will not be affected.",
+      )
+    )
+      return;
     try {
       await adminApi.restartProvider(id);
-      alert('Spawn agent is restarting. It will be back online in a few seconds.');
+      alert(
+        "Spawn agent is restarting. It will be back online in a few seconds.",
+      );
     } catch (err) {
-      alert('Failed: ' + (err as Error).message);
+      alert("Failed: " + (err as Error).message);
     }
   };
 
   const reinstallAgent = async (id: string) => {
-    if (!confirm('Reinstall will run git pull + npm install and restart the agent. Continue?')) return;
-    try {
-      const result = await adminApi.reinstallProvider(id);
-      alert(`Reinstall complete.\n\n${result.pull || ''}\n\nAgent is restarting.`);
-    } catch (err) {
-      alert('Failed: ' + (err as Error).message);
-    }
+    // Clear any previous provisioning state so modal doesn't auto-start
+    setSshPassword("");
+    setSshPrivateKey("");
+    setRepoUrl("");
+    setGithubToken("");
+    setForm(emptyForm);
+    setProvisioningId(id);
   };
 
   const healthDot = (status: string) => {
     switch (status) {
-      case 'healthy': return 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.4)]';
-      case 'degraded': return 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.4)]';
-      case 'disabled': return 'bg-gray-400';
-      case 'unknown': return 'bg-gray-400 animate-pulse';
-      default: return 'bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.4)]';
+      case "healthy":
+        return "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.4)]";
+      case "degraded":
+        return "bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.4)]";
+      case "disabled":
+        return "bg-gray-400";
+      case "unknown":
+        return "bg-gray-400 animate-pulse";
+      default:
+        return "bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.4)]";
     }
   };
 
   const healthLabel = (status: string) => {
     switch (status) {
-      case 'healthy': return 'text-emerald-400';
-      case 'degraded': return 'text-amber-400';
-      case 'disabled': return 'text-gray-500';
-      case 'unknown': return 'text-gray-500';
-      default: return 'text-red-400';
+      case "healthy":
+        return "text-emerald-400";
+      case "degraded":
+        return "text-amber-400";
+      case "disabled":
+        return "text-gray-500";
+      case "unknown":
+        return "text-gray-500";
+      default:
+        return "text-red-400";
     }
   };
 
@@ -225,8 +250,12 @@ export default function ProvidersPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="font-display font-bold text-2xl text-dark">Providers</h1>
-          <p className="text-muted text-sm mt-1">Manage your VPS Docker providers.</p>
+          <h1 className="font-display font-bold text-2xl text-dark">
+            Providers
+          </h1>
+          <p className="text-muted text-sm mt-1">
+            Manage your VPS Docker providers.
+          </p>
         </div>
         <button
           onClick={openAddForm}
@@ -241,7 +270,7 @@ export default function ProvidersPage() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white border border-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <h2 className="font-display font-bold text-lg text-dark mb-4">
-              {editingId ? 'Edit Provider' : 'Add Provider'}
+              {editingId ? "Edit Provider" : "Add Provider"}
             </h2>
 
             {error && (
@@ -276,16 +305,22 @@ export default function ProvidersPage() {
               </div>
 
               <div>
-                <label className="text-xs text-muted block mb-1">VPS IP Address</label>
+                <label className="text-xs text-muted block mb-1">
+                  VPS IP Address
+                </label>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
                     value={form.vpsIp}
-                    onChange={(e) => setForm({ ...form, vpsIp: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, vpsIp: e.target.value })
+                    }
                     placeholder="167.71.0.1"
                     className="flex-1 bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
-                  <span className="text-xs text-muted whitespace-nowrap">:4000</span>
+                  <span className="text-xs text-muted whitespace-nowrap">
+                    :4000
+                  </span>
                 </div>
                 {form.vpsIp && (
                   <p className="text-xs text-muted mt-1">
@@ -300,13 +335,26 @@ export default function ProvidersPage() {
                   <input
                     type="text"
                     value={form.secret}
-                    onChange={(e) => setForm({ ...form, secret: e.target.value })}
-                    placeholder={editingId ? "Leave blank to keep current" : "spawn-agent secret"}
+                    onChange={(e) =>
+                      setForm({ ...form, secret: e.target.value })
+                    }
+                    placeholder={
+                      editingId
+                        ? "Leave blank to keep current"
+                        : "spawn-agent secret"
+                    }
                     className="flex-1 bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, secret: crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '').slice(0, 16) })}
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        secret:
+                          crypto.randomUUID().replace(/-/g, "") +
+                          crypto.randomUUID().replace(/-/g, "").slice(0, 16),
+                      })
+                    }
                     className="px-4 py-3 bg-light-gray hover:bg-border text-muted rounded-xl text-xs font-medium transition-all duration-300 whitespace-nowrap"
                   >
                     Generate
@@ -316,29 +364,41 @@ export default function ProvidersPage() {
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="text-xs text-muted block mb-1">Region</label>
+                  <label className="text-xs text-muted block mb-1">
+                    Region
+                  </label>
                   <input
                     type="text"
                     value={form.region}
-                    onChange={(e) => setForm({ ...form, region: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, region: e.target.value })
+                    }
                     className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted block mb-1">Max Instances</label>
+                  <label className="text-xs text-muted block mb-1">
+                    Max Instances
+                  </label>
                   <input
                     type="number"
                     value={form.maxInstances}
-                    onChange={(e) => setForm({ ...form, maxInstances: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setForm({ ...form, maxInstances: Number(e.target.value) })
+                    }
                     className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted block mb-1">Priority</label>
+                  <label className="text-xs text-muted block mb-1">
+                    Priority
+                  </label>
                   <input
                     type="number"
                     value={form.priority}
-                    onChange={(e) => setForm({ ...form, priority: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setForm({ ...form, priority: Number(e.target.value) })
+                    }
                     className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300"
                   />
                 </div>
@@ -353,27 +413,40 @@ export default function ProvidersPage() {
                         type="button"
                         onClick={() => setProvisionAfterAdd(!provisionAfterAdd)}
                         className={`w-9 h-5 rounded-full transition-colors relative ${
-                          provisionAfterAdd ? 'bg-highlight' : 'bg-border'
+                          provisionAfterAdd ? "bg-highlight" : "bg-border"
                         }`}
                       >
-                        <span className={`block w-3.5 h-3.5 rounded-full bg-white absolute top-[3px] transition-transform ${
-                          provisionAfterAdd ? 'translate-x-[18px]' : 'translate-x-[3px]'
-                        }`} />
+                        <span
+                          className={`block w-3.5 h-3.5 rounded-full bg-white absolute top-[3px] transition-transform ${
+                            provisionAfterAdd
+                              ? "translate-x-[18px]"
+                              : "translate-x-[3px]"
+                          }`}
+                        />
                       </button>
                       <div>
-                        <span className="text-sm text-dark">Auto-provision this VPS</span>
-                        <p className="text-xs text-muted">Install Docker, Node.js, spawn-agent via SSH after adding</p>
+                        <span className="text-sm text-dark">
+                          Auto-provision this VPS
+                        </span>
+                        <p className="text-xs text-muted">
+                          Install Docker, Node.js, spawn-agent via SSH after
+                          adding
+                        </p>
                       </div>
                     </label>
                   </div>
 
                   {provisionAfterAdd && (
                     <div className="space-y-3 bg-light-gray border border-border rounded-xl p-4">
-                      <p className="text-xs text-muted font-medium uppercase tracking-wider">SSH Credentials</p>
+                      <p className="text-xs text-muted font-medium uppercase tracking-wider">
+                        SSH Credentials
+                      </p>
 
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="text-xs text-muted block mb-1">SSH Port</label>
+                          <label className="text-xs text-muted block mb-1">
+                            SSH Port
+                          </label>
                           <input
                             type="number"
                             value={sshPort}
@@ -382,7 +455,9 @@ export default function ProvidersPage() {
                           />
                         </div>
                         <div>
-                          <label className="text-xs text-muted block mb-1">Username</label>
+                          <label className="text-xs text-muted block mb-1">
+                            Username
+                          </label>
                           <input
                             type="text"
                             value={sshUsername}
@@ -394,35 +469,37 @@ export default function ProvidersPage() {
                       </div>
 
                       <div>
-                        <label className="text-xs text-muted block mb-1">Authentication</label>
+                        <label className="text-xs text-muted block mb-1">
+                          Authentication
+                        </label>
                         <div className="flex gap-2 mb-2">
                           <button
                             type="button"
-                            onClick={() => setSshAuthMethod('password')}
+                            onClick={() => setSshAuthMethod("password")}
                             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 ${
-                              sshAuthMethod === 'password'
-                                ? 'bg-highlight text-white'
-                                : 'bg-white border border-border text-muted hover:text-dark'
+                              sshAuthMethod === "password"
+                                ? "bg-highlight text-white"
+                                : "bg-white border border-border text-muted hover:text-dark"
                             }`}
                           >
                             Password
                           </button>
                           <button
                             type="button"
-                            onClick={() => setSshAuthMethod('key')}
+                            onClick={() => setSshAuthMethod("key")}
                             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 ${
-                              sshAuthMethod === 'key'
-                                ? 'bg-highlight text-white'
-                                : 'bg-white border border-border text-muted hover:text-dark'
+                              sshAuthMethod === "key"
+                                ? "bg-highlight text-white"
+                                : "bg-white border border-border text-muted hover:text-dark"
                             }`}
                           >
                             SSH Key
                           </button>
                         </div>
-                        {sshAuthMethod === 'password' ? (
+                        {sshAuthMethod === "password" ? (
                           <div className="relative">
                             <input
-                              type={showSshPassword ? 'text' : 'password'}
+                              type={showSshPassword ? "text" : "password"}
                               value={sshPassword}
                               onChange={(e) => setSshPassword(e.target.value)}
                               placeholder="SSH password"
@@ -430,17 +507,43 @@ export default function ProvidersPage() {
                             />
                             <button
                               type="button"
-                              onClick={() => setShowSshPassword(!showSshPassword)}
+                              onClick={() =>
+                                setShowSshPassword(!showSshPassword)
+                              }
                               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-dark transition-colors"
                             >
                               {showSshPassword ? (
-                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+                                <svg
+                                  className="w-4 h-4"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                  strokeWidth={1.5}
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"
+                                  />
                                 </svg>
                               ) : (
-                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <svg
+                                  className="w-4 h-4"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                  strokeWidth={1.5}
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"
+                                  />
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                  />
                                 </svg>
                               )}
                             </button>
@@ -449,7 +552,9 @@ export default function ProvidersPage() {
                           <textarea
                             value={sshPrivateKey}
                             onChange={(e) => setSshPrivateKey(e.target.value)}
-                            placeholder={"-----BEGIN OPENSSH PRIVATE KEY-----\n..."}
+                            placeholder={
+                              "-----BEGIN OPENSSH PRIVATE KEY-----\n..."
+                            }
                             rows={4}
                             className="w-full bg-white border border-border rounded-xl px-4 py-3 text-xs text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300 font-mono"
                           />
@@ -457,7 +562,9 @@ export default function ProvidersPage() {
                       </div>
 
                       <div>
-                        <label className="text-xs text-muted block mb-1">Git Repo URL</label>
+                        <label className="text-xs text-muted block mb-1">
+                          Git Repo URL
+                        </label>
                         <input
                           type="text"
                           value={repoUrl}
@@ -468,10 +575,15 @@ export default function ProvidersPage() {
                       </div>
 
                       <div>
-                        <label className="text-xs text-muted block mb-1">GitHub Token <span className="text-muted">(required for private repos)</span></label>
+                        <label className="text-xs text-muted block mb-1">
+                          GitHub Token{" "}
+                          <span className="text-muted">
+                            (required for private repos)
+                          </span>
+                        </label>
                         <div className="relative">
                           <input
-                            type={showGithubToken ? 'text' : 'password'}
+                            type={showGithubToken ? "text" : "password"}
                             value={githubToken}
                             onChange={(e) => setGithubToken(e.target.value)}
                             placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
@@ -483,19 +595,45 @@ export default function ProvidersPage() {
                             className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-dark transition-colors"
                           >
                             {showGithubToken ? (
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                strokeWidth={1.5}
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"
+                                />
                               </svg>
                             ) : (
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                              <svg
+                                className="w-4 h-4"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                strokeWidth={1.5}
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"
+                                />
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                />
                               </svg>
                             )}
                           </button>
                         </div>
                         <p className="text-xs text-muted mt-1">
-                          Generate at GitHub → Settings → Developer Settings → Personal Access Tokens → Fine-grained. Needs "Contents" read access.
+                          Generate at GitHub → Settings → Developer Settings →
+                          Personal Access Tokens → Fine-grained. Needs
+                          "Contents" read access.
                         </p>
                       </div>
                     </div>
@@ -516,7 +654,13 @@ export default function ProvidersPage() {
                 disabled={saving}
                 className="bg-highlight hover:bg-highlight-hover text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300 disabled:opacity-50"
               >
-                {saving ? 'Saving...' : editingId ? 'Save Changes' : provisionAfterAdd ? 'Add & Provision' : 'Add Provider'}
+                {saving
+                  ? "Saving..."
+                  : editingId
+                    ? "Save Changes"
+                    : provisionAfterAdd
+                      ? "Add & Provision"
+                      : "Add Provider"}
               </button>
             </div>
           </div>
@@ -537,10 +681,15 @@ export default function ProvidersPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {providers.map((p: any) => (
-            <div key={p.id} className="bg-white border border-border rounded-2xl p-5 shadow-sm hover:border-highlight hover:shadow-md transition-all duration-300">
+            <div
+              key={p.id}
+              className="bg-white border border-border rounded-2xl p-5 shadow-sm hover:border-highlight hover:shadow-md transition-all duration-300"
+            >
               <div className="flex items-start justify-between mb-3">
                 <div className="flex items-center gap-3">
-                  <div className={`w-3 h-3 rounded-full ${healthDot(p.liveStatus)}`} />
+                  <div
+                    className={`w-3 h-3 rounded-full ${healthDot(p.liveStatus)}`}
+                  />
                   <div>
                     <h3 className="font-medium text-dark">{p.name}</h3>
                     <p className="text-xs text-muted font-mono">{p.id}</p>
@@ -550,11 +699,11 @@ export default function ProvidersPage() {
                   onClick={() => toggleEnabled(p)}
                   className={`text-xs px-2.5 py-1 rounded-md font-medium transition-all duration-300 ${
                     p.enabled
-                      ? 'bg-brand-green/10 text-brand-green'
-                      : 'bg-gray-100 text-muted'
+                      ? "bg-brand-green/10 text-brand-green"
+                      : "bg-gray-100 text-muted"
                   }`}
                 >
-                  {p.enabled ? 'Enabled' : 'Disabled'}
+                  {p.enabled ? "Enabled" : "Disabled"}
                 </button>
               </div>
 
@@ -562,16 +711,22 @@ export default function ProvidersPage() {
               <div className="mb-3">
                 <div className="flex items-center justify-between text-xs mb-1.5">
                   <span className="text-muted">Instances</span>
-                  <span className="text-dark font-medium">{p.running_instances ?? 0} / {p.max_instances}</span>
+                  <span className="text-dark font-medium">
+                    {p.running_instances ?? 0} / {p.max_instances}
+                  </span>
                 </div>
                 <div className="h-2 bg-light-gray rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
-                      (p.running_instances ?? 0) >= p.max_instances ? 'bg-red-500' :
-                      (p.running_instances ?? 0) >= p.max_instances * 0.8 ? 'bg-amber-500' :
-                      'bg-brand-green'
+                      (p.running_instances ?? 0) >= p.max_instances
+                        ? "bg-red-500"
+                        : (p.running_instances ?? 0) >= p.max_instances * 0.8
+                          ? "bg-amber-500"
+                          : "bg-brand-green"
                     }`}
-                    style={{ width: `${Math.min(100, ((p.running_instances ?? 0) / (p.max_instances || 1)) * 100)}%` }}
+                    style={{
+                      width: `${Math.min(100, ((p.running_instances ?? 0) / (p.max_instances || 1)) * 100)}%`,
+                    }}
                   />
                 </div>
                 <p className="text-xs text-muted mt-1">
@@ -587,7 +742,9 @@ export default function ProvidersPage() {
                 <div className="text-muted">Priority</div>
                 <div className="text-dark">{p.priority}</div>
                 <div className="text-muted">Health</div>
-                <div className={`capitalize ${healthLabel(p.liveStatus)}`}>{p.liveStatus || 'unknown'}</div>
+                <div className={`capitalize ${healthLabel(p.liveStatus)}`}>
+                  {p.liveStatus || "unknown"}
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
@@ -637,7 +794,10 @@ export default function ProvidersPage() {
       {metricsProviderId && (
         <MetricsModal
           providerId={metricsProviderId}
-          providerName={providers.find(p => p.id === metricsProviderId)?.name || metricsProviderId}
+          providerName={
+            providers.find((p) => p.id === metricsProviderId)?.name ||
+            metricsProviderId
+          }
           onClose={() => setMetricsProviderId(null)}
         />
       )}
@@ -649,21 +809,25 @@ export default function ProvidersPage() {
           providerUrl={providers.find((p) => p.id === provisioningId)?.url}
           initialSsh={
             // Pass SSH creds if we just added with provision toggle on
-            sshPassword || sshPrivateKey ? {
-              host: form.vpsIp,
-              port: parseInt(sshPort) || 22,
-              username: sshUsername || 'root',
-              password: sshAuthMethod === 'password' ? sshPassword : undefined,
-              privateKey: sshAuthMethod === 'key' ? sshPrivateKey : undefined,
-              repoUrl: repoUrl || undefined,
-              githubToken: githubToken || undefined,
-            } : undefined
+            sshPassword || sshPrivateKey
+              ? {
+                  host: form.vpsIp,
+                  port: parseInt(sshPort) || 22,
+                  username: sshUsername || "root",
+                  password:
+                    sshAuthMethod === "password" ? sshPassword : undefined,
+                  privateKey:
+                    sshAuthMethod === "key" ? sshPrivateKey : undefined,
+                  repoUrl: repoUrl || undefined,
+                  githubToken: githubToken || undefined,
+                }
+              : undefined
           }
           onClose={() => {
             setProvisioningId(null);
             // Clear SSH creds after closing
-            setSshPassword('');
-            setSshPrivateKey('');
+            setSshPassword("");
+            setSshPrivateKey("");
           }}
         />
       )}

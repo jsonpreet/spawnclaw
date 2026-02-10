@@ -14,6 +14,7 @@ app.use(express.json());
 
 const SECRET = process.env.SPAWNCLAW_SECRET;
 const PORT = process.env.PORT || 4000;
+const PUBLIC_HOST = process.env.PUBLIC_HOST || "0.0.0.0";
 const GATEWAY_PORT_START = parseInt(process.env.GATEWAY_PORT_START) || 18790;
 const GATEWAY_PORT_END = parseInt(process.env.GATEWAY_PORT_END) || 18850;
 
@@ -31,7 +32,9 @@ function allocatePort() {
       return port;
     }
   }
-  throw new Error(`No available ports in range ${GATEWAY_PORT_START}-${GATEWAY_PORT_END}`);
+  throw new Error(
+    `No available ports in range ${GATEWAY_PORT_START}-${GATEWAY_PORT_END}`,
+  );
 }
 
 function releasePort(instanceId) {
@@ -40,37 +43,37 @@ function releasePort(instanceId) {
 
 // Sanitize input to prevent shell injection
 function sanitizeInput(input) {
-  if (typeof input !== 'string') return '';
+  if (typeof input !== "string") return "";
   // Only allow alphanumeric, dash, underscore for IDs
-  return input.replace(/[^a-zA-Z0-9_-]/g, '');
+  return input.replace(/[^a-zA-Z0-9_-]/g, "");
 }
 
 // Sanitize memory value (e.g., "512m", "1g")
 function sanitizeMemory(input) {
-  if (typeof input !== 'string') return '512m';
+  if (typeof input !== "string") return "512m";
   // Only allow digits and m/g suffix
   const match = input.match(/^(\d+)(m|g)$/i);
-  return match ? `${match[1]}${match[2].toLowerCase()}` : '512m';
+  return match ? `${match[1]}${match[2].toLowerCase()}` : "512m";
 }
 
 // Sanitize CPU value (e.g., "1", "0.5", "2")
 function sanitizeCpus(input) {
-  if (typeof input !== 'string') return '1';
+  if (typeof input !== "string") return "1";
   // Only allow digits and optional decimal
   const match = input.match(/^(\d+(?:\.\d+)?)$/);
-  return match ? match[1] : '1';
+  return match ? match[1] : "1";
 }
 
 // Escape shell arguments for environment variables
 function escapeShellArg(arg) {
-  if (typeof arg !== 'string') return '';
+  if (typeof arg !== "string") return "";
   // Escape single quotes and wrap in single quotes
   return "'" + arg.replace(/'/g, "'\\''") + "'";
 }
 
 // Validate instance ID format
 function isValidInstanceId(id) {
-  if (!id || typeof id !== 'string') return false;
+  if (!id || typeof id !== "string") return false;
   // UUID format or simple alphanumeric with dashes
   return /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(id);
 }
@@ -90,11 +93,11 @@ app.post("/spawn", authenticate, async (req, res) => {
       tgToken,
       memory = "512m",
       cpus = "1",
-      openrouterApiKeys,  // Comma-separated keys for rotation
-      openrouterApiKey,   // Single key fallback
-      model = "openrouter/auto",  // Default to cheapest model
+      openrouterApiKeys, // Comma-separated keys for rotation
+      openrouterApiKey, // Single key fallback
+      model = "openrouter/auto", // Default to cheapest model
       whatsappPhone,
-      installDaemon = "false"
+      installDaemon = "false",
     } = req.body;
 
     if (!instanceId) {
@@ -103,7 +106,12 @@ app.post("/spawn", authenticate, async (req, res) => {
 
     // Validate and sanitize instanceId to prevent shell injection
     if (!isValidInstanceId(instanceId)) {
-      return res.status(400).json({ error: "Invalid instanceId format. Use alphanumeric characters, dashes, and underscores only." });
+      return res
+        .status(400)
+        .json({
+          error:
+            "Invalid instanceId format. Use alphanumeric characters, dashes, and underscores only.",
+        });
     }
 
     const safeInstanceId = sanitizeInput(instanceId);
@@ -120,7 +128,9 @@ app.post("/spawn", authenticate, async (req, res) => {
 
     // OpenRouter API key(s) - support rotation via comma-separated keys
     if (openrouterApiKeys) {
-      envVars.push(`-e OPENROUTER_API_KEYS=${escapeShellArg(openrouterApiKeys)}`);
+      envVars.push(
+        `-e OPENROUTER_API_KEYS=${escapeShellArg(openrouterApiKeys)}`,
+      );
     } else if (openrouterApiKey) {
       envVars.push(`-e OPENROUTER_API_KEY=${escapeShellArg(openrouterApiKey)}`);
     }
@@ -130,14 +140,15 @@ app.post("/spawn", authenticate, async (req, res) => {
 
     // Each instance gets its own unique gateway port
     envVars.push(`-e GATEWAY_PORT=${assignedPort}`);
-    if (whatsappPhone) envVars.push(`-e WHATSAPP_PHONE=${escapeShellArg(whatsappPhone)}`);
+    if (whatsappPhone)
+      envVars.push(`-e WHATSAPP_PHONE=${escapeShellArg(whatsappPhone)}`);
     envVars.push(`-e INSTALL_DAEMON=${escapeShellArg(installDaemon)}`);
 
     // Map host port directly to the same container port (1:1 mapping)
     const dockerCmd = `docker run -d --name ${safeInstanceId} \
       --memory=${safeMemory} --cpus=${safeCpus} \
       -p ${assignedPort}:${assignedPort} \
-      ${envVars.join(' ')} \
+      ${envVars.join(" ")} \
       spawnclaw-runtime`;
 
     const { stdout, stderr } = await execAsync(dockerCmd);
@@ -155,7 +166,7 @@ app.post("/spawn", authenticate, async (req, res) => {
       instanceId: safeInstanceId,
       containerId,
       gatewayPort: String(assignedPort),
-      gatewayEndpoint: `ws://0.0.0.0:${assignedPort}`
+      gatewayEndpoint: `ws://${PUBLIC_HOST}:${assignedPort}`,
     });
   } catch (error) {
     console.error("Spawn error:", error.message);
@@ -198,16 +209,60 @@ app.get("/status/:id", authenticate, async (req, res) => {
 
     const safeId = sanitizeInput(id);
 
-    const { stdout } = await execAsync(`docker inspect --format='{{.State.Status}}' ${safeId}`);
+    const { stdout } = await execAsync(
+      `docker inspect --format='{{.State.Status}}' ${safeId}`,
+    );
 
     const status = stdout.trim();
 
     res.json({ instanceId: safeId, status });
   } catch (error) {
     if (error.message.includes("No such object")) {
-      return res.status(404).json({ error: "Instance not found", instanceId: req.params.id });
+      return res
+        .status(404)
+        .json({ error: "Instance not found", instanceId: req.params.id });
     }
     console.error("Status error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get("/logs/:id", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+    const safeId = sanitizeInput(id);
+    const { stdout } = await execAsync(`docker logs --tail 100 ${safeId}`);
+    res.json({ instanceId: safeId, logs: stdout });
+  } catch (error) {
+    if (error.message.includes("No such container")) {
+      return res
+        .status(404)
+        .json({ error: "Instance not found", instanceId: req.params.id });
+    }
+    console.error("Logs error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post("/restart-instance/:id", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+    const safeId = sanitizeInput(id);
+    await execAsync(`docker restart ${safeId}`);
+    res.json({ status: "restarted", instanceId: safeId });
+  } catch (error) {
+    if (error.message.includes("No such container")) {
+      return res
+        .status(404)
+        .json({ error: "Instance not found", instanceId: req.params.id });
+    }
+    console.error("Restart error:", error.message);
     res.status(500).json({ error: error.message });
   }
 });
@@ -222,51 +277,81 @@ app.get("/metrics", authenticate, async (req, res) => {
     let cpuUsage = 0;
     let cpuCores = 1;
     try {
-      const { stdout: cpuCountOut } = await execAsync("grep -c ^processor /proc/cpuinfo 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1");
+      const { stdout: cpuCountOut } = await execAsync(
+        "grep -c ^processor /proc/cpuinfo 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1",
+      );
       cpuCores = parseInt(cpuCountOut.trim()) || 1;
-      const { stdout: topOut } = await execAsync("top -bn1 2>/dev/null | grep 'Cpu(s)' | awk '{print $2}' || echo 0");
+      const { stdout: topOut } = await execAsync(
+        "top -bn1 2>/dev/null | grep 'Cpu(s)' | awk '{print $2}' || echo 0",
+      );
       cpuUsage = parseFloat(topOut.trim()) || 0;
-    } catch { cpuUsage = 0; }
+    } catch {
+      cpuUsage = 0;
+    }
 
     // Memory usage
-    let memUsedMb = 0, memTotalMb = 0;
+    let memUsedMb = 0,
+      memTotalMb = 0;
     try {
-      const { stdout: memOut } = await execAsync("free -m 2>/dev/null | awk '/^Mem:/{print $2,$3}' || echo '0 0'");
+      const { stdout: memOut } = await execAsync(
+        "free -m 2>/dev/null | awk '/^Mem:/{print $2,$3}' || echo '0 0'",
+      );
       const [total, used] = memOut.trim().split(/\s+/).map(Number);
       memTotalMb = total || 0;
       memUsedMb = used || 0;
     } catch {}
 
     // Disk usage
-    let diskUsedGb = 0, diskTotalGb = 0;
+    let diskUsedGb = 0,
+      diskTotalGb = 0;
     try {
-      const { stdout: diskOut } = await execAsync("df -BG / 2>/dev/null | awk 'NR==2{print $2,$3}' || echo '0G 0G'");
+      const { stdout: diskOut } = await execAsync(
+        "df -BG / 2>/dev/null | awk 'NR==2{print $2,$3}' || echo '0G 0G'",
+      );
       const parts = diskOut.trim().replace(/G/g, "").split(/\s+/).map(Number);
       diskTotalGb = parts[0] || 0;
       diskUsedGb = parts[1] || 0;
     } catch {}
 
     // Docker containers
-    let running = 0, stopped = 0, total = 0;
+    let running = 0,
+      stopped = 0,
+      total = 0;
     try {
-      const { stdout: psOut } = await execAsync("docker ps -a --format '{{.State}}' 2>/dev/null || echo ''");
+      const { stdout: psOut } = await execAsync(
+        "docker ps -a --format '{{.State}}' 2>/dev/null || echo ''",
+      );
       const states = psOut.trim().split("\n").filter(Boolean);
       total = states.length;
-      running = states.filter(s => s === "running").length;
+      running = states.filter((s) => s === "running").length;
       stopped = total - running;
     } catch {}
 
     // Uptime
     let uptimeSeconds = 0;
     try {
-      const { stdout: upOut } = await execAsync("awk '{print int($1)}' /proc/uptime 2>/dev/null || echo 0");
+      const { stdout: upOut } = await execAsync(
+        "awk '{print int($1)}' /proc/uptime 2>/dev/null || echo 0",
+      );
       uptimeSeconds = parseInt(upOut.trim()) || 0;
     } catch {}
 
     res.json({
       cpu: { usage_percent: cpuUsage, cores: cpuCores },
-      memory: { used_mb: memUsedMb, total_mb: memTotalMb, usage_percent: memTotalMb > 0 ? Math.round((memUsedMb / memTotalMb) * 1000) / 10 : 0 },
-      disk: { used_gb: diskUsedGb, total_gb: diskTotalGb, usage_percent: diskTotalGb > 0 ? Math.round((diskUsedGb / diskTotalGb) * 1000) / 10 : 0 },
+      memory: {
+        used_mb: memUsedMb,
+        total_mb: memTotalMb,
+        usage_percent:
+          memTotalMb > 0 ? Math.round((memUsedMb / memTotalMb) * 1000) / 10 : 0,
+      },
+      disk: {
+        used_gb: diskUsedGb,
+        total_gb: diskTotalGb,
+        usage_percent:
+          diskTotalGb > 0
+            ? Math.round((diskUsedGb / diskTotalGb) * 1000) / 10
+            : 0,
+      },
       containers: { running, stopped, total },
       uptime_seconds: uptimeSeconds,
       timestamp: new Date().toISOString(),
@@ -280,7 +365,10 @@ app.get("/metrics", authenticate, async (req, res) => {
 // Restart spawn-agent (PM2 will auto-restart the process)
 app.post("/restart", authenticate, (req, res) => {
   console.log("Restart requested via API");
-  res.json({ status: "restarting", message: "Spawn agent will restart in 1 second" });
+  res.json({
+    status: "restarting",
+    message: "Spawn agent will restart in 1 second",
+  });
   setTimeout(() => process.exit(0), 1000);
 });
 
@@ -290,8 +378,13 @@ app.post("/reinstall", authenticate, async (req, res) => {
     console.log("Reinstall requested via API");
     // Find the repo root (parent of spawn-agent)
     const repoRoot = path.resolve(__dirname, "..");
-    const { stdout: pullOut } = await execAsync(`cd ${repoRoot} && git pull`, { timeout: 60000 });
-    const { stdout: installOut } = await execAsync(`cd ${__dirname} && npm install`, { timeout: 120000 });
+    const { stdout: pullOut } = await execAsync(`cd ${repoRoot} && git pull`, {
+      timeout: 60000,
+    });
+    const { stdout: installOut } = await execAsync(
+      `cd ${__dirname} && npm install`,
+      { timeout: 120000 },
+    );
     res.json({
       status: "reinstalled",
       pull: pullOut.trim(),

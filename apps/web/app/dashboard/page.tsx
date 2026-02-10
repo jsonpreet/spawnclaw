@@ -149,19 +149,19 @@ export default function HubPage() {
             AI Credits
           </div>
           <div className="text-xl font-bold text-dark">
-            {credits?.used ?? 0}
+            ${((credits?.used ?? 0) / 100).toFixed(2)}
           </div>
           <div className="text-xs text-muted mt-0.5">
-            of {credits?.limit ?? 0} used
+            of ${((credits?.limit ?? 0) / 100).toFixed(2)} used
           </div>
         </div>
       </div>
 
       {/* Main content grid */}
       <div className="grid lg:grid-cols-3 gap-6">
-        {/* Left column - Instances */}
+        {/* Left column - Instances, Activity, Support */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Recent instances */}
+          {/* Instances */}
           <div className="bg-white border border-border rounded-xl p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display font-semibold text-base text-dark">
@@ -200,7 +200,6 @@ export default function HubPage() {
               </div>
             ) : (
               <>
-                {/* Stats row */}
                 <div className="grid grid-cols-3 gap-2 mb-4">
                   {[
                     {
@@ -228,7 +227,6 @@ export default function HubPage() {
                   ))}
                 </div>
 
-                {/* Instance list (latest 5) */}
                 <div className="divide-y divide-border -mx-5">
                   {instances.slice(0, 5).map((instance) => (
                     <Link
@@ -243,7 +241,8 @@ export default function HubPage() {
                               ? "bg-emerald-500"
                               : instance.status === "stopped"
                                 ? "bg-gray-300"
-                                : instance.status === "error"
+                                : instance.status === "error" ||
+                                    instance.status === "exited"
                                   ? "bg-red-500"
                                   : "bg-amber-500 animate-pulse"
                           }`}
@@ -258,7 +257,9 @@ export default function HubPage() {
                         </div>
                       </div>
                       <span className="text-xs text-muted shrink-0 ml-4">
-                        {new Date(instance.createdAt).toLocaleDateString()}
+                        {instance.createdAt
+                          ? new Date(instance.createdAt).toLocaleDateString()
+                          : "Just now"}
                       </span>
                     </Link>
                   ))}
@@ -276,9 +277,146 @@ export default function HubPage() {
               </>
             )}
           </div>
+
+          {/* Activity & Support Grid (Moved here, below Instances) */}
+          <div className="grid md:grid-cols-2 gap-6">
+            {/* Recent transactions */}
+            <div className="bg-white border border-border rounded-xl p-5 h-full">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="font-display font-semibold text-base text-dark">
+                  Recent Activity
+                </h2>
+                <Link
+                  href="/dashboard/billing"
+                  className="text-xs text-highlight hover:underline"
+                >
+                  View all
+                </Link>
+              </div>
+              {billing.length === 0 ? (
+                <p className="text-muted text-xs py-4 text-center">
+                  No recent activity
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {billing.map((tx: any, i: number) => (
+                    <div
+                      key={i}
+                      className="flex items-center justify-between py-1.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-dark truncate">
+                          {tx.description || tx.type || "Transaction"}
+                        </div>
+                        <div className="text-[10px] text-muted">
+                          {tx.created_at
+                            ? new Date(tx.created_at).toLocaleDateString()
+                            : ""}
+                        </div>
+                      </div>
+                      <span
+                        className={`text-xs font-semibold shrink-0 ml-3 ${
+                          (tx.amount ?? 0) > 0
+                            ? "text-emerald-600"
+                            : "text-red-500"
+                        }`}
+                      >
+                        {(tx.amount ?? 0) > 0 ? "+" : ""}$
+                        {Math.abs(tx.amount ?? 0).toFixed(2)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Support widget */}
+            <div className="bg-white border border-border rounded-xl p-5 h-full">
+              <h2 className="font-display font-semibold text-base text-dark mb-2">
+                Support
+              </h2>
+              <p className="text-xs text-muted mb-4">
+                Need help? Reach out to our team.
+              </p>
+              <div className="space-y-2">
+                <a
+                  href="https://t.me/spawnclaw"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 p-2.5 rounded-lg border border-border hover:border-highlight hover:text-highlight transition-colors group"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-light-gray flex items-center justify-center group-hover:bg-highlight/10 transition-colors">
+                    <svg
+                      className="w-4 h-4 text-muted group-hover:text-highlight"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                    >
+                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div className="text-sm font-medium text-dark group-hover:text-highlight">
+                      Telegram
+                    </div>
+                    <div className="text-[10px] text-muted">@spawnclaw</div>
+                  </div>
+                </a>
+                <a
+                  href="https://x.com/spawnclaw"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 p-2.5 rounded-lg border border-border hover:border-highlight hover:text-highlight transition-colors group"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-light-gray flex items-center justify-center group-hover:bg-highlight/10 transition-colors">
+                    <svg
+                      className="w-4 h-4 text-muted group-hover:text-highlight"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                    >
+                      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div className="text-sm font-medium text-dark group-hover:text-highlight">
+                      X (Twitter)
+                    </div>
+                    <div className="text-[10px] text-muted">@spawnclaw</div>
+                  </div>
+                </a>
+                <a
+                  href="mailto:support@spawnclaw.com"
+                  className="flex items-center gap-3 p-2.5 rounded-lg border border-border hover:border-highlight hover:text-highlight transition-colors group"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-light-gray flex items-center justify-center group-hover:bg-highlight/10 transition-colors">
+                    <svg
+                      className="w-4 h-4 text-muted group-hover:text-highlight"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={1.5}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"
+                      />
+                    </svg>
+                  </div>
+                  <div>
+                    <div className="text-sm font-medium text-dark group-hover:text-highlight">
+                      Email
+                    </div>
+                    <div className="text-[10px] text-muted">
+                      support@spawnclaw.com
+                    </div>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Right column - Credits + Token + Transactions + Support */}
+        {/* Right column - Credits + Token */}
         <div className="space-y-6">
           {/* Credits card */}
           <div className="bg-white border border-border rounded-xl p-5">
@@ -297,9 +435,11 @@ export default function HubPage() {
               <>
                 <div className="flex items-end justify-between mb-2">
                   <span className="text-2xl font-bold text-dark">
-                    {credits.used}
+                    ${(credits.used / 100).toFixed(2)}
                   </span>
-                  <span className="text-sm text-muted">/ {credits.limit}</span>
+                  <span className="text-sm text-muted">
+                    / ${(credits.limit / 100).toFixed(2)}
+                  </span>
                 </div>
                 <div className="w-full bg-border rounded-full h-2.5 mb-2">
                   <div
@@ -320,7 +460,7 @@ export default function HubPage() {
             )}
           </div>
 
-          {/* Token card (Moved to Right Column) */}
+          {/* Token card */}
           <div className="bg-white border border-border rounded-xl p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display font-semibold text-base text-dark">
@@ -372,140 +512,6 @@ export default function HubPage() {
                 className="flex-1 py-2 px-4 border-2 border-highlight text-highlight rounded-full text-sm font-bold text-center hover:bg-highlight hover:text-white transition-colors"
               >
                 Buy $SPAWNCLAW
-              </a>
-            </div>
-          </div>
-
-          {/* Recent transactions */}
-          <div className="bg-white border border-border rounded-xl p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-display font-semibold text-base text-dark">
-                Recent Activity
-              </h2>
-              <Link
-                href="/dashboard/billing"
-                className="text-xs text-highlight hover:underline"
-              >
-                View all
-              </Link>
-            </div>
-            {billing.length === 0 ? (
-              <p className="text-muted text-xs py-4 text-center">
-                No recent activity
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {billing.map((tx: any, i: number) => (
-                  <div
-                    key={i}
-                    className="flex items-center justify-between py-1.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-dark truncate">
-                        {tx.description || tx.type || "Transaction"}
-                      </div>
-                      <div className="text-[10px] text-muted">
-                        {tx.created_at
-                          ? new Date(tx.created_at).toLocaleDateString()
-                          : ""}
-                      </div>
-                    </div>
-                    <span
-                      className={`text-xs font-semibold shrink-0 ml-3 ${
-                        (tx.amount ?? 0) > 0
-                          ? "text-emerald-600"
-                          : "text-red-500"
-                      }`}
-                    >
-                      {(tx.amount ?? 0) > 0 ? "+" : ""}$
-                      {Math.abs(tx.amount ?? 0).toFixed(2)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Support widget */}
-          <div className="bg-white border border-border rounded-xl p-5">
-            <h2 className="font-display font-semibold text-base text-dark mb-2">
-              Support
-            </h2>
-            <p className="text-xs text-muted mb-4">
-              Need help? Reach out to our team.
-            </p>
-            <div className="space-y-2">
-              <a
-                href="https://t.me/spawnclaw"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 p-2.5 rounded-lg border border-border hover:border-highlight hover:text-highlight transition-colors group"
-              >
-                <div className="w-8 h-8 rounded-lg bg-light-gray flex items-center justify-center group-hover:bg-highlight/10 transition-colors">
-                  <svg
-                    className="w-4 h-4 text-muted group-hover:text-highlight"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z" />
-                  </svg>
-                </div>
-                <div>
-                  <div className="text-sm font-medium text-dark group-hover:text-highlight">
-                    Telegram
-                  </div>
-                  <div className="text-[10px] text-muted">@spawnclaw</div>
-                </div>
-              </a>
-              <a
-                href="https://x.com/spawnclaw"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 p-2.5 rounded-lg border border-border hover:border-highlight hover:text-highlight transition-colors group"
-              >
-                <div className="w-8 h-8 rounded-lg bg-light-gray flex items-center justify-center group-hover:bg-highlight/10 transition-colors">
-                  <svg
-                    className="w-4 h-4 text-muted group-hover:text-highlight"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                  </svg>
-                </div>
-                <div>
-                  <div className="text-sm font-medium text-dark group-hover:text-highlight">
-                    X (Twitter)
-                  </div>
-                  <div className="text-[10px] text-muted">@spawnclaw</div>
-                </div>
-              </a>
-              <a
-                href="mailto:support@spawnclaw.com"
-                className="flex items-center gap-3 p-2.5 rounded-lg border border-border hover:border-highlight hover:text-highlight transition-colors group"
-              >
-                <div className="w-8 h-8 rounded-lg bg-light-gray flex items-center justify-center group-hover:bg-highlight/10 transition-colors">
-                  <svg
-                    className="w-4 h-4 text-muted group-hover:text-highlight"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={1.5}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"
-                    />
-                  </svg>
-                </div>
-                <div>
-                  <div className="text-sm font-medium text-dark group-hover:text-highlight">
-                    Email
-                  </div>
-                  <div className="text-[10px] text-muted">
-                    support@spawnclaw.com
-                  </div>
-                </div>
               </a>
             </div>
           </div>

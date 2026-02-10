@@ -1,16 +1,23 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { adminApi } from '@/lib/admin-api';
-import CreateInstanceModal from '@/components/CreateInstanceModal';
+import { useState, useEffect } from "react";
+import { adminApi } from "@/lib/admin-api";
+import CreateInstanceModal from "@/components/CreateInstanceModal";
 
 export default function InstancesPage() {
   const [instances, setInstances] = useState<any[]>([]);
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [stoppingId, setStoppingId] = useState<string | null>(null);
+  const [actionId, setActionId] = useState<string | null>(null);
+  const [restartId, setRestartId] = useState<string | null>(null);
+  const [logsId, setLogsId] = useState<string | null>(null);
+  const [logsContent, setLogsContent] = useState<string>("");
+  const [logsError, setLogsError] = useState<string | null>(null);
+  const [logsLoading, setLogsLoading] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [restartError, setRestartError] = useState<string | null>(null);
+  const [restartSuccess, setRestartSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     loadInstances();
@@ -21,28 +28,74 @@ export default function InstancesPage() {
       const data = await adminApi.getInstances();
       setInstances(data);
     } catch (err) {
-      console.error('Failed to load instances:', err);
+      console.error("Failed to load instances:", err);
     } finally {
       setLoading(false);
     }
   };
 
   const stopInstance = async (id: string) => {
-    if (!confirm('Stop this instance?')) return;
-    setStoppingId(id);
+    if (!confirm("Stop this instance?")) return;
+    setActionId(id);
     try {
       await adminApi.stopInstance(id);
       await loadInstances();
     } catch (err) {
-      alert('Failed: ' + (err as Error).message);
+      console.error("Failed to stop instance:", err);
     } finally {
-      setStoppingId(null);
+      setActionId(null);
+    }
+  };
+
+  const restartInstance = async () => {
+    if (!restartId) return;
+    setRestartError(null);
+    setRestartSuccess(null);
+    setActionId(restartId);
+    try {
+      const res = await (adminApi as any).request(
+        `/api/admin/instances/${restartId}/restart`,
+        { method: "POST" },
+      );
+      setRestartSuccess(res.message || "Restart signal sent.");
+      await loadInstances();
+    } catch (err) {
+      setRestartError("Failed: " + (err as Error).message);
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const viewLogs = async (id: string) => {
+    setLogsId(id);
+    setLogsLoading(true);
+    setLogsError(null);
+    setLogsContent("");
+    setActionId(id);
+    try {
+      const logs = await (adminApi as any).request(
+        `/api/admin/instances/${id}/logs`,
+      );
+      // Try to present a readable string
+      const content =
+        typeof logs === "string"
+          ? logs
+          : JSON.stringify(logs, null, 2);
+      setLogsContent(content);
+    } catch (err) {
+      setLogsError(
+        "Failed to fetch logs: " + (err as Error).message,
+      );
+    } finally {
+      setLogsLoading(false);
+      setActionId(null);
     }
   };
 
   const filtered = instances.filter((i) => {
-    const matchStatus = statusFilter === 'all' || i.status === statusFilter;
-    const matchSearch = search === '' ||
+    const matchStatus = statusFilter === "all" || i.status === statusFilter;
+    const matchSearch =
+      search === "" ||
       i.id?.toLowerCase().includes(search.toLowerCase()) ||
       i.wallet_address?.toLowerCase().includes(search.toLowerCase()) ||
       i.activator?.toLowerCase().includes(search.toLowerCase()) ||
@@ -52,11 +105,19 @@ export default function InstancesPage() {
 
   const statusDot = (s: string) => {
     switch (s) {
-      case 'running': return 'bg-emerald-500';
-      case 'stopped': return 'bg-gray-500';
-      case 'pending': case 'initializing': return 'bg-amber-500';
-      case 'error': return 'bg-red-500';
-      default: return 'bg-gray-500';
+      case "running":
+        return "bg-emerald-500";
+      case "stopped":
+        return "bg-gray-500";
+      case "pending":
+      case "initializing":
+        return "bg-amber-500";
+      case "error":
+        return "bg-red-500";
+      case "exited":
+        return "bg-red-400";
+      default:
+        return "bg-gray-500";
     }
   };
 
@@ -68,16 +129,19 @@ export default function InstancesPage() {
     );
   }
 
-  const running = instances.filter(i => i.status === 'running').length;
-  const stopped = instances.filter(i => i.status === 'stopped').length;
+  const running = instances.filter((i) => i.status === "running").length;
+  const stopped = instances.filter((i) => i.status === "stopped").length;
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="font-display font-bold text-2xl text-dark">Instances</h1>
+          <h1 className="font-display font-bold text-2xl text-dark">
+            Instances
+          </h1>
           <p className="text-muted text-sm mt-1">
-            {instances.length} total &middot; {running} running &middot; {stopped} stopped
+            {instances.length} total &middot; {running} running &middot;{" "}
+            {stopped} stopped
           </p>
         </div>
         <button
@@ -105,11 +169,22 @@ export default function InstancesPage() {
             <option value="all">All Status</option>
             <option value="running">Running</option>
             <option value="stopped">Stopped</option>
+            <option value="exited">Exited</option>
             <option value="pending">Pending</option>
             <option value="error">Error</option>
           </select>
-          <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          <svg
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M19.5 8.25l-7.5 7.5-7.5-7.5"
+            />
           </svg>
         </div>
       </div>
@@ -129,47 +204,195 @@ export default function InstancesPage() {
           </thead>
           <tbody>
             {filtered.map((inst) => (
-              <tr key={inst.id} className="border-b border-border last:border-0 hover:bg-light-gray transition-colors">
+              <tr
+                key={inst.id}
+                className="border-b border-border last:border-0 hover:bg-light-gray transition-colors"
+              >
                 <td className="px-5 py-3.5">
                   <span className="inline-flex items-center gap-1.5 text-xs text-dark">
-                    <span className={`w-2 h-2 rounded-full ${statusDot(inst.status)}`} />
+                    <span
+                      className={`w-2 h-2 rounded-full ${statusDot(inst.status)}`}
+                    />
                     {inst.status}
                   </span>
+                  {(inst.status === "exited" || inst.status === "error") && (
+                    <button
+                      onClick={() => viewLogs(inst.id)}
+                      className="block text-[10px] text-red-500 hover:text-red-700 underline mt-0.5"
+                    >
+                      view crash logs
+                    </button>
+                  )}
                 </td>
-                <td className="px-5 py-3.5 font-medium text-dark">{inst.activator}</td>
+                <td className="px-5 py-3.5 font-medium text-dark">
+                  {inst.activator}
+                </td>
                 <td className="px-5 py-3.5 text-muted">{inst.channel}</td>
                 <td className="px-5 py-3.5">
                   <span className="font-mono text-xs text-muted">
-                    {inst.wallet_address?.slice(0, 6)}...{inst.wallet_address?.slice(-4)}
+                    {inst.wallet_address?.slice(0, 6)}...
+                    {inst.wallet_address?.slice(-4)}
                   </span>
                 </td>
-                <td className="px-5 py-3.5 text-muted text-xs">{inst.provider_id || '-'}</td>
                 <td className="px-5 py-3.5 text-muted text-xs">
-                  {inst.created_at ? new Date(inst.created_at).toLocaleDateString() : '-'}
+                  {inst.provider_id || "-"}
+                </td>
+                <td className="px-5 py-3.5 text-muted text-xs">
+                  {inst.created_at
+                    ? new Date(inst.created_at).toLocaleDateString()
+                    : "-"}
                 </td>
                 <td className="px-5 py-3.5 text-right">
-                  {inst.status === 'running' && (
+                  <div className="flex justify-end gap-2">
                     <button
-                      onClick={() => stopInstance(inst.id)}
-                      disabled={stoppingId === inst.id}
-                      className="text-xs px-3 py-1.5 rounded-md font-medium bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-colors disabled:opacity-50"
+                      onClick={() => viewLogs(inst.id)}
+                      disabled={actionId === inst.id}
+                      className="text-xs px-2.5 py-1.5 rounded-md font-medium bg-light-gray text-dark hover:bg-border transition-colors disabled:opacity-50"
                     >
-                      {stoppingId === inst.id ? 'Stopping...' : 'Stop'}
+                      Logs
                     </button>
-                  )}
+                    <button
+                      onClick={() => setRestartId(inst.id)}
+                      disabled={actionId === inst.id}
+                      className="text-xs px-2.5 py-1.5 rounded-md font-medium bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 transition-colors disabled:opacity-50"
+                    >
+                      Restart
+                    </button>
+                    {inst.status === "running" && (
+                      <button
+                        onClick={() => stopInstance(inst.id)}
+                        disabled={actionId === inst.id}
+                        className="text-xs px-2.5 py-1.5 rounded-md font-medium bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-colors disabled:opacity-50"
+                      >
+                        Stop
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-5 py-8 text-center text-muted">
-                  {search || statusFilter !== 'all' ? 'No instances match your filters.' : 'No instances yet.'}
+                  {search || statusFilter !== "all"
+                    ? "No instances match your filters."
+                    : "No instances yet."}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      {logsId && (
+        <div
+          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+          onClick={() => {
+            setLogsId(null);
+            setLogsError(null);
+            setLogsContent("");
+          }}
+        >
+          <div
+            className="bg-white border border-border rounded-2xl w-full max-w-2xl max-h-[80vh] p-6 shadow-lg flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <h2 className="font-display font-bold text-lg text-dark">
+                  Instance Logs
+                </h2>
+                <p className="text-xs text-muted mt-1 break-all">
+                  ID: {logsId}
+                </p>
+              </div>
+            </div>
+            <div className="flex-1 border border-border rounded-xl bg-light-gray/60 p-3 overflow-auto text-xs font-mono text-dark whitespace-pre-wrap">
+              {logsLoading && (
+                <div className="flex items-center justify-center py-8">
+                  <div className="w-5 h-5 border-2 border-highlight border-t-transparent rounded-full animate-spin" />
+                </div>
+              )}
+              {!logsLoading && logsError && (
+                <div className="text-red-600 whitespace-pre-wrap">
+                  {logsError}
+                </div>
+              )}
+              {!logsLoading && !logsError && logsContent && (
+                <pre className="whitespace-pre-wrap break-all">
+                  {logsContent}
+                </pre>
+              )}
+              {!logsLoading && !logsError && !logsContent && (
+                <span className="text-muted">No logs available.</span>
+              )}
+            </div>
+            <div className="flex justify-end gap-3 mt-4">
+              <button
+                onClick={() => {
+                  setLogsId(null);
+                  setLogsError(null);
+                  setLogsContent("");
+                }}
+                className="px-4 py-2 text-sm text-muted hover:text-dark transition-all duration-300"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {restartId && (
+        <div
+          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+          onClick={() => setRestartId(null)}
+        >
+          <div
+            className="bg-white border border-border rounded-2xl w-full max-w-md p-6 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <h2 className="font-display font-bold text-lg text-dark">
+                  Restart this instance (Docker)?
+                </h2>
+                <p className="text-sm text-muted mt-1">
+                  This will send a restart signal to the Docker instance. Any in
+                  progress work inside the container may be interrupted.
+                </p>
+              </div>
+            </div>
+            {restartError && (
+              <div className="mb-4 text-xs text-red-600 whitespace-pre-wrap bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {restartError}
+              </div>
+            )}
+            {restartSuccess && (
+              <div className="mb-4 text-xs text-emerald-700 whitespace-pre-wrap bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                {restartSuccess}
+              </div>
+            )}
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => {
+                  setRestartId(null);
+                  setRestartError(null);
+                  setRestartSuccess(null);
+                }}
+                className="px-4 py-2 text-sm text-muted hover:text-dark transition-all duration-300"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={restartInstance}
+                disabled={actionId === restartId}
+                className="bg-amber-500 hover:bg-amber-600 text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300 disabled:opacity-50"
+              >
+                {actionId === restartId ? "Restarting..." : "OK"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {showCreateModal && (
         <CreateInstanceModal
           onClose={() => setShowCreateModal(false)}

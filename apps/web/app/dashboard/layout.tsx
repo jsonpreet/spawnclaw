@@ -32,6 +32,11 @@ const navItems = [
     icon: "M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01",
   },
   {
+    href: "/dashboard/chat",
+    label: "Chat",
+    icon: "M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z",
+  },
+  {
     href: "/dashboard/deposit",
     label: "Deposit",
     icon: "M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
@@ -59,8 +64,12 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const { isConnected, address, disconnect, connect, isConnecting } = useWallet();
-  const [credits, setCredits] = useState<{ used: number; limit: number } | null>(null);
+  const { isConnected, address, disconnect, connect, isConnecting } =
+    useWallet();
+  const [credits, setCredits] = useState<{
+    used: number;
+    limit: number;
+  } | null>(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [tokenBalance, setTokenBalance] = useState<string | null>(null);
   const [tokenPriceUsd, setTokenPriceUsd] = useState<number | null>(null);
@@ -84,13 +93,18 @@ export default function DashboardLayout({
   useEffect(() => {
     if (isConnected && address) {
       apiClient.setToken(address);
-      apiClient.getCredits()
-        .then((d) => setCredits({ used: d.credits, limit: d.monthlyFree || 500 }))
+      apiClient
+        .getCredits()
+        .then((d) =>
+          setCredits({ used: d.credits, limit: d.monthlyFree || 500 }),
+        )
         .catch(() => {});
       loadTokenBalance();
-      apiClient.getPricing()
+      apiClient
+        .getPricing()
         .then((d) => {
-          if (d.chains?.base?.tokenPriceUsd) setTokenPriceUsd(d.chains.base.tokenPriceUsd);
+          if (d.chains?.base?.tokenPriceUsd)
+            setTokenPriceUsd(d.chains.base.tokenPriceUsd);
         })
         .catch(() => {});
     }
@@ -137,18 +151,27 @@ export default function DashboardLayout({
       return pathname === "/dashboard";
     }
     if (href === "/dashboard/instances") {
-      return pathname === "/dashboard/instances" || pathname?.startsWith("/dashboard/instances/") || pathname?.startsWith("/dashboard/create");
+      return (
+        pathname === "/dashboard/instances" ||
+        pathname?.startsWith("/dashboard/instances/") ||
+        pathname?.startsWith("/dashboard/create")
+      );
     }
     return pathname?.startsWith(href);
   };
 
-  const creditsPercent = credits ? Math.min(100, Math.round((credits.used / credits.limit) * 100)) : 0;
+  const creditsPercent = credits
+    ? Math.min(100, Math.round((credits.used / credits.limit) * 100))
+    : 0;
 
   return (
     <div className="flex min-h-screen">
       {/* Mobile top bar */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-50 flex items-center gap-2 p-3 bg-white border-b border-border overflow-x-auto">
-        <Link href="/" className="font-display font-bold text-sm text-dark mr-2 shrink-0">
+        <Link
+          href="/"
+          className="font-display font-bold text-sm text-dark mr-2 shrink-0"
+        >
           Spawn<span className="text-highlight">Claw</span>
         </Link>
         {navItems.map((item) => (
@@ -205,7 +228,6 @@ export default function DashboardLayout({
               {item.label}
             </Link>
           ))}
-
         </nav>
 
         {/* Token balance */}
@@ -213,11 +235,20 @@ export default function DashboardLayout({
           <div className="px-4 pb-2">
             <div className="bg-light-gray rounded-xl p-3">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-medium text-dark">$SPAWNCLAW</span>
-                <button onClick={loadTokenBalance} className="text-[10px] text-highlight hover:underline">Refresh</button>
+                <span className="text-xs font-medium text-dark">
+                  $SPAWNCLAW
+                </span>
+                <button
+                  onClick={loadTokenBalance}
+                  className="text-[10px] text-highlight hover:underline"
+                >
+                  Refresh
+                </button>
               </div>
               <div className="text-lg font-bold text-dark leading-tight">
-                {parseFloat(tokenBalance).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                {parseFloat(tokenBalance).toLocaleString(undefined, {
+                  maximumFractionDigits: 0,
+                })}
               </div>
               {tokenPriceUsd && (
                 <div className="text-[11px] text-muted mt-0.5">
@@ -252,13 +283,21 @@ export default function DashboardLayout({
           <div className="px-4 pb-3">
             <div className="bg-light-gray rounded-xl p-3">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-medium text-dark">AI Credits</span>
-                <span className="text-xs text-muted">{credits.used}/{credits.limit}</span>
+                <span className="text-xs font-medium text-dark">
+                  AI Credits
+                </span>
+                <span className="text-xs text-muted">
+                  {credits.used}/{credits.limit}
+                </span>
               </div>
               <div className="w-full bg-border rounded-full h-2">
                 <div
                   className={`h-2 rounded-full transition-all duration-500 ${
-                    creditsPercent > 80 ? "bg-red-500" : creditsPercent > 50 ? "bg-amber-500" : "bg-highlight"
+                    creditsPercent > 80
+                      ? "bg-red-500"
+                      : creditsPercent > 50
+                        ? "bg-amber-500"
+                        : "bg-highlight"
                   }`}
                   style={{ width: `${creditsPercent}%` }}
                 />
@@ -297,7 +336,11 @@ export default function DashboardLayout({
               stroke="currentColor"
               strokeWidth={2}
             >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M19.5 8.25l-7.5 7.5-7.5-7.5"
+              />
             </svg>
           </button>
 
@@ -316,8 +359,18 @@ export default function DashboardLayout({
                 onClick={() => setShowProfileMenu(false)}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-dark hover:bg-light-gray transition-colors"
               >
-                <svg className="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                <svg
+                  className="w-4 h-4 text-muted"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+                  />
                 </svg>
                 Home
               </Link>
@@ -328,8 +381,18 @@ export default function DashboardLayout({
                 }}
                 className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-500 hover:bg-red-50 transition-colors"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"
+                  />
                 </svg>
                 Disconnect
               </button>

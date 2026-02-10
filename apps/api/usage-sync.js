@@ -1,10 +1,10 @@
-import * as settingsCache from './settings-cache.js';
-import { listKeys } from './openrouter-keys.js';
+import * as settingsCache from "./settings-cache.js";
+import { listKeys } from "./openrouter-keys.js";
 import {
   getActiveOpenRouterKeys,
   updateOpenRouterKeyUsage,
   updateOpenRouterKeyStatus,
-} from './db.js';
+} from "./db.js";
 
 let syncInterval = null;
 
@@ -14,7 +14,7 @@ let syncInterval = null;
  * OpenRouter handles enforcement natively — returns 402 when limit is exhausted.
  */
 export async function syncUsage() {
-  const provisioningKey = settingsCache.get('OPENROUTER_PROVISIONING_KEY');
+  const provisioningKey = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
   if (!provisioningKey) return;
 
   try {
@@ -22,7 +22,7 @@ export async function syncUsage() {
     if (activeKeys.length === 0) return;
 
     const orKeys = await listKeys();
-    const orKeyMap = new Map(orKeys.map(k => [k.hash, k]));
+    const orKeyMap = new Map(orKeys.map((k) => [k.hash, k]));
 
     for (const dbKey of activeKeys) {
       const orKey = orKeyMap.get(dbKey.key_hash);
@@ -35,14 +35,17 @@ export async function syncUsage() {
 
       // Mark as exhausted if limit is reached
       const remaining = Number(orKey.limit_remaining ?? orKey.limit ?? 0);
-      if (remaining <= 0 && dbKey.status === 'active') {
-        await updateOpenRouterKeyStatus(dbKey.id, 'exhausted');
-      } else if (remaining > 0 && dbKey.status === 'exhausted') {
-        await updateOpenRouterKeyStatus(dbKey.id, 'active');
+      if (remaining <= 0 && dbKey.status === "active") {
+        await updateOpenRouterKeyStatus(dbKey.id, "exhausted");
+      } else if (remaining > 0 && dbKey.status === "exhausted") {
+        await updateOpenRouterKeyStatus(dbKey.id, "active");
       }
     }
   } catch (err) {
-    console.error('Usage sync error:', err.message);
+    // Suppress verbose query errors in development
+    if (err.message && !err.message.includes("select")) {
+      console.error("Usage sync error:", err.message);
+    }
   }
 }
 
@@ -50,7 +53,7 @@ export async function syncUsage() {
  * Starts the periodic usage sync job.
  */
 export function startUsageSync() {
-  const intervalMs = settingsCache.getNumber('USAGE_SYNC_INTERVAL_MS') || 60000;
+  const intervalMs = settingsCache.getNumber("USAGE_SYNC_INTERVAL_MS") || 60000;
   if (syncInterval) clearInterval(syncInterval);
   syncInterval = setInterval(syncUsage, intervalMs);
   console.log(`Usage sync started (interval: ${intervalMs}ms)`);

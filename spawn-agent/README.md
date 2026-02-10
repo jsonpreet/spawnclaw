@@ -14,10 +14,13 @@ npm install
 cp .env.example .env
 ```
 
-3. Set your secret key in `.env`:
+3. Set your secret key and public host in `.env`:
 ```
 SPAWNCLAW_SECRET=your-secure-random-secret-here
+PUBLIC_HOST=203.0.113.50
 ```
+
+**PUBLIC_HOST** must be the **server's public IP or hostname** (the machine where spawn-agent runs). This is the address clients use to connect to the instance gateway (e.g. `ws://PUBLIC_HOST:18790`). Use the VPS's public IP or a domain pointing to it—not your home/office network IP.
 
 ## Build Docker Runtime Image
 

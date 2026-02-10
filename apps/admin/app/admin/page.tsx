@@ -8,7 +8,8 @@ interface Stats {
   totalInstances: number;
   runningInstances: number;
   stoppedInstances: number;
-  totalDepositsUsd: number;
+  userDepositsUsd: number;
+  adminAdjustmentsUsd: number;
   totalProviders?: number;
 }
 
@@ -48,7 +49,8 @@ export default function AdminDashboard() {
     { label: 'Total Users', value: stats?.totalUsers ?? 0, color: 'text-blue-600' },
     { label: 'Running Instances', value: stats?.runningInstances ?? 0, color: 'text-emerald-600' },
     { label: 'Providers', value: stats?.totalProviders ?? providers.length, color: 'text-highlight' },
-    { label: 'Total Deposits', value: `$${(stats?.totalDepositsUsd ?? 0).toFixed(2)}`, color: 'text-amber-600' },
+    { label: 'User Deposits', value: `$${(stats?.userDepositsUsd ?? 0).toFixed(2)}`, color: 'text-amber-600' },
+    { label: 'Admin Credits', value: `$${(stats?.adminAdjustmentsUsd ?? 0).toFixed(2)}`, color: 'text-violet-600' },
   ];
 
   return (
@@ -58,7 +60,7 @@ export default function AdminDashboard() {
         <p className="text-muted text-sm mt-1">Overview of your SpawnClaw infrastructure.</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
         {statCards.map((card) => (
           <div key={card.label} className="bg-white border border-border rounded-2xl p-6 shadow-sm">
             <div className="text-xs text-muted uppercase tracking-wider mb-2">{card.label}</div>

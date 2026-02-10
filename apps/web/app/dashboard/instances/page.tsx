@@ -338,7 +338,9 @@ export default function InstancesPage() {
                 </Link>
                 <div className="flex items-center gap-2 shrink-0 ml-4">
                   <span className="text-xs text-muted hidden sm:inline">
-                    {new Date(instance.createdAt).toLocaleDateString()}
+                    {instance.createdAt
+                      ? new Date(instance.createdAt).toLocaleDateString()
+                      : "Just now"}
                   </span>
                   <Link
                     href={`/dashboard/instances/${instance.id}`}

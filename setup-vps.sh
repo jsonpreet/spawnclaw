@@ -192,22 +192,30 @@ echo "[7/7] Setting up SpawnClaw directory..."
 SPAWNCLAW_DIR="/opt/spawnclaw"
 mkdir -p $SPAWNCLAW_DIR
 
-cat > $SPAWNCLAW_DIR/.env.spawn-agent << 'ENVEOF'
-# Spawn Agent Configuration
-SPAWNCLAW_SECRET=CHANGE_ME_TO_A_STRONG_SECRET
+# Generate random secrets during installation (spawn-agent and API share one; admin has its own)
+GENERATED_SPAWN_SECRET=$(openssl rand -hex 32)
+GENERATED_ADMIN_SECRET=$(openssl rand -hex 32)
+
+cat > $SPAWNCLAW_DIR/.env.spawn-agent << ENVEOF
+# Spawn Agent Configuration (SPAWNCLAW_SECRET was auto-generated during setup)
+SPAWNCLAW_SECRET=$GENERATED_SPAWN_SECRET
 PORT=4000
 GATEWAY_PORT_START=18790
 GATEWAY_PORT_END=18850
+
+# This server's public IP or hostname. Clients (browser, Telegram) connect to ws://PUBLIC_HOST:port
+# Replace with your VPS public IP if different (see your cloud provider dashboard).
+PUBLIC_HOST=173.249.24.210
 ENVEOF
 
-cat > $SPAWNCLAW_DIR/.env.api << 'ENVEOF'
-# Control Plane API Configuration
+cat > $SPAWNCLAW_DIR/.env.api << ENVEOF
+# Control Plane API Configuration (secrets were auto-generated during setup)
 PORT=6702
 NODE_ENV=production
 
 # Spawn Agent (same machine)
 SPAWN_AGENT_URL=http://localhost:4000
-SPAWN_AGENT_SECRET=CHANGE_ME_TO_A_STRONG_SECRET
+SPAWN_AGENT_SECRET=$GENERATED_SPAWN_SECRET
 
 # Database
 DATABASE_URL=postgres://spawnclaw:spawnclaw_password@localhost:5432/spawnclaw
@@ -241,8 +249,8 @@ TOKEN_ADDRESS_BASE=0xYourTokenContract
 TOKEN_DECIMALS_BASE=18
 INSTANCE_COST_USD=15
 
-# Admin
-ADMIN_SECRET=CHANGE_ME_TO_A_STRONG_SECRET
+# Admin (ADMIN_SECRET was auto-generated during setup)
+ADMIN_SECRET=$GENERATED_ADMIN_SECRET
 ENVEOF
 
 echo ""
@@ -257,16 +265,21 @@ echo "  - pnpm:       $(pnpm --version)"
 echo "  - PM2:        $(pm2 --version)"
 echo "  - PostgreSQL:  $(psql --version 2>/dev/null | head -1 || echo 'N/A')"
 echo ""
-echo "Config templates created at:"
+echo "Config files created (secrets auto-generated):"
 echo "  - $SPAWNCLAW_DIR/.env.spawn-agent"
 echo "  - $SPAWNCLAW_DIR/.env.api"
+echo ""
+echo "  Spawn-agent and API share one secret; admin has a separate secret."
+echo "  For the admin panel, set ADMIN_SECRET in your admin app .env from: $SPAWNCLAW_DIR/.env.api"
 echo ""
 echo "============================================"
 echo "  Next Steps"
 echo "============================================"
 echo ""
-echo "1. Edit secrets in config files:"
-echo "   nano $SPAWNCLAW_DIR/.env.spawn-agent"
+echo "1. If this server's public IP is not 173.249.24.210, edit:"
+echo "   nano $SPAWNCLAW_DIR/.env.spawn-agent   # set PUBLIC_HOST"
+echo ""
+echo "   Then edit API config (OpenRouter key, token addresses, etc.):"
 echo "   nano $SPAWNCLAW_DIR/.env.api"
 echo ""
 echo "2. Clone the repo and install dependencies:"

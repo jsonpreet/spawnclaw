@@ -117,6 +117,7 @@ import { DockerProvider } from "./providers/docker.js";
 import { resolveAuthWallet, verifyDynamicJwt } from "./auth.js";
 
 const app = express();
+// Force restart
 const PORT = process.env.PORT || 6702;
 const SPAWN_AGENT_URL = process.env.SPAWN_AGENT_URL || "http://localhost:4000";
 const SPAWN_AGENT_SECRET = process.env.SPAWN_AGENT_SECRET;
@@ -233,9 +234,12 @@ async function requireAdminWallet(req, res, next) {
   }
 
   // Check wallet-based admin
-  if (wallet && ADMIN_WALLETS.includes(wallet)) {
-    req.adminWallet = wallet;
-    return next();
+  if (wallet) {
+    const w = wallet.toLowerCase();
+    if (ADMIN_WALLETS.includes(w)) {
+      req.adminWallet = w;
+      return next();
+    }
   }
   // Fallback: legacy ADMIN_SECRET
   if (token && ADMIN_SECRET && token === ADMIN_SECRET) {
@@ -812,33 +816,43 @@ app.post("/api/instances/:id/stop", async (req, res) => {
 });
 
 app.post("/api/instances/:id/status", async (req, res) => {
-  const userId = await resolveWallet(req);
-  const { id } = req.params;
-  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+  const wallet = req.headers["authorization"]?.split(" ")[1];
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
-    const user = await getUserByWalletOrId(userId);
-    if (!user) return res.status(404).json({ error: "User not found" });
-    if (user.blocked_at)
-      return res.status(403).json({ error: "Account is blocked" });
-
-    const instance = await getInstanceByIdAndUser(id, user.id);
+    const user = await ensureUserByWallet(wallet);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
     if (!instance) return res.status(404).json({ error: "Instance not found" });
 
-    const providerId = instance.provider_id || "docker-default";
-    computePool.trackInstance(id, providerId);
-    const statusData = await computePool.status(id);
-    await updateInstanceStatus(id, statusData.status);
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
 
-    res.json({
-      instanceId: id,
-      status: statusData.status,
-      gatewayEndpoint: instance.gateway_endpoint,
-      providerId: statusData.providerId,
-      lastChecked: new Date().toISOString(),
-    });
+    const statusData = await provider.status(instance.id);
+    await updateInstanceStatus(instance.id, statusData.status);
+
+    res.json(statusData);
   } catch (error) {
-    console.error("Status check failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get("/api/instances/:id/logs", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1];
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(wallet);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const logs = await provider.logs(instance.id);
+    res.json(logs);
+  } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
@@ -925,6 +939,67 @@ app.patch(
       });
     } catch (error) {
       console.error("Block user failed:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  },
+);
+
+// Admin: Manually adjust user platform balance (USD)
+app.post(
+  "/api/admin/balance/grant",
+  requireAdminWallet,
+  async (req, res) => {
+    const { userId, walletAddress, amount, description } = req.body ?? {};
+    if (!amount || amount <= 0) {
+      return res
+        .status(400)
+        .json({ error: "amount must be positive" });
+    }
+    if (!userId && !walletAddress) {
+      return res
+        .status(400)
+        .json({ error: "userId or walletAddress required" });
+    }
+    try {
+      let user;
+      if (walletAddress) {
+        user = await ensureUserByWallet(walletAddress);
+      } else {
+        user = await getUserByWalletOrId(userId);
+      }
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Record as a synthetic deposit + update balance in a single transaction
+      await db.transaction(async (tx) => {
+        const finalDescription =
+          description && String(description).trim().length > 0
+            ? String(description).trim()
+            : "Admin balance adjustment";
+
+        await insertDeposit(
+          {
+            id: uuidv4(),
+            user_id: user.id,
+            chain: "admin_adjustment",
+            tx_hash: `admin-refund-${Date.now()}`,
+            from_address: user.wallet_address || walletAddress || "admin",
+            amount: String(amount),
+            description: finalDescription,
+          },
+          tx,
+        );
+        await incrementUserBalance(user.id, amount, tx);
+      });
+
+      const balanceUsd = await getUserBalance(user.id);
+      res.json({
+        userId: user.id,
+        balance: balanceUsd,
+      });
+    } catch (error) {
+      console.error("Admin balance grant failed:", error.message);
       res.status(500).json({ error: error.message });
     }
   },
@@ -1256,12 +1331,21 @@ app.post(
       if (githubToken && repoUrl) {
         try {
           const parsed = new URL(repoUrl);
-          parsed.username = githubToken;
-          parsed.password = "x-oauth-basic";
+          // If no username is set in URL, use token as username
+          if (!parsed.username) {
+            parsed.username = githubToken;
+            // Leave password empty for PAT usage (token as username)
+            parsed.password = "";
+          }
           finalRepoUrl = parsed.toString();
         } catch {
-          // If URL parsing fails, embed token directly
-          finalRepoUrl = repoUrl.replace("https://", `https://${githubToken}@`);
+          // Fallback: manual string replacement if URL parsing fails
+          // Remove existing auth if any to prevent double auth
+          const cleanUrl = repoUrl.replace(/^https?:\/\/[^@]+@/, "https://");
+          finalRepoUrl = cleanUrl.replace(
+            "https://",
+            `https://${githubToken}@`,
+          );
         }
       }
 
@@ -1972,32 +2056,72 @@ app.get(
 // --- Admin: Provider Restart/Reinstall Proxy ---
 
 app.post(
-  "/api/admin/providers/:id/restart",
+  "/api/admin/instances/:id/stop",
   requireAdminWallet,
   async (req, res) => {
     try {
-      const provider = await getProviderById(req.params.id);
+      const instance = await getInstanceById(req.params.id);
+      if (!instance)
+        return res.status(404).json({ error: "Instance not found" });
+
+      const provider = computePool.getProvider(instance.provider_id);
       if (!provider)
-        return res.status(404).json({ error: "Provider not found" });
-      const response = await fetch(`${provider.url}/restart`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${provider.secret}`,
-          "Content-Type": "application/json",
-        },
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!response.ok) {
-        return res
-          .status(502)
-          .json({ error: `Spawn agent returned ${response.status}` });
-      }
-      const data = await response.json();
-      res.json(data);
+        return res.status(400).json({ error: "Provider not available" });
+
+      await provider.stop(instance.id);
+      await updateInstanceStatus(instance.id, "stopped");
+
+      res.json({ success: true });
     } catch (error) {
-      res
-        .status(502)
-        .json({ error: `Failed to restart agent: ${error.message}` });
+      res.status(500).json({ error: error.message });
+    }
+  },
+);
+
+app.post(
+  "/api/admin/instances/:id/restart",
+  requireAdminWallet,
+  async (req, res) => {
+    try {
+      const instance = await getInstanceById(req.params.id);
+      if (!instance)
+        return res.status(404).json({ error: "Instance not found" });
+
+      const provider = computePool.getProvider(instance.provider_id);
+      if (!provider)
+        return res.status(400).json({ error: "Provider not available" });
+
+      const result = await provider.restart(instance.id);
+      await updateInstanceStatus(instance.id, "running");
+
+      res.json({
+        success: true,
+        message: "Instance restarted successfully.",
+        result,
+      });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  },
+);
+
+app.get(
+  "/api/admin/instances/:id/logs",
+  requireAdminWallet,
+  async (req, res) => {
+    try {
+      const instance = await getInstanceById(req.params.id);
+      if (!instance)
+        return res.status(404).json({ error: "Instance not found" });
+
+      const provider = computePool.getProvider(instance.provider_id);
+      if (!provider)
+        return res.status(400).json({ error: "Provider not available" });
+
+      const logs = await provider.logs(instance.id);
+      res.json(logs);
+    } catch (error) {
+      res.status(500).json({ error: error.message });
     }
   },
 );
@@ -2467,11 +2591,15 @@ app.get("/api/billing", async (req, res) => {
     const transactions = [];
 
     for (const d of userDeposits) {
+      const baseDesc =
+        d.description && d.description.length > 0
+          ? d.description
+          : `Token deposit via ${d.chain}`;
       transactions.push({
         id: d.id,
         type: "deposit",
         category: "balance",
-        description: `Token deposit via ${d.chain}`,
+        description: baseDesc,
         amount: Number(d.amount),
         currency: "USD",
         chain: d.chain,

@@ -68,6 +68,7 @@ export const deposits = pgTable('deposits', {
   tx_hash: text('tx_hash').notNull().unique(),
   from_address: text('from_address').notNull(),
   amount: numeric('amount').notNull(),
+  description: text('description').default(''),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
 }, (table) => [
   index('deposits_user_id_idx').on(table.user_id),
