@@ -18,6 +18,8 @@ export default function InstancesPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [restartError, setRestartError] = useState<string | null>(null);
   const [restartSuccess, setRestartSuccess] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     loadInstances();
@@ -42,6 +44,31 @@ export default function InstancesPage() {
       await loadInstances();
     } catch (err) {
       console.error("Failed to stop instance:", err);
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const confirmDeleteInstance = async () => {
+    if (!deleteId || typeof deleteId !== "string" || !deleteId.trim()) {
+      setDeleteError("Invalid instance id.");
+      return;
+    }
+    setDeleteError(null);
+    setActionId(deleteId);
+    try {
+      await adminApi.deleteInstance(deleteId.trim());
+      setDeleteId(null);
+      await loadInstances();
+    } catch (err) {
+      const msg = (err as Error).message;
+      if (msg.includes("404") || msg.includes("Not found")) {
+        setDeleteError(
+          "Instance not found. Either it was already deleted, or the API server needs to be restarted with the latest code (so the Delete endpoint is available). Refresh the list, then try again.",
+        );
+      } else {
+        setDeleteError("Failed: " + msg);
+      }
     } finally {
       setActionId(null);
     }
@@ -73,15 +100,21 @@ export default function InstancesPage() {
     setLogsContent("");
     setActionId(id);
     try {
-      const logs = await (adminApi as any).request(
+      const data = await (adminApi as any).request(
         `/api/admin/instances/${id}/logs`,
       );
-      // Try to present a readable string
-      const content =
-        typeof logs === "string"
-          ? logs
-          : JSON.stringify(logs, null, 2);
-      setLogsContent(content);
+      // API returns { instanceId, logs } – show logs as plain text, not raw JSON
+      let raw: string;
+      if (typeof data === "string") {
+        raw = data;
+      } else if (data?.logs != null && typeof data.logs === "string") {
+        raw = data.logs.replace(/\\n/g, "\n");
+      } else if (data?.logs != null) {
+        raw = JSON.stringify(data.logs, null, 2);
+      } else {
+        raw = JSON.stringify(data, null, 2);
+      }
+      setLogsContent(raw);
     } catch (err) {
       setLogsError(
         "Failed to fetch logs: " + (err as Error).message,
@@ -92,8 +125,12 @@ export default function InstancesPage() {
     }
   };
 
+  // Prefer live status from spawn-agent so the UI shows real Docker state
+  const displayStatus = (i: any) => i.live_status ?? i.status;
+
   const filtered = instances.filter((i) => {
-    const matchStatus = statusFilter === "all" || i.status === statusFilter;
+    const status = displayStatus(i);
+    const matchStatus = statusFilter === "all" || status === statusFilter;
     const matchSearch =
       search === "" ||
       i.id?.toLowerCase().includes(search.toLowerCase()) ||
@@ -115,6 +152,7 @@ export default function InstancesPage() {
       case "error":
         return "bg-red-500";
       case "exited":
+      case "dead":
         return "bg-red-400";
       default:
         return "bg-gray-500";
@@ -129,8 +167,8 @@ export default function InstancesPage() {
     );
   }
 
-  const running = instances.filter((i) => i.status === "running").length;
-  const stopped = instances.filter((i) => i.status === "stopped").length;
+  const running = instances.filter((i) => displayStatus(i) === "running").length;
+  const stopped = instances.filter((i) => displayStatus(i) === "stopped").length;
 
   return (
     <div>
@@ -211,11 +249,11 @@ export default function InstancesPage() {
                 <td className="px-5 py-3.5">
                   <span className="inline-flex items-center gap-1.5 text-xs text-dark">
                     <span
-                      className={`w-2 h-2 rounded-full ${statusDot(inst.status)}`}
+                      className={`w-2 h-2 rounded-full ${statusDot(displayStatus(inst))}`}
                     />
-                    {inst.status}
+                    {displayStatus(inst)}
                   </span>
-                  {(inst.status === "exited" || inst.status === "error") && (
+                  {(displayStatus(inst) === "exited" || displayStatus(inst) === "error") && (
                     <button
                       onClick={() => viewLogs(inst.id)}
                       className="block text-[10px] text-red-500 hover:text-red-700 underline mt-0.5"
@@ -258,7 +296,7 @@ export default function InstancesPage() {
                     >
                       Restart
                     </button>
-                    {inst.status === "running" && (
+                    {displayStatus(inst) === "running" && (
                       <button
                         onClick={() => stopInstance(inst.id)}
                         disabled={actionId === inst.id}
@@ -267,6 +305,13 @@ export default function InstancesPage() {
                         Stop
                       </button>
                     )}
+                    <button
+                      onClick={() => setDeleteId(inst.id)}
+                      disabled={actionId === inst.id}
+                      className="text-xs px-2.5 py-1.5 rounded-md font-medium bg-red-600/10 text-red-600 hover:bg-red-600/20 transition-colors disabled:opacity-50"
+                    >
+                      Delete
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -344,7 +389,13 @@ export default function InstancesPage() {
       {restartId && (
         <div
           className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => setRestartId(null)}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setRestartId(null);
+            setRestartError(null);
+            setRestartSuccess(null);
+          }}
         >
           <div
             className="bg-white border border-border rounded-2xl w-full max-w-md p-6 shadow-lg"
@@ -373,7 +424,10 @@ export default function InstancesPage() {
             )}
             <div className="flex justify-end gap-3 mt-6">
               <button
-                onClick={() => {
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
                   setRestartId(null);
                   setRestartError(null);
                   setRestartSuccess(null);
@@ -383,11 +437,68 @@ export default function InstancesPage() {
                 Cancel
               </button>
               <button
-                onClick={restartInstance}
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  restartInstance();
+                }}
                 disabled={actionId === restartId}
                 className="bg-amber-500 hover:bg-amber-600 text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300 disabled:opacity-50"
               >
                 {actionId === restartId ? "Restarting..." : "OK"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {deleteId && (
+        <div
+          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setDeleteId(null);
+            setDeleteError(null);
+          }}
+        >
+          <div
+            className="bg-white border border-border rounded-2xl w-full max-w-md p-6 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-display font-bold text-lg text-dark mb-2">
+              Delete this instance?
+            </h2>
+            <p className="text-sm text-muted mb-4">
+              The container will be stopped and the instance removed from the database. The user will no longer see it. This cannot be undone.
+            </p>
+            {deleteError && (
+              <div className="mb-4 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {deleteError}
+              </div>
+            )}
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteId(null);
+                  setDeleteError(null);
+                }}
+                className="px-4 py-2 text-sm text-muted hover:text-dark transition-all duration-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  confirmDeleteInstance();
+                }}
+                disabled={actionId === deleteId}
+                className="bg-red-600 hover:bg-red-700 text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300 disabled:opacity-50"
+              >
+                {actionId === deleteId ? "Deleting..." : "Delete"}
               </button>
             </div>
           </div>

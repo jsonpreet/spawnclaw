@@ -251,17 +251,17 @@ export default function ProvidersPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="font-display font-bold text-2xl text-dark">
-            Providers
+            Servers
           </h1>
           <p className="text-muted text-sm mt-1">
-            Manage your VPS Docker providers.
+            Manage your VPS Docker servers.
           </p>
         </div>
         <button
           onClick={openAddForm}
           className="bg-highlight hover:bg-highlight-hover text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300"
         >
-          + Add Provider
+          + Add Server
         </button>
       </div>
 
@@ -270,7 +270,7 @@ export default function ProvidersPage() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white border border-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <h2 className="font-display font-bold text-lg text-dark mb-4">
-              {editingId ? "Edit Provider" : "Add Provider"}
+              {editingId ? "Edit Server" : "Add Server"}
             </h2>
 
             {error && (
@@ -660,7 +660,7 @@ export default function ProvidersPage() {
                     ? "Save Changes"
                     : provisionAfterAdd
                       ? "Add & Provision"
-                      : "Add Provider"}
+                      : "Add Server"}
               </button>
             </div>
           </div>
@@ -670,12 +670,12 @@ export default function ProvidersPage() {
       {/* Provider Cards */}
       {providers.length === 0 ? (
         <div className="bg-white border border-border rounded-2xl p-12 text-center shadow-sm">
-          <p className="text-muted mb-4">No providers configured yet.</p>
+          <p className="text-muted mb-4">No servers configured yet.</p>
           <button
             onClick={openAddForm}
             className="bg-highlight hover:bg-highlight-hover text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300"
           >
-            Add Your First Provider
+            Add Your First Server
           </button>
         </div>
       ) : (
@@ -707,10 +707,10 @@ export default function ProvidersPage() {
                 </button>
               </div>
 
-              {/* Instance capacity bar */}
+              {/* Instance slots (control plane) – live Docker state is in Metrics */}
               <div className="mb-3">
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="text-muted">Instances</span>
+                  <span className="text-muted">Instance slots (control plane)</span>
                   <span className="text-dark font-medium">
                     {p.running_instances ?? 0} / {p.max_instances}
                   </span>
@@ -730,7 +730,7 @@ export default function ProvidersPage() {
                   />
                 </div>
                 <p className="text-xs text-muted mt-1">
-                  {p.max_instances - (p.running_instances ?? 0)} available
+                  {p.max_instances - (p.running_instances ?? 0)} slots free · Live Docker state in Metrics
                 </p>
               </div>
 

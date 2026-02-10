@@ -16,6 +16,7 @@ import {
   insertInstance,
   insertInstanceChannels,
   updateInstanceStatus,
+  deleteInstance,
   updateInstanceProvider,
   insertPayment,
   getInstanceCount,
@@ -1009,8 +1010,31 @@ app.post(
 
 app.get("/api/admin/instances", requireAdminWallet, async (_req, res) => {
   try {
-    const instances = await getDbAllInstances();
-    res.json(instances);
+    let instances = await getDbAllInstances();
+    // Fetch real status from spawn-agent for each instance that has a provider (so UI shows live Docker state)
+    const withLiveStatus = await Promise.all(
+      instances.map(async (inst) => {
+        if (!inst.provider_id) {
+          return { ...inst, live_status: inst.status };
+        }
+        const provider = computePool.getProvider(inst.provider_id);
+        if (!provider) {
+          return { ...inst, live_status: inst.status };
+        }
+        try {
+          const statusData = await provider.status(inst.id);
+          const live = statusData.status || inst.status;
+          // Keep DB in sync when live status differs (e.g. container exited)
+          if (live !== inst.status) {
+            await updateInstanceStatus(inst.id, live);
+          }
+          return { ...inst, live_status: live };
+        } catch {
+          return { ...inst, live_status: inst.status };
+        }
+      }),
+    );
+    res.json(withLiveStatus);
   } catch (error) {
     console.error("Admin list instances failed:", error.message);
     res.status(500).json({ error: error.message });
@@ -1025,6 +1049,233 @@ app.get("/api/admin/instances/:id", requireAdminWallet, async (req, res) => {
     res.json({ ...toCamel(instance), channels: channelRows });
   } catch (error) {
     console.error("Admin get instance failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete("/api/admin/instances/:id", requireAdminWallet, async (req, res) => {
+  const { id } = req.params;
+  try {
+    const instance = await getInstanceById(id);
+    if (!instance) {
+      console.warn("Admin delete instance: not found", id);
+      return res.status(404).json({ error: "Instance not found" });
+    }
+    const providerId = instance.provider_id || "docker-default";
+    computePool.trackInstance(id, providerId);
+    try {
+      await computePool.stop(id);
+    } catch (stopErr) {
+      console.error(
+        "Container stop failed (may already be gone):",
+        stopErr.message,
+      );
+    }
+    await deleteInstance(id);
+    res.json({ deleted: true, instanceId: id });
+  } catch (error) {
+    console.error("Admin delete instance failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin create instance for a specific user (optional skipCharge)
+app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
+  const {
+    userId: bodyUserId,
+    walletAddress,
+    skipCharge = false,
+    activator = "general",
+    channel,
+    channelConfig,
+    selectedModels = [],
+    model = "openrouter/auto",
+  } = req.body || {};
+
+  const userIdentifier = bodyUserId || walletAddress;
+  if (!userIdentifier) {
+    return res.status(400).json({
+      error: "userId or walletAddress is required",
+    });
+  }
+  if (!activator || !channel || !channelConfig) {
+    return res.status(400).json({
+      error: "Missing required fields: activator, channel, channelConfig",
+    });
+  }
+
+  try {
+    const user = await getUserByWalletOrId(userIdentifier);
+    if (!user) return res.status(404).json({ error: "User not found" });
+    if (user.blocked_at)
+      return res.status(403).json({ error: "Account is blocked" });
+
+    const effectiveUserId = user.id;
+    const instanceCostUsd =
+      settingsCache.getNumber("INSTANCE_COST_USD") || DEFAULT_INSTANCE_COST;
+
+    if (!skipCharge) {
+      const balanceUsd = await getUserBalance(effectiveUserId);
+      if (balanceUsd < instanceCostUsd) {
+        return res.status(403).json({
+          error: `Insufficient balance ($${balanceUsd.toFixed(2)}). Use skipCharge: true to create without charging.`,
+          balanceUsd,
+          instanceCostUsd,
+        });
+      }
+      await deductUserBalance(effectiveUserId, instanceCostUsd);
+    }
+
+    let spawnResult = null;
+    const instanceId = uuidv4();
+    const ch = channel;
+    const cc = channelConfig;
+    const sm = selectedModels || [];
+
+    let provisionedKeyData = null;
+    const provisioningKey = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
+    let openrouterApiKeyForInstance = process.env.OPENROUTER_API_KEY;
+
+    if (provisioningKey) {
+      try {
+        const keyLimitUsd =
+          settingsCache.getNumber("MONTHLY_KEY_LIMIT_USD") || 5;
+        const keyResult = await openrouterKeysService.createKey(
+          `spawnclaw-${instanceId}`,
+          keyLimitUsd,
+        );
+        provisionedKeyData = keyResult;
+        openrouterApiKeyForInstance = keyResult.key;
+      } catch (keyErr) {
+        console.error(
+          "OpenRouter key provisioning failed, using shared key:",
+          keyErr.message,
+        );
+      }
+    }
+
+    const spawnConfig = {
+      instanceId,
+      memory: process.env.INSTANCE_MEMORY || "1g",
+      cpus: process.env.INSTANCE_CPUS || "1",
+      openrouterApiKeys: provisionedKeyData
+        ? undefined
+        : process.env.OPENROUTER_API_KEYS,
+      openrouterApiKey: openrouterApiKeyForInstance,
+      model,
+    };
+
+    switch (ch) {
+      case "telegram": {
+        const tgToken = cc.telegramBotToken || cc.TELEGRAM_BOT_TOKEN;
+        if (!tgToken) {
+          if (!skipCharge) await incrementUserBalance(effectiveUserId, instanceCostUsd);
+          return res.status(400).json({
+            error: "telegramBotToken (TELEGRAM_BOT_TOKEN) is required",
+          });
+        }
+        spawnConfig.tgToken = tgToken;
+        break;
+      }
+      case "whatsapp":
+        if (!cc.phoneNumber) {
+          if (!skipCharge) await incrementUserBalance(effectiveUserId, instanceCostUsd);
+          return res.status(400).json({ error: "phoneNumber is required" });
+        }
+        spawnConfig.whatsappPhone = cc.phoneNumber;
+        break;
+      default:
+        if (!skipCharge) await incrementUserBalance(effectiveUserId, instanceCostUsd);
+        return res.status(400).json({ error: `Channel ${ch} not supported` });
+    }
+
+    try {
+      spawnResult = await computePool.spawn(spawnConfig);
+    } catch (spawnError) {
+      console.error("Spawn failed:", spawnError.message);
+      if (!skipCharge) await incrementUserBalance(effectiveUserId, instanceCostUsd);
+      throw new Error(`Failed to spawn instance: ${spawnError.message}`);
+    }
+
+    try {
+      await insertInstance({
+        id: instanceId,
+        user_id: effectiveUserId,
+        activator,
+        channel: ch,
+        channel_config: JSON.stringify(cc),
+        selected_models: JSON.stringify(sm),
+        gateway_endpoint: spawnResult.gatewayEndpoint,
+        container_id: spawnResult.containerId,
+        status: spawnResult.status || "running",
+        memory: spawnConfig.memory,
+        cpus: spawnConfig.cpus,
+        provider_id: spawnResult.providerId || "docker-default",
+        server_ip: spawnResult.serverIp || null,
+      });
+
+      await insertInstanceChannels({
+        id: uuidv4(),
+        instance_id: instanceId,
+        channel_type: ch,
+        token: cc.telegramBotToken || cc.TELEGRAM_BOT_TOKEN || null,
+        allowlist: cc.phoneNumber || null,
+      });
+
+      if (!skipCharge) {
+        await insertPayment({
+          id: uuidv4(),
+          user_id: effectiveUserId,
+          amount: instanceCostUsd,
+          currency: "USD",
+          status: "completed",
+          external_id: null,
+          package_type: "instance_create",
+        });
+      }
+
+      if (provisionedKeyData) {
+        try {
+          await insertOpenRouterKey({
+            user_id: effectiveUserId,
+            instance_id: instanceId,
+            key_hash: provisionedKeyData.hash,
+            key_name: `spawnclaw-${instanceId}`,
+            limit_usd: String(provisionedKeyData.limit || 5),
+          });
+        } catch (keyDbErr) {
+          console.error("Failed to save provisioned key to DB:", keyDbErr.message);
+        }
+      }
+
+      res.status(201).json({
+        instanceId,
+        status: spawnResult.status || "running",
+        gatewayEndpoint: spawnResult.gatewayEndpoint,
+        activator,
+        channel: ch,
+        providerId: spawnResult.providerId,
+        providerType: spawnResult.providerType,
+        userId: effectiveUserId,
+        skipCharge: !!skipCharge,
+        createdAt: new Date().toISOString(),
+      });
+    } catch (dbError) {
+      console.error("DB insert failed, cleaning up container:", dbError.message);
+      try {
+        computePool.trackInstance(
+          instanceId,
+          spawnResult.providerId || "docker-default",
+        );
+        await computePool.stop(instanceId);
+      } catch (stopError) {
+        console.error("Failed to stop orphaned container:", stopError.message);
+      }
+      if (!skipCharge) await incrementUserBalance(effectiveUserId, instanceCostUsd);
+      throw new Error(`Failed to save instance: ${dbError.message}`);
+    }
+  } catch (error) {
+    console.error("Admin create instance failed:", error.message);
     res.status(500).json({ error: error.message });
   }
 });

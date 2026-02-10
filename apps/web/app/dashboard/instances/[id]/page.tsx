@@ -5,6 +5,7 @@ import { useWallet } from "@/components/WalletProvider";
 import { apiClient, Instance } from "@/lib/api";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import ChannelSettings from "@/components/ChannelSettings";
 
 export default function InstanceDetails() {
   const params = useParams();
@@ -392,6 +393,11 @@ export default function InstanceDetails() {
                 )}
             </div>
           </div>
+
+          {/* Channel Settings - Telegram Pairing & WhatsApp QR */}
+          {instance.status === "running" && (
+            <ChannelSettings instanceId={instance.id} onUpdate={loadInstance} />
+          )}
 
           <div className="card">
             <h2 className="font-display font-bold text-base text-dark mb-3">

@@ -130,6 +130,16 @@ export async function updateInstanceStatus(id, status) {
     .where(eq(instances.id, id));
 }
 
+/**
+ * Delete an instance and its related rows (openrouter_keys, ai_usage_records).
+ * instances_channels are removed by FK cascade.
+ */
+export async function deleteInstance(instanceId) {
+  await db.delete(openrouterKeys).where(eq(openrouterKeys.instance_id, instanceId));
+  await db.delete(aiUsageRecords).where(eq(aiUsageRecords.instance_id, instanceId));
+  await db.delete(instances).where(eq(instances.id, instanceId));
+}
+
 export async function updateInstanceProvider(
   id,
   providerId,

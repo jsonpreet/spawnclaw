@@ -135,6 +135,8 @@ export default function CreateInstanceWizard() {
     selectedModel: "",
     // Track which provider the selected model belongs to
     aiProvider: "",
+    // Telegram DM policy: "pairing" (default) or "open"
+    telegramDmPolicy: "pairing" as "pairing" | "open",
   });
 
   // Collect all available models from all providers into a flat list
@@ -240,10 +242,21 @@ export default function CreateInstanceWizard() {
     try {
       apiClient.setToken(address!);
 
+      // Prepare channel config with Telegram DM policy if applicable
+      const finalChannelConfig = { ...formData.channelConfig };
+
+      // Add Telegram DM policy to environment variables
+      if (formData.channel === "telegram") {
+        // If open mode selected, set TELEGRAM_ALLOW_ALL flag
+        if (formData.telegramDmPolicy === "open") {
+          finalChannelConfig.TELEGRAM_ALLOW_ALL = "true";
+        }
+      }
+
       await apiClient.createInstance({
         activator: "general",
         channel: formData.channel,
-        channelConfig: formData.channelConfig,
+        channelConfig: finalChannelConfig,
         selectedModels: [formData.selectedModel],
       });
 
@@ -655,6 +668,135 @@ export default function CreateInstanceWizard() {
                   ))}
                 </div>
               )}
+
+              {/* Telegram Security Mode */}
+              {formData.channel === "telegram" && (
+                <div className="bg-white rounded-xl border border-border p-5 space-y-4 mt-6">
+                  <div>
+                    <h3 className="text-sm font-semibold text-dark mb-1">
+                      Security Mode
+                    </h3>
+                    <p className="text-xs text-muted">
+                      Choose how users can access your Telegram bot
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    {/* Pairing Mode */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          telegramDmPolicy: "pairing",
+                        }));
+                      }}
+                      className={`w-full text-left p-4 rounded-lg border-2 transition-all ${
+                        formData.telegramDmPolicy === "pairing"
+                          ? "border-highlight bg-highlight/5"
+                          : "border-border hover:border-muted"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                            formData.telegramDmPolicy === "pairing"
+                              ? "border-highlight bg-highlight"
+                              : "border-border"
+                          }`}
+                        >
+                          {formData.telegramDmPolicy === "pairing" && (
+                            <svg
+                              className="w-3 h-3 text-white"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              strokeWidth={3}
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M4.5 12.75l6 6 9-13.5"
+                              />
+                            </svg>
+                          )}
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-medium text-dark">
+                              Pairing Mode
+                            </span>
+                            <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 text-xs font-medium rounded">
+                              Recommended
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted leading-relaxed">
+                            Secure by default. Unknown users get a pairing code
+                            that you must approve in the dashboard. Best for
+                            personal use.
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* Open Mode */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          telegramDmPolicy: "open",
+                        }));
+                      }}
+                      className={`w-full text-left p-4 rounded-lg border-2 transition-all ${
+                        formData.telegramDmPolicy === "open"
+                          ? "border-highlight bg-highlight/5"
+                          : "border-border hover:border-muted"
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                            formData.telegramDmPolicy === "open"
+                              ? "border-highlight bg-highlight"
+                              : "border-border"
+                          }`}
+                        >
+                          {formData.telegramDmPolicy === "open" && (
+                            <svg
+                              className="w-3 h-3 text-white"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              strokeWidth={3}
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M4.5 12.75l6 6 9-13.5"
+                              />
+                            </svg>
+                          )}
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-medium text-dark">
+                              Open Mode
+                            </span>
+                            <span className="px-2 py-0.5 bg-amber-50 text-amber-600 text-xs font-medium rounded">
+                              Public
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted leading-relaxed">
+                            Anyone can message your bot immediately without
+                            approval. Use for public bots or demos.
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -675,6 +817,31 @@ export default function CreateInstanceWizard() {
                       <span className="text-muted">AI Model</span>
                       <span className="font-medium text-dark">
                         {getModelName(formData.selectedModel)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted">Channel</span>
+                      <span className="font-medium text-dark capitalize">
+                        {formData.channel}
+                      </span>
+                    </div>
+                    {formData.channel === "telegram" && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted">Security Mode</span>
+                        <span className="font-medium text-dark capitalize flex items-center gap-1.5">
+                          {formData.telegramDmPolicy}
+                          {formData.telegramDmPolicy === "pairing" ? (
+                            <span className="px-2 py-0.5 bg-emerald-50 text-emerald-600 text-xs font-medium rounded">
+                              Secure
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 bg-amber-50 text-amber-600 text-xs font-medium rounded">
+                              Public
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    )}
                       </span>
                     </div>
                     <div className="border-t border-border" />

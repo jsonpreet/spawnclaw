@@ -13,7 +13,8 @@ curl http://localhost:6702/health   # API
 
 - If both return JSON (e.g. `{"status":"ok",...}`), the stack is running correctly. UFW does not block localhost.
 - If the API works here but **not from your browser or another machine**, the problem is usually:
-  - **Provider firewall** – Open TCP port **6702** in your VPS provider’s control panel (e.g. Contabo: Control Panel → your VPS → Firewall / Security → allow TCP 6702; AWS Security Group, GCP firewall, etc.).
+  - **Server firewall (UFW)** – On the VPS run: `sudo ufw status`. If 6702 is not listed or UFW is inactive, run: `sudo ufw allow 6702/tcp` then `sudo ufw reload` and `sudo ufw status`.
+  - **Provider firewall** – Open TCP port **6702** in your VPS provider’s control panel (e.g. Contabo: Customer Panel → your VPS → Firewall or Security → add rule allow TCP 6702; AWS Security Group, GCP firewall, etc.).
   - **Wrong URL** – use `http://YOUR_SERVER_PUBLIC_IP:6702` (e.g. `http://173.249.24.210:6702`), not `localhost`, when calling from your laptop or browser.
 
 ## 2. Test entirely on your laptop (no server, no firewall)

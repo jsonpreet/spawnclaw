@@ -106,12 +106,10 @@ app.post("/spawn", authenticate, async (req, res) => {
 
     // Validate and sanitize instanceId to prevent shell injection
     if (!isValidInstanceId(instanceId)) {
-      return res
-        .status(400)
-        .json({
-          error:
-            "Invalid instanceId format. Use alphanumeric characters, dashes, and underscores only.",
-        });
+      return res.status(400).json({
+        error:
+          "Invalid instanceId format. Use alphanumeric characters, dashes, and underscores only.",
+      });
     }
 
     const safeInstanceId = sanitizeInput(instanceId);
@@ -223,6 +221,176 @@ app.get("/status/:id", authenticate, async (req, res) => {
         .json({ error: "Instance not found", instanceId: req.params.id });
     }
     console.error("Status error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ===== TELEGRAM PAIRING ENDPOINTS =====
+
+// List pending Telegram pairing requests
+app.get("/pairing/telegram/:id", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    const safeId = sanitizeInput(id);
+
+    // Check if container exists and is running
+    try {
+      const { stdout: statusCheck } = await execAsync(
+        `docker inspect --format='{{.State.Status}}' ${safeId}`,
+      );
+      if (statusCheck.trim() !== "running") {
+        return res.status(400).json({ error: "Instance is not running" });
+      }
+    } catch (err) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    const { stdout } = await execAsync(
+      `docker exec ${safeId} openclaw pairing list telegram --json`,
+    );
+
+    const result = JSON.parse(stdout);
+    res.json(result);
+  } catch (error) {
+    console.error("Telegram pairing list error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Approve a Telegram pairing request
+app.post("/pairing/telegram/:id/approve", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { code, notify } = req.body;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    if (!code || typeof code !== "string") {
+      return res.status(400).json({ error: "Pairing code is required" });
+    }
+
+    const safeId = sanitizeInput(id);
+    const safeCode = escapeShellArg(code.trim().toUpperCase());
+    const notifyFlag = notify ? "--notify" : "";
+
+    const { stdout } = await execAsync(
+      `docker exec ${safeId} openclaw pairing approve telegram ${safeCode} ${notifyFlag}`,
+      { timeout: 10000 },
+    );
+
+    res.json({ success: true, message: stdout.trim() });
+  } catch (error) {
+    console.error("Telegram pairing approve error:", error.message);
+
+    if (error.message.includes("No pending pairing request")) {
+      return res
+        .status(404)
+        .json({ error: "Pairing code not found or already approved" });
+    }
+
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ===== WHATSAPP QR CODE ENDPOINTS =====
+
+// Generate WhatsApp QR code
+app.post("/whatsapp/qr/:id", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { force } = req.body;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    const safeId = sanitizeInput(id);
+
+    // Check if container is running
+    try {
+      const { stdout: statusCheck } = await execAsync(
+        `docker inspect --format='{{.State.Status}}' ${safeId}`,
+      );
+      if (statusCheck.trim() !== "running") {
+        return res.status(400).json({ error: "Instance is not running" });
+      }
+    } catch (err) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    // Start WhatsApp QR login via openclaw whatsapp_login tool
+    // We'll use the gateway's built-in method
+    const forceFlag = force ? "--force" : "";
+    const { stdout } = await execAsync(
+      `docker exec ${safeId} node -e "
+        const { startWebLoginWithQr } = require('/usr/local/lib/node_modules/openclaw/dist/web/login-qr.js');
+        startWebLoginWithQr({ force: ${Boolean(force)}, verbose: true })
+          .then(result => console.log(JSON.stringify(result)))
+          .catch(err => console.error(JSON.stringify({ error: String(err) })));
+      "`,
+      { timeout: 35000 },
+    );
+
+    const result = JSON.parse(stdout.trim());
+
+    if (result.error) {
+      return res.status(500).json({ error: result.error });
+    }
+
+    res.json({
+      qrDataUrl: result.qrDataUrl || null,
+      message: result.message,
+      hasQr: Boolean(result.qrDataUrl),
+    });
+  } catch (error) {
+    console.error("WhatsApp QR generation error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Check WhatsApp connection status
+app.get("/whatsapp/status/:id", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    const safeId = sanitizeInput(id);
+
+    const { stdout } = await execAsync(
+      `docker exec ${safeId} node -e "
+        const { webAuthExists, readWebSelfId } = require('/usr/local/lib/node_modules/openclaw/dist/web/session.js');
+        const { resolveWhatsAppAccount } = require('/usr/local/lib/node_modules/openclaw/dist/web/accounts.js');
+        const { loadConfig } = require('/usr/local/lib/node_modules/openclaw/dist/config/config.js');
+        
+        (async () => {
+          const cfg = loadConfig();
+          const account = resolveWhatsAppAccount({ cfg });
+          const exists = await webAuthExists(account.authDir);
+          const selfId = readWebSelfId(account.authDir);
+          console.log(JSON.stringify({ 
+            connected: exists,
+            phoneNumber: selfId.e164 || null,
+            jid: selfId.jid || null
+          }));
+        })();
+      "`,
+      { timeout: 5000 },
+    );
+
+    const result = JSON.parse(stdout.trim());
+    res.json(result);
+  } catch (error) {
+    console.error("WhatsApp status check error:", error.message);
     res.status(500).json({ error: error.message });
   }
 });

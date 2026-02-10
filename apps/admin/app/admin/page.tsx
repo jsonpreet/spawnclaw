@@ -48,7 +48,7 @@ export default function AdminDashboard() {
   const statCards = [
     { label: 'Total Users', value: stats?.totalUsers ?? 0, color: 'text-blue-600' },
     { label: 'Running Instances', value: stats?.runningInstances ?? 0, color: 'text-emerald-600' },
-    { label: 'Providers', value: stats?.totalProviders ?? providers.length, color: 'text-highlight' },
+    { label: 'Servers', value: stats?.totalProviders ?? providers.length, color: 'text-highlight' },
     { label: 'User Deposits', value: `$${(stats?.userDepositsUsd ?? 0).toFixed(2)}`, color: 'text-amber-600' },
     { label: 'Admin Credits', value: `$${(stats?.adminAdjustmentsUsd ?? 0).toFixed(2)}`, color: 'text-violet-600' },
   ];
@@ -70,9 +70,9 @@ export default function AdminDashboard() {
       </div>
 
       <div className="bg-white border border-border rounded-2xl p-6 shadow-sm">
-        <h2 className="font-display font-bold text-lg text-dark mb-4">Provider Health</h2>
+        <h2 className="font-display font-bold text-lg text-dark mb-4">Server Health</h2>
         {providers.length === 0 ? (
-          <p className="text-muted text-sm">No providers configured. Add one in the Providers page.</p>
+          <p className="text-muted text-sm">No servers configured. Add one in the Servers page.</p>
         ) : (
           <div className="space-y-3">
             {providers.map((p: any) => (

@@ -141,10 +141,10 @@ export default function MetricsModal({ providerId, providerName, onClose }: Prop
               <ProgressBar value={metrics.disk.used_gb} max={metrics.disk.total_gb} color={barColor(metrics.disk.usage_percent)} />
             </div>
 
-            {/* Containers + Uptime */}
+            {/* Containers (live Docker on this server) + Uptime */}
             <div className="grid grid-cols-2 gap-4 pt-2 border-t border-border">
               <div className="bg-light-gray rounded-xl p-3">
-                <div className="text-xs text-muted mb-1">Containers</div>
+                <div className="text-xs text-muted mb-1">Containers (Docker on this server)</div>
                 <div className="text-lg font-bold text-dark">
                   {metrics.containers.running}
                   <span className="text-sm font-normal text-muted"> / {metrics.containers.total}</span>

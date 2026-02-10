@@ -18,8 +18,6 @@ fi
 if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
   echo "Configuring OpenClaw (non-interactive)..."
 
-  ONBOARD_CMD="openclaw onboard --non-interactive --accept-risk --mode local"
-
   # OpenRouter API key rotation - pick one key from comma-separated list
   if [ -n "$OPENROUTER_API_KEYS" ]; then
     # Split by comma and pick random key
@@ -35,11 +33,17 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
     exit 1
   fi
 
-  ONBOARD_CMD="$ONBOARD_CMD --auth-choice openrouter-api-key --openrouter-api-key \"$SELECTED_KEY\" --skip-skills"
-
-  echo "Running: $ONBOARD_CMD"
-  # Run onboard - may fail gateway connection test since gateway not started yet, that's OK
-  eval $ONBOARD_CMD || true
+  # Run onboard directly - may fail gateway connection test since gateway not started yet, that's OK
+  echo "Running: openclaw onboard --non-interactive --accept-risk --mode local --auth-choice openrouter-api-key --openrouter-api-key [REDACTED] --skip-skills"
+  
+  # Capture the output and exit code
+  ONBOARD_OUTPUT=$(openclaw onboard --non-interactive --accept-risk --mode local \
+    --auth-choice openrouter-api-key \
+    --openrouter-api-key "$SELECTED_KEY" \
+    --skip-skills 2>&1) || ONBOARD_EXIT_CODE=$?
+  
+  # Show output for debugging
+  echo "$ONBOARD_OUTPUT"
 
   # Verify config was created
   if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
@@ -54,8 +58,30 @@ fi
 # Configure Telegram channel if token provided
 if [ -n "$TG_BOT_TOKEN" ]; then
   echo "Configuring Telegram channel..."
-  mkdir -p ~/.openclaw/credentials/telegram
-  echo "$TG_BOT_TOKEN" > ~/.openclaw/credentials/telegram/bot-token
+  # OpenClaw detects TELEGRAM_BOT_TOKEN env var automatically
+  export TELEGRAM_BOT_TOKEN="$TG_BOT_TOKEN"
+  
+  # Optional: Configure Telegram to allow all DMs without pairing (less secure)
+  if [ -n "$TELEGRAM_ALLOW_ALL" ] && [ "$TELEGRAM_ALLOW_ALL" = "true" ]; then
+    echo "WARNING: Configuring Telegram with dmPolicy=open (no pairing required)"
+    
+    # Update openclaw.json to set dmPolicy=open and allowFrom=["*"]
+    CONFIG_FILE="$HOME/.openclaw/openclaw.json"
+    if [ -f "$CONFIG_FILE" ]; then
+      # Use node to safely update JSON
+      node -e "
+        const fs = require('fs');
+        const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
+        config.channels = config.channels || {};
+        config.channels.telegram = config.channels.telegram || {};
+        config.channels.telegram.enabled = true;
+        config.channels.telegram.dmPolicy = 'open';
+        config.channels.telegram.allowFrom = ['*'];
+        fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
+      "
+      echo "Telegram dmPolicy set to 'open' - WARNING: This allows ANY user to message the bot!"
+    fi
+  fi
 fi
 
 # Log WhatsApp configuration

@@ -33,7 +33,8 @@ class AdminAPI {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || `Request failed: ${res.status}`);
+      const message = err?.error || (res.status === 404 ? 'Not found (404)' : `Request failed: ${res.status}`);
+      throw new Error(message);
     }
     return res.json();
   }
@@ -79,6 +80,26 @@ class AdminAPI {
 
   async stopInstance(id: string): Promise<any> {
     return this.request(`/api/admin/instances/${id}/stop`, { method: 'POST' });
+  }
+
+  async deleteInstance(id: string): Promise<{ deleted: boolean; instanceId: string }> {
+    return this.request(`/api/admin/instances/${id}`, { method: 'DELETE' });
+  }
+
+  async createInstanceForUser(data: {
+    userId?: string;
+    walletAddress?: string;
+    skipCharge?: boolean;
+    activator?: string;
+    channel: string;
+    channelConfig: Record<string, string>;
+    selectedModels?: string[];
+    model?: string;
+  }): Promise<any> {
+    return this.request('/api/admin/instances', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   }
 
   // Providers
