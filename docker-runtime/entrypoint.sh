@@ -236,7 +236,9 @@ if [ -n "$GATEWAY_TOKEN" ]; then
       const fs = require('fs');
       const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
       config.gateway = config.gateway || {};
-      config.gateway.token = process.env.GATEWAY_TOKEN;
+      config.gateway.auth = config.gateway.auth || {};
+      config.gateway.auth.token = process.env.GATEWAY_TOKEN;
+      config.gateway.auth.mode = 'token';
       fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
     "
     echo "Gateway token configured"
