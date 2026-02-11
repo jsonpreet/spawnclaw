@@ -306,7 +306,7 @@ async function runProvisioning(job, conn, sshConfig, providerSecret, repoUrl) {
         { timeout: 30000 },
       );
     }
-    await execRemote(conn, "cd /opt/spawnclaw && git pull", {
+    await execRemote(conn, "cd /opt/spawnclaw && git checkout . && git pull", {
       timeout: 120000,
     });
     updateStep(job, 6, "done", "Repository updated (git pull)");
