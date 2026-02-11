@@ -176,26 +176,29 @@ if [ -n "$TG_BOT_TOKEN" ]; then
     "
   fi
   
-  # Optional: Allow all DMs without pairing (less secure)
-  if [ -n "$TELEGRAM_ALLOW_ALL" ] && [ "$TELEGRAM_ALLOW_ALL" = "true" ]; then
-    echo "WARNING: Configuring Telegram with dmPolicy=open (no pairing required)"
-    if [ -f "$CONFIG_FILE" ]; then
-      node -e "
-        const fs = require('fs');
-        const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
-        config.channels = config.channels || {};
-        config.channels.telegram = config.channels.telegram || {};
-        config.channels.telegram.dmPolicy = 'open';
-        config.channels.telegram.allowFrom = ['*'];
-        fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
-      "
-      echo "Telegram dmPolicy set to 'open' - WARNING: This allows ANY user to message the bot!"
-    fi
-  fi
-  
   # Apply doctor so "Telegram configured, not enabled yet" is resolved
   echo "Applying OpenClaw doctor to enable Telegram..."
   openclaw doctor --fix 2>/dev/null || true
+
+  # Configure Open Mode AFTER doctor (so doctor doesn't revert it to pairing)
+  if [ -n "$TELEGRAM_ALLOW_ALL" ]; then
+    echo "DEBUG: TELEGRAM_ALLOW_ALL is set to '$TELEGRAM_ALLOW_ALL'"
+    if [ "$TELEGRAM_ALLOW_ALL" = "true" ]; then
+      echo "WARNING: Configuring Telegram with dmPolicy=open (no pairing required)"
+      if [ -f "$CONFIG_FILE" ]; then
+        node -e "
+          const fs = require('fs');
+          const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
+          config.channels = config.channels || {};
+          config.channels.telegram = config.channels.telegram || {};
+          config.channels.telegram.dmPolicy = 'open';
+          config.channels.telegram.allowFrom = ['*'];
+          fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
+        "
+        echo "Telegram dmPolicy set to 'open' - WARNING: This allows ANY user to message the bot!"
+      fi
+    fi
+  fi
 fi
 
 # Configure Slack if tokens provided
@@ -242,7 +245,25 @@ fi
 
 GATEWAY_PORT=${GATEWAY_PORT:-18789}
 # Apply any pending doctor fixes so channels (e.g. Telegram) show as enabled at gateway startup
-openclaw doctor --fix 2>/dev/null || true
+# echo "Running final doctor check..."
+# openclaw doctor --fix 2>/dev/null || true
+
+# Force Open Mode at the very end to ensure it persists
+if [ -n "$TELEGRAM_ALLOW_ALL" ] && [ "$TELEGRAM_ALLOW_ALL" = "true" ]; then
+  echo "Enforcing Telegram Open Mode (dmPolicy=open)..."
+  CONFIG_FILE="$HOME/.openclaw/openclaw.json"
+  if [ -f "$CONFIG_FILE" ]; then
+    node -e "
+      const fs = require('fs');
+      const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
+      if (config.channels && config.channels.telegram) {
+        config.channels.telegram.dmPolicy = 'open';
+        config.channels.telegram.allowFrom = ['*'];
+        fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
+      }
+    "
+  fi
+fi
 
 echo "Starting OpenClaw Gateway on port $GATEWAY_PORT (bind: lan)..."
 exec openclaw gateway --port $GATEWAY_PORT --bind lan
