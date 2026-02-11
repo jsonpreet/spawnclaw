@@ -122,6 +122,56 @@ export default function InstanceDetails() {
     });
   };
 
+  const restartInstance = async () => {
+    setConfirmDialog({
+      open: true,
+      title: "Restart Instance",
+      message:
+        "Are you sure you want to restart this instance? It will be unavailable for about a minute.",
+      onConfirm: async () => {
+        try {
+          await apiClient.restartInstance(params.id as string);
+          loadInstance();
+        } catch (error) {
+          setConfirmDialog({
+            open: true,
+            title: "Error",
+            message: "Failed to restart: " + (error as Error).message,
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        }
+      },
+    });
+  };
+
+  const deleteInstance = async () => {
+    setConfirmDialog({
+      open: true,
+      title: "Delete Instance",
+      message:
+        "Are you sure you want to DELETE this instance? This action is permanent.",
+      variant: "danger",
+      confirmLabel: "Delete Forever",
+      onConfirm: async () => {
+        try {
+          await apiClient.deleteInstance(params.id as string);
+          window.location.href = "/dashboard";
+        } catch (error) {
+          setConfirmDialog({
+            open: true,
+            title: "Error",
+            message: "Failed to delete: " + (error as Error).message,
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        }
+      },
+    });
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "running":
@@ -212,219 +262,323 @@ export default function InstanceDetails() {
             )}
           </div>
         </div>
-        {instance.status === "running" && (
-          <button
-            onClick={stopInstance}
-            disabled={stopping}
-            className="px-4 py-2 bg-red-50 border border-red-200 text-red-600 rounded-lg text-sm font-medium hover:bg-red-100 transition-colors disabled:opacity-50 flex items-center gap-2"
-          >
-            {stopping ? (
-              <>
-                <span className="w-3.5 h-3.5 border-2 border-red-500 border-t-transparent rounded-full animate-spin" />
-                Stopping...
-              </>
-            ) : (
-              <>
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z"
-                  />
-                </svg>
-                Stop Instance
-              </>
-            )}
-          </button>
-        )}
       </div>
 
       <div className="space-y-5">
-        {/* Row 1: Details */}
-        <div className="card">
-          <h2 className="font-display font-bold text-base text-dark mb-4">
-            Details
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-4 gap-x-12">
-            {[
-              { label: "Instance ID", value: instance.id, mono: true },
-              { label: "Type", value: instance.activator, capitalize: true },
-              { label: "Channel", value: instance.channel, capitalize: true },
-              {
-                label: "Created",
-                value: instance.createdAt
-                  ? new Date(instance.createdAt).toLocaleString()
-                  : "Just now",
-              },
-            ].map((item) => (
-              <div key={item.label} className="flex justify-between text-sm">
-                <span className="text-muted shrink-0">{item.label}</span>
-                <span
-                  className={`text-dark text-right ml-4 break-all ${item.mono ? "font-mono text-xs" : ""} ${item.capitalize ? "capitalize" : ""}`}
-                >
-                  {item.value}
-                </span>
-              </div>
-            ))}
-            {selectedModels.length > 0 && (
-              <div className="flex justify-between text-sm">
-                <span className="text-muted shrink-0">AI Model</span>
-                <span className="text-dark text-right ml-4">
-                  {selectedModels.join(", ")}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Row 2: Gateway & Resources */}
+        {/* Row 1 */}
         <div className="grid lg:grid-cols-2 gap-5">
-          {instance.gatewayEndpoint ? (
-            <div className="card">
-              <h2 className="font-display font-bold text-base text-dark mb-4">
-                Gateway
-              </h2>
-              <div className="bg-light-gray rounded-xl p-4 mb-4">
-                <div className="text-xs text-muted mb-1">Endpoint</div>
-                <p className="font-mono text-xs text-dark break-all mb-3">
-                  {instance.gatewayEndpoint}
-                </p>
-                <a
-                  href={instance.gatewayEndpoint}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-highlight hover:bg-highlight-hover text-white rounded-lg text-sm font-bold transition-colors"
-                >
-                  Open Gateway
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"
-                    />
-                  </svg>
-                </a>
-              </div>
-            </div>
-          ) : (
-            <div className="card flex items-center justify-center text-center py-10">
-              <div>
-                <h2 className="font-display font-bold text-base text-dark mb-2">
-                  Gateway
-                </h2>
-                <p className="text-sm text-muted">
-                  Gateway will be available once the instance is running.
-                </p>
-              </div>
-            </div>
-          )}
-
+          {/* Column 1: Details */}
           <div className="card">
             <h2 className="font-display font-bold text-base text-dark mb-4">
-              Resources
+              Details
             </h2>
-            <div className="space-y-4">
-              <div>
-                <div className="flex justify-between mb-1.5 text-sm">
-                  <span className="text-muted">Memory</span>
-                  <span className="text-dark font-medium">
-                    {instance.memory || "1 GB"}
+            <div className="space-y-3">
+              {[
+                { label: "Instance ID", value: instance.id, mono: true },
+                { label: "Type", value: instance.activator, capitalize: true },
+                { label: "Channel", value: instance.channel, capitalize: true },
+                {
+                  label: "Created",
+                  value: instance.createdAt
+                    ? new Date(instance.createdAt).toLocaleString()
+                    : "Just now",
+                },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-start justify-between text-sm"
+                >
+                  <span className="text-muted shrink-0">{item.label}</span>
+                  <span
+                    className={`text-dark text-right ml-4 break-all ${item.mono ? "font-mono text-xs" : ""} ${item.capitalize ? "capitalize" : ""}`}
+                  >
+                    {item.value}
                   </span>
                 </div>
-                <div className="w-full bg-light-gray border border-border rounded-full h-2">
-                  <div
-                    className="bg-highlight h-2 rounded-full"
-                    style={{ width: "45%" }}
-                  />
+              ))}
+              {selectedModels.length > 0 && (
+                <div className="flex items-start justify-between text-sm">
+                  <span className="text-muted shrink-0">AI Model</span>
+                  <span className="text-dark text-right ml-4">
+                    {selectedModels.join(", ")}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Column 2: Gateway & Resources (2 child columns) */}
+          <div className="grid md:grid-cols-2 gap-5">
+            {instance.gatewayEndpoint ? (
+              <div className="card">
+                <h2 className="font-display font-bold text-base text-dark mb-4">
+                  Gateway
+                </h2>
+                <div className="bg-light-gray rounded-xl p-4 mb-4">
+                  <div className="text-xs text-muted mb-1">Endpoint</div>
+                  <p className="font-mono text-xs text-dark break-all mb-3">
+                    {instance.gatewayEndpoint}
+                  </p>
+                  <a
+                    href={instance.gatewayEndpoint}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-highlight hover:bg-highlight-hover text-white rounded-lg text-sm font-bold transition-colors"
+                  >
+                    Open Gateway
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"
+                      />
+                    </svg>
+                  </a>
                 </div>
               </div>
-              <div>
-                <div className="flex justify-between mb-1.5 text-sm">
-                  <span className="text-muted">CPU</span>
-                  <span className="text-dark font-medium">
-                    {instance.cpus || "1 Core"}
-                  </span>
+            ) : (
+              <div className="card flex items-center justify-center text-center py-10">
+                <div>
+                  <h2 className="font-display font-bold text-base text-dark mb-2">
+                    Gateway
+                  </h2>
+                  <p className="text-sm text-muted">Available when running.</p>
                 </div>
-                <div className="w-full bg-light-gray border border-border rounded-full h-2">
-                  <div
-                    className="bg-highlight/60 h-2 rounded-full"
-                    style={{ width: "25%" }}
-                  />
+              </div>
+            )}
+
+            <div className="card">
+              <h2 className="font-display font-bold text-base text-dark mb-4">
+                Resources
+              </h2>
+              <div className="space-y-4">
+                <div>
+                  <div className="flex justify-between mb-1.5 text-sm">
+                    <span className="text-muted">Memory</span>
+                    <span className="text-dark font-medium">
+                      {instance.memory || "1 GB"}
+                    </span>
+                  </div>
+                  <div className="w-full bg-light-gray border border-border rounded-full h-2">
+                    <div
+                      className="bg-highlight h-2 rounded-full"
+                      style={{ width: "45%" }}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between mb-1.5 text-sm">
+                    <span className="text-muted">CPU</span>
+                    <span className="text-dark font-medium">
+                      {instance.cpus || "1 Core"}
+                    </span>
+                  </div>
+                  <div className="w-full bg-light-gray border border-border rounded-full h-2">
+                    <div
+                      className="bg-highlight/60 h-2 rounded-full"
+                      style={{ width: "25%" }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Row 3: Logs (Full Width) */}
-        <div id="logs" className="card">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-display font-bold text-base text-dark">Logs</h2>
-            <button
-              onClick={loadLogs}
-              className="text-[10px] text-highlight hover:underline uppercase tracking-wider font-bold"
-            >
-              Refresh
-            </button>
-          </div>
-          <div className="bg-dark rounded-xl p-4 font-mono text-[10px] text-gray-300 h-80 overflow-y-auto whitespace-pre-wrap leading-relaxed border border-white/5">
-            {logs || "No logs available yet..."}
-          </div>
-          <p className="text-[10px] text-muted mt-3">
-            Logs are fetched from the compute provider. Latest 100 lines shown.
-          </p>
-        </div>
+        {/* Row 2 */}
+        <div className="grid lg:grid-cols-2 gap-5 items-start">
+          {/* Column 1: Channel Config & Help (2 child columns) */}
+          <div className="grid md:grid-cols-2 gap-5 items-start">
+            <ChannelSettings
+              instanceId={instance.id}
+              channel={instance.channel}
+              channelConfig={channelConfig}
+              instanceStatus={instance.status}
+              onUpdate={loadInstance}
+            />
 
-        {/* Row 4: Channel Config & Help */}
-        <div className="grid lg:grid-cols-2 gap-5">
-          <ChannelSettings
-            instanceId={instance.id}
-            channel={instance.channel}
-            channelConfig={channelConfig}
-            instanceStatus={instance.status}
-            onUpdate={loadInstance}
-          />
+            <div className="space-y-5">
+              {/* Quick Management Card */}
+              <div className="card">
+                <h2 className="font-display font-bold text-base text-dark mb-4">
+                  Management
+                </h2>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3 bg-light-gray rounded-xl">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className={`w-2 h-2 rounded-full ${instance.status === "running" ? "bg-emerald-500 animate-pulse" : "bg-gray-300"}`}
+                      />
+                      <span className="text-sm font-medium text-dark">
+                        Agent Health
+                      </span>
+                    </div>
+                    <span className="text-xs text-muted uppercase font-bold tracking-tight">
+                      {instance.status === "running" ? "Healthy" : "Offline"}
+                    </span>
+                  </div>
 
-          <div className="card">
-            <h2 className="font-display font-bold text-base text-dark mb-3">
-              Help
-            </h2>
-            <p className="text-sm text-muted mb-3">
-              Need help with your instance? Check the documentation.
-            </p>
-            <a
-              href="https://docs.openclaw.ai"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-highlight hover:text-highlight-hover transition-colors"
-            >
-              OpenClaw Docs
-              <svg
-                className="w-3.5 h-3.5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      onClick={restartInstance}
+                      className="flex flex-col items-center justify-center p-3 border border-border rounded-xl hover:bg-light-gray transition-colors group"
+                    >
+                      <svg
+                        className="w-5 h-5 text-muted group-hover:text-highlight mb-1.5 transition-colors"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                        />
+                      </svg>
+                      <span className="text-[10px] font-bold text-dark uppercase tracking-tight">
+                        Restart
+                      </span>
+                    </button>
+                    <button
+                      onClick={stopInstance}
+                      disabled={instance.status !== "running" || stopping}
+                      className="flex flex-col items-center justify-center p-3 border border-border rounded-xl hover:bg-red-50 hover:border-red-100 transition-colors group disabled:opacity-30 disabled:hover:bg-white disabled:hover:border-border"
+                    >
+                      <svg
+                        className="w-5 h-5 text-muted group-hover:text-red-500 mb-1.5 transition-colors"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                        />
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"
+                        />
+                      </svg>
+                      <span className="text-[10px] font-bold text-dark uppercase tracking-tight">
+                        {stopping ? "..." : "Stop"}
+                      </span>
+                    </button>
+                    <button
+                      onClick={deleteInstance}
+                      className="flex flex-col items-center justify-center p-3 border border-red-100 rounded-xl hover:bg-red-50 transition-colors group"
+                    >
+                      <svg
+                        className="w-5 h-5 text-red-300 group-hover:text-red-500 mb-1.5 transition-colors"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                        />
+                      </svg>
+                      <span className="text-[10px] font-bold text-red-600 uppercase tracking-tight">
+                        Delete
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Help Card */}
+              <div className="card">
+                <h2 className="font-display font-bold text-base text-dark mb-3">
+                  Help & Docs
+                </h2>
+                <p className="text-xs text-muted mb-4 leading-relaxed">
+                  Learn how to extend your agent with tools or integrate with
+                  other platforms.
+                </p>
+                <div className="space-y-2">
+                  <a
+                    href="https://docs.openclaw.ai"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between p-3 border border-border rounded-xl hover:border-highlight group transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <svg
+                        className="w-4 h-4 text-highlight"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.723 5.754 18.25 7.5 18.25s3.332.473 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.25 18.247 18.723 16.5 18.25c-1.746 0-3.332.473-4.5 1.253"
+                        />
+                      </svg>
+                      <span className="text-xs font-bold text-dark">
+                        Documentation
+                      </span>
+                    </div>
+                    <svg
+                      className="w-3.5 h-3.5 text-muted group-hover:text-highlight"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                      />
+                    </svg>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Column 2: Logs */}
+          <div id="logs" className="card flex flex-col h-full overflow-hidden">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-display font-bold text-base text-dark">
+                System Logs
+              </h2>
+              <button
+                onClick={loadLogs}
+                className="text-[10px] text-highlight hover:underline uppercase tracking-wider font-bold"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"
-                />
-              </svg>
-            </a>
+                Refresh
+              </button>
+            </div>
+            <div className="bg-dark rounded-xl p-4 font-mono text-[10px] text-gray-300 overflow-y-auto whitespace-pre-wrap leading-relaxed border border-white/5 h-[460px]">
+              {logs || "No logs available yet..."}
+            </div>
+            <div className="mt-3 flex items-center justify-between">
+              <p className="text-[10px] text-muted">
+                Showing latest 100 system events.
+              </p>
+              <div className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span className="text-[10px] text-muted font-mono uppercase tracking-tighter">
+                  Real-time Feed
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
