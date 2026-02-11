@@ -64,7 +64,12 @@ export async function handleChatConnection(clientWs, instanceId, token) {
     );
 
     // 3. Connect to the OpenClaw gateway
-    const gatewayUrl = instance.gateway_endpoint.replace(/^http/, "ws");
+    // Ensure we use IPv4 loopback if the endpoint is 0.0.0.0 (local container)
+    let gatewayUrl = instance.gateway_endpoint.replace(/^http/, "ws");
+    if (gatewayUrl.includes("0.0.0.0")) {
+      gatewayUrl = gatewayUrl.replace("0.0.0.0", "127.0.0.1");
+    }
+
     console.log(`[Chat Proxy] Connecting to gateway: ${gatewayUrl}`);
 
     gatewayWs = new WebSocket(gatewayUrl);

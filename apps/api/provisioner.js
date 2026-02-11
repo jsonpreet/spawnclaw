@@ -329,7 +329,8 @@ async function runProvisioning(job, conn, sshConfig, providerSecret, repoUrl) {
   const envContent = `SPAWNCLAW_SECRET=${providerSecret}
 PORT=4000
 GATEWAY_PORT_START=18790
-GATEWAY_PORT_END=18850`;
+GATEWAY_PORT_END=18850
+PUBLIC_HOST=${host}`;
   await execRemote(
     conn,
     `cat > /opt/spawnclaw/spawn-agent/.env << 'ENVEOF'
