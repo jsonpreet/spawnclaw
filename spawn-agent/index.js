@@ -781,12 +781,19 @@ app.post("/reinstall", authenticate, async (req, res) => {
       `cd ${repoRoot}/docker-runtime && docker build -t spawnclaw-runtime .`,
       { timeout: 300000 },
     );
+
+    // Restart Main API to pick up any code changes there too
+    // We don't await this to prevent timeout, or catch error if it fails
+    execAsync("pm2 restart spawnclaw-api", { cwd: repoRoot }).catch((err) =>
+      console.error("Main API restart failed:", err.message),
+    );
+
     res.json({
       status: "reinstalled",
       pull: pullOut.trim(),
       install: installOut.trim().slice(-300),
       build: buildOut.trim().slice(-300),
-      message: "Agent will restart in 1 second",
+      message: "System updated. API and Agent are restarting...",
     });
     // Restart after sending response
     setTimeout(() => process.exit(0), 1000);
