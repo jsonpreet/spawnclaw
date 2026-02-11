@@ -36,6 +36,15 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
     exit 1
   fi
 
+  # Debug: log masked OpenRouter key to verify it's passed (first 12 + last 4 chars)
+  KEY_LEN=${#SELECTED_KEY}
+  if [ "$KEY_LEN" -gt 16 ]; then
+    KEY_PREVIEW="${SELECTED_KEY:0:12}...${SELECTED_KEY: -4}"
+  else
+    KEY_PREVIEW="(too short or empty)"
+  fi
+  echo "OpenRouter key received: $KEY_PREVIEW (len=$KEY_LEN)"
+
   # Run onboard with --skip-health: gateway isn't started yet (we start it after onboard)
   echo "Running: openclaw onboard --non-interactive --accept-risk --mode local --auth-choice openrouter-api-key --openrouter-api-key [REDACTED] --skip-skills --skip-health"
   echo "NODE_OPTIONS=$NODE_OPTIONS"
