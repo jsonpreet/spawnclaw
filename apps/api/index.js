@@ -241,6 +241,10 @@ async function requireAdminWallet(req, res, next) {
   // Check wallet-based admin
   if (wallet) {
     const w = wallet.toLowerCase();
+    // Debug logging for auth issues
+    console.log(`[Auth] Checking wallet: '${w}'`);
+    console.log(`[Auth] Admin list:`, ADMIN_WALLETS);
+
     if (ADMIN_WALLETS.includes(w)) {
       req.adminWallet = w;
       return next();
@@ -250,7 +254,11 @@ async function requireAdminWallet(req, res, next) {
   if (token && ADMIN_SECRET && token === ADMIN_SECRET) {
     return next();
   }
-  return res.status(403).json({ error: "Forbidden: not an admin" });
+  return res
+    .status(403)
+    .json({
+      error: `Forbidden: ${wallet || "unknown"} is not an admin wallet.`,
+    });
 }
 
 // =============================================
