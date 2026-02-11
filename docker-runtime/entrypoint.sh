@@ -20,6 +20,16 @@ echo "Starting SpawnClaw OpenClaw Runtime... (entrypoint v2 + --skip-health)"
 # Ensure PATH includes npm global bin and openclaw bin
 export PATH="$HOME/.npm-global/bin:$HOME/.openclaw/bin:$PATH"
 
+# Keep requested model override, but do not expose it to onboarding.
+# Some OpenClaw versions can consume OPENROUTER_MODEL during onboard and fail
+# before writing config when the model/key combo cannot be validated.
+REQUESTED_OPENROUTER_MODEL="${OPENROUTER_MODEL:-}"
+if [ -n "$REQUESTED_OPENROUTER_MODEL" ]; then
+  echo "Requested model override: $REQUESTED_OPENROUTER_MODEL"
+  echo "Temporarily clearing OPENROUTER_MODEL during onboarding"
+fi
+unset OPENROUTER_MODEL
+
 # Run setup if OpenClaw is not installed
 if ! command -v openclaw &> /dev/null; then
   echo "OpenClaw not installed. Running setup..."
@@ -94,11 +104,11 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
     exit 1
   fi
   
-  # Ensure the default model is set correctly (onboard sets it, but we enforce it here for clarity)
-  # If OPENROUTER_MODEL env var is set, use it. Otherwise openrouter/auto is the default from onboard.
-  if [ -n "$OPENROUTER_MODEL" ]; then
-    echo "Setting default model to $OPENROUTER_MODEL..."
-    openclaw config set agents.defaults.model.primary "$OPENROUTER_MODEL"
+  # Ensure the default model is set correctly (onboard sets it, but we enforce it here for clarity).
+  # Apply requested model only after config exists to avoid onboarding regressions.
+  if [ -n "$REQUESTED_OPENROUTER_MODEL" ]; then
+    echo "Setting default model to $REQUESTED_OPENROUTER_MODEL..."
+    openclaw config set agents.defaults.model.primary "$REQUESTED_OPENROUTER_MODEL"
   fi
   
   # Enable default plugins and features
@@ -137,12 +147,12 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
 else
   echo "OpenClaw already configured."
   
-  # Ensure model config matches env var on restart if set, to prevent "wrong provider" errors
-  if [ -n "$OPENROUTER_MODEL" ]; then
+  # Ensure model config matches requested override on restart if set.
+  if [ -n "$REQUESTED_OPENROUTER_MODEL" ]; then
      CURRENT_MODEL=$(openclaw config get agents.defaults.model.primary 2>/dev/null || echo "")
-     if [[ "$CURRENT_MODEL" != *"$OPENROUTER_MODEL"* ]]; then
-       echo "Updating default model to match env var: $OPENROUTER_MODEL"
-       openclaw config set agents.defaults.model.primary "$OPENROUTER_MODEL"
+     if [[ "$CURRENT_MODEL" != *"$REQUESTED_OPENROUTER_MODEL"* ]]; then
+       echo "Updating default model to requested override: $REQUESTED_OPENROUTER_MODEL"
+       openclaw config set agents.defaults.model.primary "$REQUESTED_OPENROUTER_MODEL"
      fi
   fi
 fi
