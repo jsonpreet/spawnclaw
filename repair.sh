@@ -6,6 +6,12 @@ echo "1. Updating codebase..."
 git pull
 
 echo "2. Configuring environment..."
+# Ensure dependencies are installed for Main API (required for ws support)
+echo "Installing API dependencies..."
+cd apps/api
+npm install --omit=dev --ignore-scripts
+cd ../..
+
 # Ensure PUBLIC_HOST is set for correct Gateway URLs
 if [ -f "spawn-agent/.env" ]; then
   if ! grep -q "PUBLIC_HOST" spawn-agent/.env; then
