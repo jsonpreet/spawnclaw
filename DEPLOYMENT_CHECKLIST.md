@@ -57,13 +57,28 @@ secret: 34042aa7d7f34ccc9232a3be490a2399565e402617f343c8
 **SSH into your server (173.249.24.210) and run:**
 
 ```bash
-cd /path/to/spawnclaw
-docker build -t spawnclaw-runtime ./docker-runtime
+cd /opt/spawnclaw
+bash scripts/deploy-vps.sh
+```
+
+Or manually:
+
+```bash
+cd /opt/spawnclaw
+git pull
+docker build --no-cache -t spawnclaw-runtime ./docker-runtime
+```
+
+**Important:** Use `--no-cache` so the updated entrypoint is included. Verify:
+
+```bash
+docker run --rm spawnclaw-runtime grep -q skip-health /opt/openclaw/entrypoint.sh && echo "OK"
 ```
 
 This ensures the latest fixes are included:
 
-- ✅ **Fixed OOM Error**: Added `NODE_OPTIONS="--max-old-space-size=4096"` to prevent heap out of memory
+- ✅ **Fixed OOM Error**: Added `NODE_OPTIONS="--max-old-space-size=8192"`
+- ✅ **Fixed onboard failure**: `--skip-health` (gateway not started yet in Docker)
 - ✅ OpenRouter API key bug fix (removed broken `eval`)
 - ✅ Slack auto-configuration
 - ✅ Telegram open mode support
