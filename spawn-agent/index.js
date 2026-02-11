@@ -4,6 +4,7 @@ import { exec } from "child_process";
 import { promisify } from "util";
 import { fileURLToPath } from "url";
 import path from "path";
+import net from "net";
 
 const execAsync = promisify(exec);
 const __filename = fileURLToPath(import.meta.url);
@@ -26,9 +27,25 @@ if (!SECRET) {
 // Port allocator - tracks used ports and assigns unique ones per instance
 const usedPorts = new Map(); // instanceId -> port
 
-function allocatePort() {
+async function isHostPortAvailable(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.unref();
+    server.once("error", () => resolve(false));
+    server.once("listening", () => {
+      server.close(() => resolve(true));
+    });
+    server.listen(port, "0.0.0.0");
+  });
+}
+
+async function allocatePort(instanceId) {
   for (let port = GATEWAY_PORT_START; port <= GATEWAY_PORT_END; port++) {
-    if (![...usedPorts.values()].includes(port)) {
+    if ([...usedPorts.values()].includes(port)) continue;
+    if (await isHostPortAvailable(port)) {
+      // Reserve synchronously to avoid two concurrent spawns selecting the same port.
+      if ([...usedPorts.values()].includes(port)) continue;
+      usedPorts.set(instanceId, port);
       return port;
     }
   }
@@ -39,6 +56,24 @@ function allocatePort() {
 
 function releasePort(instanceId) {
   usedPorts.delete(instanceId);
+}
+
+function redactSensitive(text) {
+  if (!text) return "";
+  return String(text)
+    .replace(
+      /(-e\s+(?:TG_BOT_TOKEN|OPENROUTER_API_KEY|OPENROUTER_API_KEYS|GATEWAY_TOKEN)=)(?:'[^']*'|\S+)/g,
+      "$1<redacted>",
+    )
+    .replace(
+      /\b(TG_BOT_TOKEN|OPENROUTER_API_KEY|OPENROUTER_API_KEYS|GATEWAY_TOKEN)=('[^']*'|\S+)/g,
+      "$1=<redacted>",
+    );
+}
+
+function isPortConflictError(error) {
+  const details = `${error?.message || ""}\n${error?.stderr || ""}`.toLowerCase();
+  return details.includes("port is already allocated") || details.includes("bind for");
 }
 
 // Sanitize input to prevent shell injection
@@ -119,68 +154,107 @@ app.post("/spawn", authenticate, async (req, res) => {
     const safeMemory = sanitizeMemory(memory);
     const safeCpus = sanitizeCpus(cpus);
 
-    // Allocate a unique port for this instance
-    const assignedPort = allocatePort();
-
     // Build environment variables safely
-    const envVars = [];
+    const baseEnvVars = [];
 
-    if (tgToken) envVars.push(`-e TG_BOT_TOKEN=${escapeShellArg(tgToken)}`);
+    if (tgToken)
+      baseEnvVars.push(`-e TG_BOT_TOKEN=${escapeShellArg(tgToken)}`);
 
     // OpenRouter API key(s) - support rotation via comma-separated keys
     if (openrouterApiKeys) {
-      envVars.push(
+      baseEnvVars.push(
         `-e OPENROUTER_API_KEYS=${escapeShellArg(openrouterApiKeys)}`,
       );
     } else if (openrouterApiKey) {
-      envVars.push(`-e OPENROUTER_API_KEY=${escapeShellArg(openrouterApiKey)}`);
+      baseEnvVars.push(
+        `-e OPENROUTER_API_KEY=${escapeShellArg(openrouterApiKey)}`,
+      );
     }
 
     // Model selection (default: openrouter/auto for cheapest)
-    envVars.push(`-e OPENROUTER_MODEL=${escapeShellArg(model)}`);
-
-    // Each instance gets its own unique gateway port
-    envVars.push(`-e GATEWAY_PORT=${assignedPort}`);
+    baseEnvVars.push(`-e OPENROUTER_MODEL=${escapeShellArg(model)}`);
     if (whatsappPhone)
-      envVars.push(`-e WHATSAPP_PHONE=${escapeShellArg(whatsappPhone)}`);
-    envVars.push(`-e INSTALL_DAEMON=${escapeShellArg(installDaemon)}`);
+      baseEnvVars.push(`-e WHATSAPP_PHONE=${escapeShellArg(whatsappPhone)}`);
+    baseEnvVars.push(`-e INSTALL_DAEMON=${escapeShellArg(installDaemon)}`);
     if (gatewayToken)
-      envVars.push(`-e GATEWAY_TOKEN=${escapeShellArg(gatewayToken)}`);
+      baseEnvVars.push(`-e GATEWAY_TOKEN=${escapeShellArg(gatewayToken)}`);
     if (telegramAllowAll)
-      envVars.push(`-e TELEGRAM_ALLOW_ALL=${escapeShellArg(telegramAllowAll)}`);
+      baseEnvVars.push(`-e TELEGRAM_ALLOW_ALL=${escapeShellArg(telegramAllowAll)}`);
 
-    // Map host port directly to the same container port (1:1 mapping)
-    // Add DNS servers to fix network connectivity issues on some VPS providers
-    // Enable unlimited swap to prevent OOM kills on tight memory (1GB VPS)
-    const dockerCmd = `docker run -d --name ${safeInstanceId} \
-      --memory=${safeMemory} --memory-swap=-1 --cpus=${safeCpus} \
-      --dns 8.8.8.8 --dns 8.8.4.4 \
-      -p ${assignedPort}:${assignedPort} \
-      ${envVars.join(" ")} \
-      spawnclaw-runtime`;
+    const totalPortCount = GATEWAY_PORT_END - GATEWAY_PORT_START + 1;
+    let lastError = null;
 
-    console.log(`Spawning instance ${safeInstanceId} with cmd:`, dockerCmd);
+    for (let attempt = 1; attempt <= totalPortCount; attempt++) {
+      let assignedPort;
+      try {
+        // Reserve a currently free host port for this spawn attempt.
+        assignedPort = await allocatePort(safeInstanceId);
+      } catch (err) {
+        lastError = err;
+        break;
+      }
+      const envVars = [...baseEnvVars, `-e GATEWAY_PORT=${assignedPort}`];
 
-    const { stdout, stderr } = await execAsync(dockerCmd);
+      // Map host port directly to the same container port (1:1 mapping)
+      // Add DNS servers to fix network connectivity issues on some VPS providers
+      // Enable unlimited swap to prevent OOM kills on tight memory (1GB VPS)
+      const dockerCmd = `docker run -d --name ${safeInstanceId} \
+        --memory=${safeMemory} --memory-swap=-1 --cpus=${safeCpus} \
+        --dns 8.8.8.8 --dns 8.8.4.4 \
+        -p ${assignedPort}:${assignedPort} \
+        ${envVars.join(" ")} \
+        spawnclaw-runtime`;
 
-    if (stderr) {
-      console.error("Docker stderr:", stderr);
+      console.log(
+        `Spawning instance ${safeInstanceId} on port ${assignedPort} (attempt ${attempt}/${totalPortCount})`,
+      );
+
+      try {
+        const { stdout, stderr } = await execAsync(dockerCmd);
+
+        if (stderr) {
+          console.error("Docker stderr:", redactSensitive(stderr));
+        }
+
+        const containerId = stdout.trim();
+        console.log(`Instance ${safeInstanceId} -> port ${assignedPort}`);
+
+        return res.json({
+          status: "running",
+          instanceId: safeInstanceId,
+          containerId,
+          gatewayPort: String(assignedPort),
+          gatewayEndpoint: `ws://${PUBLIC_HOST}:${assignedPort}`,
+        });
+      } catch (error) {
+        releasePort(safeInstanceId);
+        lastError = error;
+
+        if (isPortConflictError(error)) {
+          console.warn(
+            `Port ${assignedPort} is already allocated while spawning ${safeInstanceId}; retrying with next available port`,
+          );
+          continue;
+        }
+
+        const safeMessage = redactSensitive(
+          error?.stderr || error?.message || "Failed to spawn instance",
+        );
+        console.error("Spawn error:", safeMessage);
+        return res.status(500).json({ error: safeMessage });
+      }
     }
 
-    const containerId = stdout.trim();
-    usedPorts.set(safeInstanceId, assignedPort);
-    console.log(`Instance ${safeInstanceId} -> port ${assignedPort}`);
-
-    res.json({
-      status: "running",
-      instanceId: safeInstanceId,
-      containerId,
-      gatewayPort: String(assignedPort),
-      gatewayEndpoint: `ws://${PUBLIC_HOST}:${assignedPort}`,
-    });
+    const fallbackMessage = `No available ports in range ${GATEWAY_PORT_START}-${GATEWAY_PORT_END}`;
+    console.error(
+      "Spawn failed: no free port found",
+      redactSensitive(lastError?.message || ""),
+    );
+    return res.status(500).json({ error: fallbackMessage });
   } catch (error) {
-    console.error("Spawn error:", error.message);
-    res.status(500).json({ error: error.message });
+    const safeMessage = redactSensitive(error?.message || "Failed to spawn instance");
+    console.error("Spawn error:", safeMessage);
+    res.status(500).json({ error: safeMessage });
   }
 });
 
