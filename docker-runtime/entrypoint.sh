@@ -51,12 +51,13 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
 
   tmpout=$(mktemp)
   set +e
+  # Use tee so output appears in docker logs AND is captured (helps debug when redirect hides output)
   openclaw onboard --non-interactive --accept-risk --mode local \
     --auth-choice openrouter-api-key \
     --openrouter-api-key "$SELECTED_KEY" \
     --skip-skills \
-    --skip-health > "$tmpout" 2>&1
-  ONBOARD_EXIT_CODE=$?
+    --skip-health 2>&1 | tee "$tmpout"
+  ONBOARD_EXIT_CODE=${PIPESTATUS[0]}
   set -e
   ONBOARD_OUTPUT=$(cat "$tmpout")
   rm -f "$tmpout"
