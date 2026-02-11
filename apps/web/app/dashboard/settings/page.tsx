@@ -65,7 +65,7 @@ export default function SettingsPage() {
   const runningInstances = instances.filter((i) => i.status === "running");
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div>
       <div className="mb-6">
         <h1 className="font-display font-bold text-2xl text-dark">Settings</h1>
         <p className="text-muted text-sm mt-1">

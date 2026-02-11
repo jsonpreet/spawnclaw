@@ -72,16 +72,45 @@ export class APIClient {
     return headers;
   }
 
+  private async handleResponse<T>(
+    response: Response,
+    errorMessage: string,
+  ): Promise<T> {
+    if (!response.ok) {
+      let errorDetails = "";
+      try {
+        const data = await response.json();
+        errorDetails = data.error || data.message || JSON.stringify(data);
+      } catch {
+        try {
+          errorDetails = await response.text();
+        } catch {
+          errorDetails = response.statusText;
+        }
+      }
+
+      // Clean up common HTML error messages
+      if (errorDetails.includes("<!DOCTYPE html>") || response.status === 404) {
+        throw new Error(
+          `${errorMessage} (Status ${response.status}: Route not found. The API server may need a restart to register new endpoints.)`,
+        );
+      }
+
+      throw new Error(errorDetails || `${errorMessage} (${response.status})`);
+    }
+
+    return response.json();
+  }
+
   async getInstances(): Promise<Instance[]> {
     const response = await fetch(`${API_URL}/api/instances`, {
       headers: this.getHeaders(),
     });
 
-    if (!response.ok) {
-      throw new Error("Failed to fetch instances");
-    }
-
-    return response.json();
+    return this.handleResponse<Instance[]>(
+      response,
+      "Failed to fetch instances",
+    );
   }
 
   async getInstance(id: string): Promise<Instance> {
@@ -89,11 +118,7 @@ export class APIClient {
       headers: this.getHeaders(),
     });
 
-    if (!response.ok) {
-      throw new Error("Failed to fetch instance");
-    }
-
-    return response.json();
+    return this.handleResponse<Instance>(response, "Failed to fetch instance");
   }
 
   async createInstance(
@@ -105,14 +130,10 @@ export class APIClient {
       body: JSON.stringify(data),
     });
 
-    if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({ error: "Failed to create instance" }));
-      throw new Error(error.error || "Failed to create instance");
-    }
-
-    return response.json();
+    return this.handleResponse<CreateInstanceResponse>(
+      response,
+      "Failed to create instance",
+    );
   }
 
   async stopInstance(
@@ -123,12 +144,11 @@ export class APIClient {
       headers: this.getHeaders(),
     });
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || "Failed to stop instance");
-    }
-
-    return response.json();
+    return this.handleResponse<{
+      instanceId: string;
+      status: string;
+      stoppedAt: string;
+    }>(response, "Failed to stop instance");
   }
 
   async restartInstance(
@@ -139,12 +159,11 @@ export class APIClient {
       headers: this.getHeaders(),
     });
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || "Failed to restart instance");
-    }
-
-    return response.json();
+    return this.handleResponse<{
+      instanceId: string;
+      status: string;
+      restartedAt: string;
+    }>(response, "Failed to restart instance");
   }
 
   async deleteInstance(
@@ -155,12 +174,10 @@ export class APIClient {
       headers: this.getHeaders(),
     });
 
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || "Failed to delete instance");
-    }
-
-    return response.json();
+    return this.handleResponse<{ deleted: boolean; instanceId: string }>(
+      response,
+      "Failed to delete instance",
+    );
   }
 
   async getInstanceStatus(
@@ -171,11 +188,11 @@ export class APIClient {
       headers: this.getHeaders(),
     });
 
-    if (!response.ok) {
-      throw new Error("Failed to fetch instance status");
-    }
-
-    return response.json();
+    return this.handleResponse<{
+      instanceId: string;
+      status: string;
+      lastChecked: string;
+    }>(response, "Failed to fetch instance status");
   }
 
   // Instance logs
@@ -183,11 +200,8 @@ export class APIClient {
     const response = await fetch(`${API_URL}/api/instances/${id}/logs`, {
       headers: this.getHeaders(),
     });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to fetch instance logs");
-    }
-    return response.json();
+
+    return this.handleResponse<any>(response, "Failed to fetch instance logs");
   }
 
   async getHealth(): Promise<any> {
@@ -199,17 +213,18 @@ export class APIClient {
     const response = await fetch(`${API_URL}/api/balance`, {
       headers: this.getHeaders(),
     });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to fetch balance");
-    }
-    return response.json();
+    return this.handleResponse<{ balance: number; packages: number }>(
+      response,
+      "Failed to fetch balance",
+    );
   }
 
   async getTreasury(): Promise<{ base: string[]; solana: string[] }> {
     const response = await fetch(`${API_URL}/api/treasury`);
-    if (!response.ok) throw new Error("Failed to fetch treasury");
-    return response.json();
+    return this.handleResponse<{ base: string[]; solana: string[] }>(
+      response,
+      "Failed to fetch treasury",
+    );
   }
 
   async verifyDeposit(
@@ -226,24 +241,23 @@ export class APIClient {
       headers: this.getHeaders(),
       body: JSON.stringify({ chain, txHash: txHash.trim() }),
     });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Verification failed");
-    }
-    return response.json();
+    return this.handleResponse<{
+      balance: number;
+      packages: number;
+      credited: number;
+      alreadyCredited?: boolean;
+    }>(response, "Verification failed");
   }
 
   // Public config endpoints (no auth needed)
   async getAiProviders(): Promise<any[]> {
     const response = await fetch(`${API_URL}/api/config/ai-providers`);
-    if (!response.ok) throw new Error("Failed to fetch AI providers");
-    return response.json();
+    return this.handleResponse<any[]>(response, "Failed to fetch AI providers");
   }
 
   async getChannels(): Promise<any[]> {
     const response = await fetch(`${API_URL}/api/config/channels`);
-    if (!response.ok) throw new Error("Failed to fetch channels");
-    return response.json();
+    return this.handleResponse<any[]>(response, "Failed to fetch channels");
   }
 
   // Credits
@@ -255,17 +269,19 @@ export class APIClient {
     const response = await fetch(`${API_URL}/api/credits`, {
       headers: this.getHeaders(),
     });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to fetch credits");
-    }
-    return response.json();
+    return this.handleResponse<{
+      credits: number;
+      monthlyFree: number;
+      lastFreeAt: string | null;
+    }>(response, "Failed to fetch credits");
   }
 
   async getCreditPackages(): Promise<any[]> {
     const response = await fetch(`${API_URL}/api/credits/packages`);
-    if (!response.ok) throw new Error("Failed to fetch credit packages");
-    return response.json();
+    return this.handleResponse<any[]>(
+      response,
+      "Failed to fetch credit packages",
+    );
   }
 
   async purchaseCredits(packageId: string, couponCode?: string): Promise<any> {
@@ -274,42 +290,37 @@ export class APIClient {
       headers: this.getHeaders(),
       body: JSON.stringify({ packageId, couponCode }),
     });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Purchase failed");
-    }
-    return response.json();
+    return this.handleResponse<any>(response, "Purchase failed");
   }
 
   async getCreditHistory(): Promise<any[]> {
     const response = await fetch(`${API_URL}/api/credits/history`, {
       headers: this.getHeaders(),
     });
-    if (!response.ok) throw new Error("Failed to fetch credit history");
-    return response.json();
+    return this.handleResponse<any[]>(
+      response,
+      "Failed to fetch credit history",
+    );
   }
 
   async getInstancePackages(): Promise<any[]> {
     const response = await fetch(`${API_URL}/api/config/instance-packages`);
-    if (!response.ok) throw new Error("Failed to fetch instance packages");
-    return response.json();
+    return this.handleResponse<any[]>(
+      response,
+      "Failed to fetch instance packages",
+    );
   }
 
   async getPricing(): Promise<any> {
     const response = await fetch(`${API_URL}/api/pricing`);
-    if (!response.ok) throw new Error("Failed to fetch pricing");
-    return response.json();
+    return this.handleResponse<any>(response, "Failed to fetch pricing");
   }
 
   async getBilling(): Promise<any[]> {
     const response = await fetch(`${API_URL}/api/billing`, {
       headers: this.getHeaders(),
     });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Failed to fetch billing");
-    }
-    return response.json();
+    return this.handleResponse<any[]>(response, "Failed to fetch billing");
   }
 
   async validateCoupon(code: string): Promise<any> {
@@ -318,11 +329,7 @@ export class APIClient {
       headers: this.getHeaders(),
       body: JSON.stringify({ code }),
     });
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error || "Invalid coupon");
-    }
-    return response.json();
+    return this.handleResponse<any>(response, "Invalid coupon");
   }
 
   // Spawn-agent methods (via proxy)

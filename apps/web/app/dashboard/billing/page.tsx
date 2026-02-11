@@ -176,7 +176,7 @@ export default function BillingPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div>
       <h1 className="font-display font-bold text-2xl text-dark mb-6">
         Billing
       </h1>

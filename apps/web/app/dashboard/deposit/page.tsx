@@ -232,7 +232,9 @@ export default function DepositPage() {
       if (err?.code === 4001 || err?.message?.includes("rejected")) {
         setTransferError("Transaction rejected by user");
       } else {
-        setTransferError(err?.shortMessage || err?.message || "Transfer failed");
+        setTransferError(
+          err?.shortMessage || err?.message || "Transfer failed",
+        );
       }
     } finally {
       setTransferring(false);
@@ -345,7 +347,7 @@ export default function DepositPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div>
       <div className="mb-8">
         <h1 className="font-display font-bold text-2xl text-dark mb-1">
           Deposit Tokens
@@ -568,7 +570,9 @@ export default function DepositPage() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted">Verifying on-chain...</span>
-                <span className="text-muted">{Math.round(verifyProgress)}%</span>
+                <span className="text-muted">
+                  {Math.round(verifyProgress)}%
+                </span>
               </div>
               <div className="w-full bg-border rounded-full h-2 overflow-hidden">
                 <div
@@ -579,7 +583,9 @@ export default function DepositPage() {
             </div>
           )}
           {error && (
-            <div className={`text-xs p-3 rounded-lg ${verifyTimedOut ? "bg-amber-50 border border-amber-200 text-amber-700" : "text-red-500"}`}>
+            <div
+              className={`text-xs p-3 rounded-lg ${verifyTimedOut ? "bg-amber-50 border border-amber-200 text-amber-700" : "text-red-500"}`}
+            >
               {error}
             </div>
           )}
@@ -593,7 +599,11 @@ export default function DepositPage() {
             className="w-full py-3 px-4 border-2 border-highlight text-highlight rounded-full font-bold text-sm hover:bg-highlight hover:text-white transition-all duration-300 disabled:opacity-50"
             disabled={verifying}
           >
-            {verifying ? "Verifying..." : verifyTimedOut ? "Retry Verification" : "Verify Deposit"}
+            {verifying
+              ? "Verifying..."
+              : verifyTimedOut
+                ? "Retry Verification"
+                : "Verify Deposit"}
           </button>
         </form>
       </div>

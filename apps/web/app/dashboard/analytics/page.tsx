@@ -84,7 +84,7 @@ export default function AnalyticsPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto">
+    <div>
       {/* Header */}
       <div className="mb-6">
         <h1 className="font-display font-bold text-2xl text-dark mb-2">

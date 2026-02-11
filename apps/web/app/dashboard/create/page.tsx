@@ -295,7 +295,7 @@ export default function CreateInstanceWizard() {
   ];
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div>
       {/* Deposit warning */}
       {packages !== null && !hasPackage && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 mb-6">

@@ -170,7 +170,7 @@ export default function InstanceDetails() {
   const selectedModels = (instance as any).selectedModels || [];
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div>
       {/* Breadcrumb */}
       <Link
         href="/dashboard"
@@ -245,47 +245,91 @@ export default function InstanceDetails() {
         )}
       </div>
 
-      <div className="grid md:grid-cols-2 gap-5">
-        {/* Left column */}
-        <div className="space-y-5">
-          <div className="card">
-            <h2 className="font-display font-bold text-base text-dark mb-4">
-              Details
-            </h2>
-            <div className="space-y-3">
-              {[
-                { label: "Instance ID", value: instance.id, mono: true },
-                { label: "Type", value: instance.activator, capitalize: true },
-                { label: "Channel", value: instance.channel, capitalize: true },
-                {
-                  label: "Created",
-                  value: instance.createdAt
-                    ? new Date(instance.createdAt).toLocaleString()
-                    : "Just now",
-                },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="flex items-start justify-between text-sm"
+      <div className="space-y-5">
+        {/* Row 1: Details */}
+        <div className="card">
+          <h2 className="font-display font-bold text-base text-dark mb-4">
+            Details
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-4 gap-x-12">
+            {[
+              { label: "Instance ID", value: instance.id, mono: true },
+              { label: "Type", value: instance.activator, capitalize: true },
+              { label: "Channel", value: instance.channel, capitalize: true },
+              {
+                label: "Created",
+                value: instance.createdAt
+                  ? new Date(instance.createdAt).toLocaleString()
+                  : "Just now",
+              },
+            ].map((item) => (
+              <div key={item.label} className="flex justify-between text-sm">
+                <span className="text-muted shrink-0">{item.label}</span>
+                <span
+                  className={`text-dark text-right ml-4 break-all ${item.mono ? "font-mono text-xs" : ""} ${item.capitalize ? "capitalize" : ""}`}
                 >
-                  <span className="text-muted shrink-0">{item.label}</span>
-                  <span
-                    className={`text-dark text-right ml-4 break-all ${item.mono ? "font-mono text-xs" : ""} ${item.capitalize ? "capitalize" : ""}`}
-                  >
-                    {item.value}
-                  </span>
-                </div>
-              ))}
-              {selectedModels.length > 0 && (
-                <div className="flex items-start justify-between text-sm">
-                  <span className="text-muted shrink-0">AI Model</span>
-                  <span className="text-dark text-right ml-4">
-                    {selectedModels.join(", ")}
-                  </span>
-                </div>
-              )}
-            </div>
+                  {item.value}
+                </span>
+              </div>
+            ))}
+            {selectedModels.length > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted shrink-0">AI Model</span>
+                <span className="text-dark text-right ml-4">
+                  {selectedModels.join(", ")}
+                </span>
+              </div>
+            )}
           </div>
+        </div>
+
+        {/* Row 2: Gateway & Resources */}
+        <div className="grid lg:grid-cols-2 gap-5">
+          {instance.gatewayEndpoint ? (
+            <div className="card">
+              <h2 className="font-display font-bold text-base text-dark mb-4">
+                Gateway
+              </h2>
+              <div className="bg-light-gray rounded-xl p-4 mb-4">
+                <div className="text-xs text-muted mb-1">Endpoint</div>
+                <p className="font-mono text-xs text-dark break-all mb-3">
+                  {instance.gatewayEndpoint}
+                </p>
+                <a
+                  href={instance.gatewayEndpoint}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-highlight hover:bg-highlight-hover text-white rounded-lg text-sm font-bold transition-colors"
+                >
+                  Open Gateway
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"
+                    />
+                  </svg>
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div className="card flex items-center justify-center text-center py-10">
+              <div>
+                <h2 className="font-display font-bold text-base text-dark mb-2">
+                  Gateway
+                </h2>
+                <p className="text-sm text-muted">
+                  Gateway will be available once the instance is running.
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="card">
             <h2 className="font-display font-bold text-base text-dark mb-4">
@@ -322,7 +366,29 @@ export default function InstanceDetails() {
               </div>
             </div>
           </div>
+        </div>
 
+        {/* Row 3: Logs (Full Width) */}
+        <div id="logs" className="card">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-display font-bold text-base text-dark">Logs</h2>
+            <button
+              onClick={loadLogs}
+              className="text-[10px] text-highlight hover:underline uppercase tracking-wider font-bold"
+            >
+              Refresh
+            </button>
+          </div>
+          <div className="bg-dark rounded-xl p-4 font-mono text-[10px] text-gray-300 h-80 overflow-y-auto whitespace-pre-wrap leading-relaxed border border-white/5">
+            {logs || "No logs available yet..."}
+          </div>
+          <p className="text-[10px] text-muted mt-3">
+            Logs are fetched from the compute provider. Latest 100 lines shown.
+          </p>
+        </div>
+
+        {/* Row 4: Channel Config & Help */}
+        <div className="grid lg:grid-cols-2 gap-5">
           <ChannelSettings
             instanceId={instance.id}
             channel={instance.channel}
@@ -359,66 +425,6 @@ export default function InstanceDetails() {
                 />
               </svg>
             </a>
-          </div>
-        </div>
-
-        {/* Right column */}
-        <div className="space-y-5">
-          {instance.gatewayEndpoint && (
-            <div className="card">
-              <h2 className="font-display font-bold text-base text-dark mb-4">
-                Gateway
-              </h2>
-              <div className="bg-light-gray rounded-xl p-4 mb-4">
-                <div className="text-xs text-muted mb-1">Endpoint</div>
-                <p className="font-mono text-xs text-dark break-all mb-3">
-                  {instance.gatewayEndpoint}
-                </p>
-                <a
-                  href={instance.gatewayEndpoint}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-highlight hover:bg-highlight-hover text-white rounded-lg text-sm font-bold transition-colors"
-                >
-                  Open Gateway
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"
-                    />
-                  </svg>
-                </a>
-              </div>
-            </div>
-          )}
-
-          {/* Logs Card */}
-          <div id="logs" className="card">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display font-bold text-base text-dark">
-                Logs
-              </h2>
-              <button
-                onClick={loadLogs}
-                className="text-[10px] text-highlight hover:underline uppercase tracking-wider font-bold"
-              >
-                Refresh
-              </button>
-            </div>
-            <div className="bg-dark rounded-xl p-4 font-mono text-[10px] text-gray-300 h-64 overflow-y-auto whitespace-pre-wrap leading-relaxed border border-white/5">
-              {logs || "No logs available yet..."}
-            </div>
-            <p className="text-[10px] text-muted mt-3">
-              Logs are fetched from the compute provider. Latest 100 lines
-              shown.
-            </p>
           </div>
         </div>
       </div>
