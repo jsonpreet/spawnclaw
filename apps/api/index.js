@@ -230,8 +230,11 @@ async function requireAdminWallet(req, res, next) {
     try {
       const result = await verifyDynamicJwt(token);
       wallet = result.wallet;
-    } catch {
-      return res.status(403).json({ error: "Forbidden: invalid token" });
+    } catch (err) {
+      console.error("JWT Verification failed:", err.message);
+      return res
+        .status(403)
+        .json({ error: `Forbidden: invalid token (${err.message})` });
     }
   } else {
     // Legacy raw wallet
@@ -254,11 +257,9 @@ async function requireAdminWallet(req, res, next) {
   if (token && ADMIN_SECRET && token === ADMIN_SECRET) {
     return next();
   }
-  return res
-    .status(403)
-    .json({
-      error: `Forbidden: ${wallet || "unknown"} is not an admin wallet.`,
-    });
+  return res.status(403).json({
+    error: `Forbidden: ${wallet || "unknown"} is not an admin wallet.`,
+  });
 }
 
 // =============================================
