@@ -99,6 +99,7 @@ app.post("/spawn", authenticate, async (req, res) => {
       whatsappPhone,
       installDaemon = "false",
       gatewayToken,
+      telegramAllowAll,
     } = req.body;
 
     if (!instanceId) {
@@ -144,6 +145,8 @@ app.post("/spawn", authenticate, async (req, res) => {
     envVars.push(`-e INSTALL_DAEMON=${escapeShellArg(installDaemon)}`);
     if (gatewayToken)
       envVars.push(`-e GATEWAY_TOKEN=${escapeShellArg(gatewayToken)}`);
+    if (telegramAllowAll)
+      envVars.push(`-e TELEGRAM_ALLOW_ALL=${escapeShellArg(telegramAllowAll)}`);
 
     // Map host port directly to the same container port (1:1 mapping)
     // Add DNS servers to fix network connectivity issues on some VPS providers

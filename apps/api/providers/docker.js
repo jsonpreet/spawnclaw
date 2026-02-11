@@ -79,6 +79,7 @@ export class DockerProvider extends ComputeProviderInterface {
       whatsappPhone,
       installDaemon = "false",
       gatewayToken,
+      telegramAllowAll,
     } = config;
 
     if (!instanceId) {
@@ -106,6 +107,7 @@ export class DockerProvider extends ComputeProviderInterface {
     if (tgToken) payload.tgToken = tgToken;
     if (whatsappPhone) payload.whatsappPhone = whatsappPhone;
     if (gatewayToken) payload.gatewayToken = gatewayToken;
+    if (telegramAllowAll) payload.telegramAllowAll = telegramAllowAll;
 
     const result = await this.apiCall("POST", "/spawn", payload);
 

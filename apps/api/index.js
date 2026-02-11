@@ -626,6 +626,13 @@ app.post("/api/instances/create", async (req, res) => {
           });
         }
         spawnConfig.tgToken = tgToken;
+        if (
+          cc.pairingMode === "open" ||
+          cc.dmPolicy === "open" ||
+          cc.TELEGRAM_ALLOW_ALL === "true"
+        ) {
+          spawnConfig.telegramAllowAll = "true";
+        }
         break;
       case "whatsapp":
         if (!cc.phoneNumber) {
