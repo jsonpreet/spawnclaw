@@ -19,16 +19,24 @@ else
 fi
 cd ../..
 
-# Ensure PUBLIC_HOST is set for correct Gateway URLs
-if [ -f "spawn-agent/.env" ]; then
-  if ! grep -q "PUBLIC_HOST" spawn-agent/.env; then
-    HOST_IP=$(curl -s ifconfig.me)
-    echo "PUBLIC_HOST=$HOST_IP" >> spawn-agent/.env
-    echo "Added PUBLIC_HOST=$HOST_IP to spawn-agent/.env"
+echo "3. Fixing environment configuration..."
+# Ensure DYNAMIC_ENVIRONMENT_ID is set in API env files (fixes JWT verification error)
+# We append to both .env and .env.local (if exists) to be safe
+ENV_ID="a4e71ff4-ddcd-49f8-a27b-3e88d539abf7"
+cd apps/api
+if ! grep -q "DYNAMIC_ENVIRONMENT_ID" .env; then
+  echo "DYNAMIC_ENVIRONMENT_ID=$ENV_ID" >> .env
+  echo "Added DYNAMIC_ENVIRONMENT_ID to .env"
+fi
+if [ -f ".env.local" ]; then
+  if ! grep -q "DYNAMIC_ENVIRONMENT_ID" .env.local; then
+    echo "DYNAMIC_ENVIRONMENT_ID=$ENV_ID" >> .env.local
+    echo "Added DYNAMIC_ENVIRONMENT_ID to .env.local"
   fi
 fi
+cd ../..
 
-echo "3. Rebuilding Docker runtime image (no cache)..."
+echo "4. Rebuilding Docker runtime image (no cache)..."
 cd docker-runtime
 docker build --no-cache -t spawnclaw-runtime .
 cd ..
