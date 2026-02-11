@@ -1,20 +1,26 @@
 import jwt from "jsonwebtoken";
 import jwksClient from "jwks-rsa";
 
-const DYNAMIC_ENVIRONMENT_ID = process.env.DYNAMIC_ENVIRONMENT_ID;
+let client = null;
 
-const client = DYNAMIC_ENVIRONMENT_ID
-  ? jwksClient({
-      jwksUri: `https://app.dynamic.xyz/api/v0/sdk/${DYNAMIC_ENVIRONMENT_ID}/.well-known/jwks`,
-      cache: true,
-      cacheMaxEntries: 5,
-      cacheMaxAge: 600000, // 10 minutes
-    })
-  : null;
+function getClient() {
+  if (client) return client;
+  const envId = process.env.DYNAMIC_ENVIRONMENT_ID;
+  if (!envId) return null;
+
+  client = jwksClient({
+    jwksUri: `https://app.dynamic.xyz/api/v0/sdk/${envId}/.well-known/jwks`,
+    cache: true,
+    cacheMaxEntries: 5,
+    cacheMaxAge: 600000, // 10 minutes
+  });
+  return client;
+}
 
 function getKey(header, callback) {
-  if (!client) return callback(new Error("DYNAMIC_ENVIRONMENT_ID not set"));
-  client.getSigningKey(header.kid, (err, key) => {
+  const c = getClient();
+  if (!c) return callback(new Error("DYNAMIC_ENVIRONMENT_ID not set"));
+  c.getSigningKey(header.kid, (err, key) => {
     if (err) return callback(err);
     const signingKey = key.getPublicKey();
     callback(null, signingKey);
