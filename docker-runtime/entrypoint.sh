@@ -36,8 +36,8 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
     exit 1
   fi
 
-  # Run onboard directly - may fail gateway connection test since gateway not started yet, that's OK
-  echo "Running: openclaw onboard --non-interactive --accept-risk --mode local --auth-choice openrouter-api-key --openrouter-api-key [REDACTED] --skip-skills"
+  # Run onboard with --skip-health: gateway isn't started yet (we start it after onboard)
+  echo "Running: openclaw onboard --non-interactive --accept-risk --mode local --auth-choice openrouter-api-key --openrouter-api-key [REDACTED] --skip-skills --skip-health"
   echo "NODE_OPTIONS=$NODE_OPTIONS"
 
   tmpout=$(mktemp)
@@ -45,7 +45,8 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
   openclaw onboard --non-interactive --accept-risk --mode local \
     --auth-choice openrouter-api-key \
     --openrouter-api-key "$SELECTED_KEY" \
-    --skip-skills > "$tmpout" 2>&1
+    --skip-skills \
+    --skip-health > "$tmpout" 2>&1
   ONBOARD_EXIT_CODE=$?
   set -e
   ONBOARD_OUTPUT=$(cat "$tmpout")
@@ -72,9 +73,26 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
     [ -z "$ONBOARD_OUTPUT" ] && echo "Tip: Empty output often means OpenRouter API key invalid/rejected, or network blocked from container."
     exit 1
   fi
+  
+  # Ensure the default model is set correctly (onboard sets it, but we enforce it here for clarity)
+  # If OPENROUTER_MODEL env var is set, use it. Otherwise openrouter/auto is the default from onboard.
+  if [ -n "$OPENROUTER_MODEL" ]; then
+    echo "Setting default model to $OPENROUTER_MODEL..."
+    openclaw config set agents.defaults.model.primary "$OPENROUTER_MODEL"
+  fi
+  
   echo "OpenClaw configured successfully"
 else
   echo "OpenClaw already configured."
+  
+  # Ensure model config matches env var on restart if set, to prevent "wrong provider" errors
+  if [ -n "$OPENROUTER_MODEL" ]; then
+     CURRENT_MODEL=$(openclaw config get agents.defaults.model.primary 2>/dev/null || echo "")
+     if [[ "$CURRENT_MODEL" != *"$OPENROUTER_MODEL"* ]]; then
+       echo "Updating default model to match env var: $OPENROUTER_MODEL"
+       openclaw config set agents.defaults.model.primary "$OPENROUTER_MODEL"
+     fi
+  fi
 fi
 
 # Configure Telegram channel if token provided
