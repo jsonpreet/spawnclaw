@@ -776,10 +776,16 @@ app.post("/reinstall", authenticate, async (req, res) => {
       `cd ${__dirname} && npm install`,
       { timeout: 120000 },
     );
+    // Rebuild Docker image to ensure latest entrypoint.sh and dependencies
+    const { stdout: buildOut } = await execAsync(
+      `cd ${repoRoot}/docker-runtime && docker build -t spawnclaw-runtime .`,
+      { timeout: 300000 },
+    );
     res.json({
       status: "reinstalled",
       pull: pullOut.trim(),
       install: installOut.trim().slice(-300),
+      build: buildOut.trim().slice(-300),
       message: "Agent will restart in 1 second",
     });
     // Restart after sending response
