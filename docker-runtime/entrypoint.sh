@@ -5,7 +5,7 @@ set -e
 # Single Node heap limit (avoid duplicate from Dockerfile + entrypoint)
 export NODE_OPTIONS="--max-old-space-size=8192"
 
-echo "Starting SpawnClaw OpenClaw Runtime..."
+echo "Starting SpawnClaw OpenClaw Runtime... (entrypoint v2 + --skip-health)"
 
 # Ensure PATH includes npm global bin and openclaw bin
 export PATH="$HOME/.npm-global/bin:$HOME/.openclaw/bin:$PATH"
