@@ -5,7 +5,17 @@ echo "=== SpawnClaw Repair Script ==="
 echo "1. Updating codebase..."
 git pull
 
-echo "2. Rebuilding Docker runtime image (no cache)..."
+echo "2. Configuring environment..."
+# Ensure PUBLIC_HOST is set for correct Gateway URLs
+if [ -f "spawn-agent/.env" ]; then
+  if ! grep -q "PUBLIC_HOST" spawn-agent/.env; then
+    HOST_IP=$(curl -s ifconfig.me)
+    echo "PUBLIC_HOST=$HOST_IP" >> spawn-agent/.env
+    echo "Added PUBLIC_HOST=$HOST_IP to spawn-agent/.env"
+  fi
+fi
+
+echo "3. Rebuilding Docker runtime image (no cache)..."
 cd docker-runtime
 docker build --no-cache -t spawnclaw-runtime .
 cd ..
