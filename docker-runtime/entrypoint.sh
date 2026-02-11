@@ -6,12 +6,12 @@ set -e
 # Prevents V8 from requesting more heap than the container allows (causes silent crash)
 CONTAINER_MEM_BYTES=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null || echo "0")
 if [ "$CONTAINER_MEM_BYTES" != "max" ] && [ "$CONTAINER_MEM_BYTES" -gt 0 ] 2>/dev/null; then
-  # Convert bytes to MB and use 85% for Node heap (aggressive allocation to prevent V8 OOM)
-  HEAP_MB=$(( CONTAINER_MEM_BYTES / 1048576 * 85 / 100 ))
+  # Convert bytes to MB and use 70% for Node heap (balanced to avoid V8 OOM and Kernel OOM)
+  HEAP_MB=$(( CONTAINER_MEM_BYTES / 1048576 * 70 / 100 ))
   [ "$HEAP_MB" -lt 256 ] && HEAP_MB=256
-  [ "$HEAP_MB" -gt 8192 ] && HEAP_MB=8192
+  [ "$HEAP_MB" -gt 4096 ] && HEAP_MB=4096
 else
-  HEAP_MB=850
+  HEAP_MB=700
 fi
 export NODE_OPTIONS="--max-old-space-size=$HEAP_MB"
 
