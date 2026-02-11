@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useWallet } from "@/components/WalletProvider";
 import { apiClient, Instance } from "@/lib/api";
 import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function SettingsPage() {
   const { address, isConnected } = useWallet();
@@ -15,6 +16,21 @@ export default function SettingsPage() {
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    variant?: "default" | "danger";
+    confirmLabel?: string;
+    showCancel?: boolean;
+  }>({
+    open: false,
+    title: "",
+    message: "",
+    onConfirm: () => {},
+  });
 
   useEffect(() => {
     if (isConnected && address) {
@@ -207,11 +223,16 @@ export default function SettingsPage() {
             </div>
             <button
               onClick={() => {
-                if (
-                  confirm("Are you sure you want to disconnect your wallet?")
-                ) {
-                  window.location.href = "/";
-                }
+                setConfirmDialog({
+                  open: true,
+                  title: "Disconnect Wallet",
+                  message: "Are you sure you want to disconnect your wallet?",
+                  variant: "danger",
+                  confirmLabel: "Disconnect",
+                  onConfirm: () => {
+                    window.location.href = "/";
+                  },
+                });
               }}
               className="px-4 py-2 bg-white border border-red-200 text-red-600 rounded-lg text-sm font-medium hover:bg-red-50 transition-colors"
             >
@@ -220,6 +241,17 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onClose={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        onConfirm={confirmDialog.onConfirm}
+        variant={confirmDialog.variant}
+        confirmLabel={confirmDialog.confirmLabel}
+        showCancel={confirmDialog.showCancel}
+      />
     </div>
   );
 }

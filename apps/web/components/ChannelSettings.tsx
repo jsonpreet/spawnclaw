@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { apiClient } from "@/lib/api";
+import ConfirmDialog from "./ConfirmDialog";
 
 interface TelegramPairingRequest {
   id: string;
@@ -58,6 +59,21 @@ export default function ChannelSettings({
   const [whatsappLoading, setWhatsappLoading] = useState(false);
   const [generatingQr, setGeneratingQr] = useState(false);
 
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    variant?: "default" | "danger";
+    confirmLabel?: string;
+    showCancel?: boolean;
+  }>({
+    open: false,
+    title: "",
+    message: "",
+    onConfirm: () => {},
+  });
+
   useEffect(() => {
     if (activeTab === "telegram") {
       loadTelegramPairingRequests();
@@ -88,7 +104,14 @@ export default function ChannelSettings({
       await loadTelegramPairingRequests();
       onUpdate?.();
     } catch (error) {
-      alert(`Failed to approve: ${(error as Error).message}`);
+      setConfirmDialog({
+        open: true,
+        title: "Error",
+        message: `Failed to approve: ${(error as Error).message}`,
+        onConfirm: () => {},
+        showCancel: false,
+        confirmLabel: "OK",
+      });
     } finally {
       setApproving(null);
     }
@@ -127,10 +150,24 @@ export default function ChannelSettings({
         // Stop polling after 3 minutes
         setTimeout(() => clearInterval(pollInterval), 180000);
       } else {
-        alert(data.message || "WhatsApp is already connected");
+        setConfirmDialog({
+          open: true,
+          title: "WhatsApp Status",
+          message: data.message || "WhatsApp is already connected",
+          onConfirm: () => {},
+          showCancel: false,
+          confirmLabel: "OK",
+        });
       }
     } catch (error) {
-      alert(`Failed to generate QR: ${(error as Error).message}`);
+      setConfirmDialog({
+        open: true,
+        title: "Error",
+        message: `Failed to generate QR: ${(error as Error).message}`,
+        onConfirm: () => {},
+        showCancel: false,
+        confirmLabel: "OK",
+      });
     } finally {
       setGeneratingQr(false);
     }
@@ -399,6 +436,17 @@ export default function ChannelSettings({
           </p>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onClose={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        onConfirm={confirmDialog.onConfirm}
+        variant={confirmDialog.variant}
+        confirmLabel={confirmDialog.confirmLabel}
+        showCancel={confirmDialog.showCancel}
+      />
     </div>
   );
 }

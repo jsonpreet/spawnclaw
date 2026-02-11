@@ -1,7 +1,8 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { adminApi } from '@/lib/admin-api';
+import { useState, useEffect } from "react";
+import { adminApi } from "@/lib/admin-api";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 interface CreditPackage {
   id: string;
@@ -23,10 +24,10 @@ interface PackageForm {
 }
 
 const emptyPackageForm: PackageForm = {
-  name: '',
+  name: "",
   price_usd: 0,
   credits: 0,
-  description: '',
+  description: "",
   sort_order: 0,
   enabled: true,
 };
@@ -37,7 +38,7 @@ export default function CreditsPage() {
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
-  const [settingsError, setSettingsError] = useState('');
+  const [settingsError, setSettingsError] = useState("");
 
   // Credit packages state
   const [packages, setPackages] = useState<CreditPackage[]>([]);
@@ -46,15 +47,30 @@ export default function CreditsPage() {
   const [editingPackageId, setEditingPackageId] = useState<string | null>(null);
   const [packageForm, setPackageForm] = useState<PackageForm>(emptyPackageForm);
   const [packageSaving, setPackageSaving] = useState(false);
-  const [packageError, setPackageError] = useState('');
+  const [packageError, setPackageError] = useState("");
 
   // Grant credits state
-  const [grantWallet, setGrantWallet] = useState('');
-  const [grantAmount, setGrantAmount] = useState('');
-  const [grantDescription, setGrantDescription] = useState('');
+  const [grantWallet, setGrantWallet] = useState("");
+  const [grantAmount, setGrantAmount] = useState("");
+  const [grantDescription, setGrantDescription] = useState("");
   const [grantLoading, setGrantLoading] = useState(false);
-  const [grantSuccess, setGrantSuccess] = useState('');
-  const [grantError, setGrantError] = useState('');
+  const [grantSuccess, setGrantSuccess] = useState("");
+  const [grantError, setGrantError] = useState("");
+
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    variant?: "default" | "danger";
+    confirmLabel?: string;
+    showCancel?: boolean;
+  }>({
+    open: false,
+    title: "",
+    message: "",
+    onConfirm: () => {},
+  });
 
   useEffect(() => {
     loadSettings();
@@ -67,7 +83,7 @@ export default function CreditsPage() {
       const data = await adminApi.getSettings();
       setSettings(data);
     } catch (err) {
-      console.error('Failed to load settings:', err);
+      console.error("Failed to load settings:", err);
     } finally {
       setSettingsLoading(false);
     }
@@ -80,12 +96,18 @@ export default function CreditsPage() {
 
   const saveSettings = async () => {
     setSettingsSaving(true);
-    setSettingsError('');
+    setSettingsError("");
     setSettingsSaved(false);
     try {
       await adminApi.updateSettings([
-        { key: 'MONTHLY_FREE_CREDITS', value: settings['MONTHLY_FREE_CREDITS'] || '' },
-        { key: 'INSTANCE_COST_USD', value: settings['INSTANCE_COST_USD'] || '' },
+        {
+          key: "MONTHLY_FREE_CREDITS",
+          value: settings["MONTHLY_FREE_CREDITS"] || "",
+        },
+        {
+          key: "INSTANCE_COST_USD",
+          value: settings["INSTANCE_COST_USD"] || "",
+        },
       ]);
       setSettingsSaved(true);
       setTimeout(() => setSettingsSaved(false), 3000);
@@ -102,7 +124,7 @@ export default function CreditsPage() {
       const data = await adminApi.getCreditPackages();
       setPackages(data);
     } catch (err) {
-      console.error('Failed to load credit packages:', err);
+      console.error("Failed to load credit packages:", err);
     } finally {
       setPackagesLoading(false);
     }
@@ -111,7 +133,7 @@ export default function CreditsPage() {
   const openAddPackage = () => {
     setPackageForm(emptyPackageForm);
     setEditingPackageId(null);
-    setPackageError('');
+    setPackageError("");
     setShowPackageModal(true);
   };
 
@@ -120,31 +142,31 @@ export default function CreditsPage() {
       name: pkg.name,
       price_usd: pkg.price_usd,
       credits: pkg.credits,
-      description: pkg.description || '',
+      description: pkg.description || "",
       sort_order: pkg.sort_order || 0,
       enabled: pkg.enabled,
     });
     setEditingPackageId(pkg.id);
-    setPackageError('');
+    setPackageError("");
     setShowPackageModal(true);
   };
 
   const savePackage = async () => {
     if (!packageForm.name) {
-      setPackageError('Package name is required.');
+      setPackageError("Package name is required.");
       return;
     }
     if (packageForm.price_usd <= 0) {
-      setPackageError('Price must be greater than 0.');
+      setPackageError("Price must be greater than 0.");
       return;
     }
     if (packageForm.credits <= 0) {
-      setPackageError('Credits must be greater than 0.');
+      setPackageError("Credits must be greater than 0.");
       return;
     }
 
     setPackageSaving(true);
-    setPackageError('');
+    setPackageError("");
     try {
       if (editingPackageId) {
         await adminApi.updateCreditPackage(editingPackageId, packageForm);
@@ -161,40 +183,57 @@ export default function CreditsPage() {
   };
 
   const deletePackage = async (pkg: CreditPackage) => {
-    if (!confirm(`Delete package "${pkg.name}"? This cannot be undone.`)) return;
-    try {
-      await adminApi.deleteCreditPackage(pkg.id);
-      await loadPackages();
-    } catch (err) {
-      alert('Failed: ' + (err as Error).message);
-    }
+    setConfirmDialog({
+      open: true,
+      title: "Delete Package",
+      message: `Are you sure you want to delete package "${pkg.name}"? This cannot be undone.`,
+      variant: "danger",
+      confirmLabel: "Delete",
+      onConfirm: async () => {
+        try {
+          await adminApi.deleteCreditPackage(pkg.id);
+          await loadPackages();
+        } catch (err) {
+          setConfirmDialog({
+            open: true,
+            title: "Error",
+            message: "Failed: " + (err as Error).message,
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        }
+      },
+    });
   };
 
   // --- Grant Credits ---
   const handleGrant = async () => {
     if (!grantWallet.trim()) {
-      setGrantError('Wallet address is required.');
+      setGrantError("Wallet address is required.");
       return;
     }
     if (!grantAmount || Number(grantAmount) <= 0) {
-      setGrantError('Amount must be greater than 0.');
+      setGrantError("Amount must be greater than 0.");
       return;
     }
 
     setGrantLoading(true);
-    setGrantError('');
-    setGrantSuccess('');
+    setGrantError("");
+    setGrantSuccess("");
     try {
       await adminApi.grantCredits({
         walletAddress: grantWallet.trim(),
         amount: Number(grantAmount),
         description: grantDescription.trim() || undefined,
       });
-      setGrantSuccess(`Successfully granted $${Number(grantAmount).toFixed(2)} credits to ${grantWallet.slice(0, 6)}...${grantWallet.slice(-4)}`);
-      setGrantWallet('');
-      setGrantAmount('');
-      setGrantDescription('');
-      setTimeout(() => setGrantSuccess(''), 5000);
+      setGrantSuccess(
+        `Successfully granted $${Number(grantAmount).toFixed(2)} credits to ${grantWallet.slice(0, 6)}...${grantWallet.slice(-4)}`,
+      );
+      setGrantWallet("");
+      setGrantAmount("");
+      setGrantDescription("");
+      setTimeout(() => setGrantSuccess(""), 5000);
     } catch (err) {
       setGrantError((err as Error).message);
     } finally {
@@ -215,23 +254,31 @@ export default function CreditsPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="font-display font-bold text-2xl text-dark">Credits & Pricing</h1>
-        <p className="text-muted text-sm mt-1">Manage free credits, pricing, credit packages, and manual grants.</p>
+        <h1 className="font-display font-bold text-2xl text-dark">
+          Credits & Pricing
+        </h1>
+        <p className="text-muted text-sm mt-1">
+          Manage free credits, pricing, credit packages, and manual grants.
+        </p>
       </div>
 
       {/* Section 1: Settings */}
       <div className="bg-white border border-border rounded-2xl p-6 shadow-sm mb-6">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="font-display font-bold text-base text-dark">Pricing Settings</h2>
-            <p className="text-xs text-muted mt-0.5">Configure monthly free credits and instance cost.</p>
+            <h2 className="font-display font-bold text-base text-dark">
+              Pricing Settings
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              Configure monthly free credits and instance cost.
+            </p>
           </div>
           <button
             onClick={saveSettings}
             disabled={settingsSaving}
             className="bg-highlight hover:bg-highlight-hover text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300 disabled:opacity-50"
           >
-            {settingsSaving ? 'Saving...' : 'Save Settings'}
+            {settingsSaving ? "Saving..." : "Save Settings"}
           </button>
         </div>
 
@@ -249,26 +296,38 @@ export default function CreditsPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="text-xs text-muted block mb-1">Monthly Free Credits (USD)</label>
+            <label className="text-xs text-muted block mb-1">
+              Monthly Free Credits (USD)
+            </label>
             <input
               type="number"
-              value={settings['MONTHLY_FREE_CREDITS'] || ''}
-              onChange={(e) => handleSettingChange('MONTHLY_FREE_CREDITS', e.target.value)}
+              value={settings["MONTHLY_FREE_CREDITS"] || ""}
+              onChange={(e) =>
+                handleSettingChange("MONTHLY_FREE_CREDITS", e.target.value)
+              }
               placeholder="0"
               className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
             />
-            <p className="text-xs text-muted mt-1">Credits given to each user monthly at no cost.</p>
+            <p className="text-xs text-muted mt-1">
+              Credits given to each user monthly at no cost.
+            </p>
           </div>
           <div>
-            <label className="text-xs text-muted block mb-1">Instance Cost (USD)</label>
+            <label className="text-xs text-muted block mb-1">
+              Instance Cost (USD)
+            </label>
             <input
               type="number"
-              value={settings['INSTANCE_COST_USD'] || ''}
-              onChange={(e) => handleSettingChange('INSTANCE_COST_USD', e.target.value)}
+              value={settings["INSTANCE_COST_USD"] || ""}
+              onChange={(e) =>
+                handleSettingChange("INSTANCE_COST_USD", e.target.value)
+              }
               placeholder="15"
               className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
             />
-            <p className="text-xs text-muted mt-1">Cost per instance spawn in USD.</p>
+            <p className="text-xs text-muted mt-1">
+              Cost per instance spawn in USD.
+            </p>
           </div>
         </div>
       </div>
@@ -277,8 +336,13 @@ export default function CreditsPage() {
       <div className="bg-white border border-border rounded-2xl overflow-hidden shadow-sm mb-6">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
-            <h2 className="font-display font-bold text-base text-dark">Credit Packages</h2>
-            <p className="text-xs text-muted mt-0.5">{packages.length} package{packages.length !== 1 ? 's' : ''} configured</p>
+            <h2 className="font-display font-bold text-base text-dark">
+              Credit Packages
+            </h2>
+            <p className="text-xs text-muted mt-0.5">
+              {packages.length} package{packages.length !== 1 ? "s" : ""}{" "}
+              configured
+            </p>
           </div>
           <button
             onClick={openAddPackage}
@@ -300,17 +364,26 @@ export default function CreditsPage() {
           </thead>
           <tbody>
             {packages.map((pkg) => (
-              <tr key={pkg.id} className="border-b border-border last:border-0 hover:bg-light-gray transition-colors">
+              <tr
+                key={pkg.id}
+                className="border-b border-border last:border-0 hover:bg-light-gray transition-colors"
+              >
                 <td className="px-5 py-3.5">
                   <div>
                     <span className="text-dark font-medium">{pkg.name}</span>
                     {pkg.description && (
-                      <p className="text-xs text-muted mt-0.5">{pkg.description}</p>
+                      <p className="text-xs text-muted mt-0.5">
+                        {pkg.description}
+                      </p>
                     )}
                   </div>
                 </td>
-                <td className="px-5 py-3.5 text-dark">${Number(pkg.price_usd).toFixed(2)}</td>
-                <td className="px-5 py-3.5 text-dark">{Number(pkg.credits).toLocaleString()}</td>
+                <td className="px-5 py-3.5 text-dark">
+                  ${Number(pkg.price_usd).toFixed(2)}
+                </td>
+                <td className="px-5 py-3.5 text-dark">
+                  {Number(pkg.credits).toLocaleString()}
+                </td>
                 <td className="px-5 py-3.5">
                   {pkg.enabled ? (
                     <span className="inline-flex items-center gap-1.5 text-xs text-brand-green">
@@ -355,8 +428,12 @@ export default function CreditsPage() {
 
       {/* Section 3: Grant Credits */}
       <div className="bg-white border border-border rounded-2xl p-6 shadow-sm">
-        <h2 className="font-display font-bold text-base text-dark mb-1">Grant Credits</h2>
-        <p className="text-xs text-muted mb-4">Manually add credits to a user's account.</p>
+        <h2 className="font-display font-bold text-base text-dark mb-1">
+          Grant Credits
+        </h2>
+        <p className="text-xs text-muted mb-4">
+          Manually add credits to a user's account.
+        </p>
 
         {grantError && (
           <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl p-3 mb-4">
@@ -372,7 +449,9 @@ export default function CreditsPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
           <div>
-            <label className="text-xs text-muted block mb-1">Wallet Address</label>
+            <label className="text-xs text-muted block mb-1">
+              Wallet Address
+            </label>
             <input
               type="text"
               value={grantWallet}
@@ -382,7 +461,9 @@ export default function CreditsPage() {
             />
           </div>
           <div>
-            <label className="text-xs text-muted block mb-1">Amount (USD)</label>
+            <label className="text-xs text-muted block mb-1">
+              Amount (USD)
+            </label>
             <input
               type="number"
               value={grantAmount}
@@ -394,7 +475,9 @@ export default function CreditsPage() {
             />
           </div>
           <div>
-            <label className="text-xs text-muted block mb-1">Description (optional)</label>
+            <label className="text-xs text-muted block mb-1">
+              Description (optional)
+            </label>
             <input
               type="text"
               value={grantDescription}
@@ -410,7 +493,7 @@ export default function CreditsPage() {
           disabled={grantLoading}
           className="bg-highlight hover:bg-highlight-hover text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300 disabled:opacity-50"
         >
-          {grantLoading ? 'Granting...' : 'Grant Credits'}
+          {grantLoading ? "Granting..." : "Grant Credits"}
         </button>
       </div>
 
@@ -419,7 +502,7 @@ export default function CreditsPage() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white border border-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <h2 className="font-display font-bold text-lg text-dark mb-4">
-              {editingPackageId ? 'Edit Package' : 'Add Credit Package'}
+              {editingPackageId ? "Edit Package" : "Add Credit Package"}
             </h2>
 
             {packageError && (
@@ -430,11 +513,15 @@ export default function CreditsPage() {
 
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-muted block mb-1">Package Name</label>
+                <label className="text-xs text-muted block mb-1">
+                  Package Name
+                </label>
                 <input
                   type="text"
                   value={packageForm.name}
-                  onChange={(e) => setPackageForm({ ...packageForm, name: e.target.value })}
+                  onChange={(e) =>
+                    setPackageForm({ ...packageForm, name: e.target.value })
+                  }
                   placeholder="Starter Pack"
                   className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
                 />
@@ -442,11 +529,18 @@ export default function CreditsPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-muted block mb-1">Price (USD)</label>
+                  <label className="text-xs text-muted block mb-1">
+                    Price (USD)
+                  </label>
                   <input
                     type="number"
-                    value={packageForm.price_usd || ''}
-                    onChange={(e) => setPackageForm({ ...packageForm, price_usd: Number(e.target.value) })}
+                    value={packageForm.price_usd || ""}
+                    onChange={(e) =>
+                      setPackageForm({
+                        ...packageForm,
+                        price_usd: Number(e.target.value),
+                      })
+                    }
                     placeholder="9.99"
                     min="0"
                     step="0.01"
@@ -454,11 +548,18 @@ export default function CreditsPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted block mb-1">Credits</label>
+                  <label className="text-xs text-muted block mb-1">
+                    Credits
+                  </label>
                   <input
                     type="number"
-                    value={packageForm.credits || ''}
-                    onChange={(e) => setPackageForm({ ...packageForm, credits: Number(e.target.value) })}
+                    value={packageForm.credits || ""}
+                    onChange={(e) =>
+                      setPackageForm({
+                        ...packageForm,
+                        credits: Number(e.target.value),
+                      })
+                    }
                     placeholder="100"
                     min="0"
                     className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
@@ -467,40 +568,65 @@ export default function CreditsPage() {
               </div>
 
               <div>
-                <label className="text-xs text-muted block mb-1">Description</label>
+                <label className="text-xs text-muted block mb-1">
+                  Description
+                </label>
                 <input
                   type="text"
                   value={packageForm.description}
-                  onChange={(e) => setPackageForm({ ...packageForm, description: e.target.value })}
+                  onChange={(e) =>
+                    setPackageForm({
+                      ...packageForm,
+                      description: e.target.value,
+                    })
+                  }
                   placeholder="Great for getting started"
                   className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
                 />
               </div>
 
               <div>
-                <label className="text-xs text-muted block mb-1">Sort Order</label>
+                <label className="text-xs text-muted block mb-1">
+                  Sort Order
+                </label>
                 <input
                   type="number"
                   value={packageForm.sort_order}
-                  onChange={(e) => setPackageForm({ ...packageForm, sort_order: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setPackageForm({
+                      ...packageForm,
+                      sort_order: Number(e.target.value),
+                    })
+                  }
                   placeholder="0"
                   className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
                 />
-                <p className="text-xs text-muted mt-1">Lower numbers appear first.</p>
+                <p className="text-xs text-muted mt-1">
+                  Lower numbers appear first.
+                </p>
               </div>
 
               <div className="border-t border-border pt-3">
                 <label className="flex items-center gap-3 cursor-pointer">
                   <button
                     type="button"
-                    onClick={() => setPackageForm({ ...packageForm, enabled: !packageForm.enabled })}
+                    onClick={() =>
+                      setPackageForm({
+                        ...packageForm,
+                        enabled: !packageForm.enabled,
+                      })
+                    }
                     className={`w-9 h-5 rounded-full transition-colors relative ${
-                      packageForm.enabled ? 'bg-highlight' : 'bg-border'
+                      packageForm.enabled ? "bg-highlight" : "bg-border"
                     }`}
                   >
-                    <span className={`block w-3.5 h-3.5 rounded-full bg-white absolute top-[3px] transition-transform ${
-                      packageForm.enabled ? 'translate-x-[18px]' : 'translate-x-[3px]'
-                    }`} />
+                    <span
+                      className={`block w-3.5 h-3.5 rounded-full bg-white absolute top-[3px] transition-transform ${
+                        packageForm.enabled
+                          ? "translate-x-[18px]"
+                          : "translate-x-[3px]"
+                      }`}
+                    />
                   </button>
                   <span className="text-sm text-dark">Enabled</span>
                 </label>
@@ -519,12 +645,27 @@ export default function CreditsPage() {
                 disabled={packageSaving}
                 className="bg-highlight hover:bg-highlight-hover text-white rounded-full font-bold text-sm px-6 py-2 transition-all duration-300 disabled:opacity-50"
               >
-                {packageSaving ? 'Saving...' : editingPackageId ? 'Save Changes' : 'Add Package'}
+                {packageSaving
+                  ? "Saving..."
+                  : editingPackageId
+                    ? "Save Changes"
+                    : "Add Package"}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onClose={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        onConfirm={confirmDialog.onConfirm}
+        variant={confirmDialog.variant}
+        confirmLabel={confirmDialog.confirmLabel}
+        showCancel={confirmDialog.showCancel}
+      />
     </div>
   );
 }

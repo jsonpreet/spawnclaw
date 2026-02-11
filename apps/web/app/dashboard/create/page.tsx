@@ -253,14 +253,14 @@ export default function CreateInstanceWizard() {
         }
       }
 
-      await apiClient.createInstance({
+      const response = await apiClient.createInstance({
         activator: "general",
         channel: formData.channel,
         channelConfig: finalChannelConfig,
         selectedModels: [formData.selectedModel],
       });
 
-      router.push("/dashboard");
+      router.push(`/dashboard/instances/${response.instanceId}`);
     } catch (err) {
       setError((err as Error).message);
     } finally {

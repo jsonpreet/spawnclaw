@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useWallet } from "@/components/WalletProvider";
 import { apiClient, Instance } from "@/lib/api";
 import Link from "next/link";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function InstancesPage() {
   const { address, isConnected } = useWallet();
@@ -13,8 +14,27 @@ export default function InstancesPage() {
   );
   const [loading, setLoading] = useState(true);
   const [stoppingInstance, setStoppingInstance] = useState<string | null>(null);
+  const [restartingInstance, setRestartingInstance] = useState<string | null>(
+    null,
+  );
+  const [deletingInstance, setDeletingInstance] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    variant?: "default" | "danger";
+    confirmLabel?: string;
+    showCancel?: boolean;
+  }>({
+    open: false,
+    title: "",
+    message: "",
+    onConfirm: () => {},
+  });
 
   const isMountedRef = useRef(true);
   const pollingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -33,9 +53,14 @@ export default function InstancesPage() {
     if (isConnected && address) {
       apiClient.setToken(address);
       loadInstances();
-      apiClient.getBalance()
-        .then((d) => { if (isMountedRef.current) setAvailableInstances(d.packages); })
-        .catch(() => { if (isMountedRef.current) setAvailableInstances(0); });
+      apiClient
+        .getBalance()
+        .then((d) => {
+          if (isMountedRef.current) setAvailableInstances(d.packages);
+        })
+        .catch(() => {
+          if (isMountedRef.current) setAvailableInstances(0);
+        });
     }
   }, [isConnected, address]);
 
@@ -89,16 +114,84 @@ export default function InstancesPage() {
   }, []);
 
   const stopInstance = async (id: string) => {
-    if (!confirm("Are you sure you want to stop this instance?")) return;
-    try {
-      setStoppingInstance(id);
-      await apiClient.stopInstance(id);
-      await loadInstances();
-    } catch (error) {
-      alert("Failed to stop instance: " + (error as Error).message);
-    } finally {
-      setStoppingInstance(null);
-    }
+    setConfirmDialog({
+      open: true,
+      title: "Stop Instance",
+      message: "Are you sure you want to stop this instance?",
+      onConfirm: async () => {
+        try {
+          setStoppingInstance(id);
+          await apiClient.stopInstance(id);
+          await loadInstances();
+        } catch (error) {
+          setConfirmDialog({
+            open: true,
+            title: "Error",
+            message: "Failed to stop instance: " + (error as Error).message,
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        } finally {
+          setStoppingInstance(null);
+        }
+      },
+    });
+  };
+
+  const restartInstance = async (id: string) => {
+    setConfirmDialog({
+      open: true,
+      title: "Restart Instance",
+      message: "Are you sure you want to restart this instance?",
+      onConfirm: async () => {
+        try {
+          setRestartingInstance(id);
+          await apiClient.restartInstance(id);
+          await loadInstances();
+        } catch (error) {
+          setConfirmDialog({
+            open: true,
+            title: "Error",
+            message: "Failed to restart instance: " + (error as Error).message,
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        } finally {
+          setRestartingInstance(null);
+        }
+      },
+    });
+  };
+
+  const deleteInstance = async (id: string) => {
+    setConfirmDialog({
+      open: true,
+      title: "Delete Instance",
+      message:
+        "Are you sure you want to DELETE this instance? This will permanently remove it.",
+      variant: "danger",
+      confirmLabel: "Delete",
+      onConfirm: async () => {
+        try {
+          setDeletingInstance(id);
+          await apiClient.deleteInstance(id);
+          await loadInstances();
+        } catch (error) {
+          setConfirmDialog({
+            open: true,
+            title: "Error",
+            message: "Failed to delete instance: " + (error as Error).message,
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        } finally {
+          setDeletingInstance(null);
+        }
+      },
+    });
   };
 
   const filteredInstances = instances.filter((instance) => {
@@ -348,6 +441,29 @@ export default function InstancesPage() {
                   >
                     View
                   </Link>
+
+                  <Link
+                    href={`/dashboard/instances/${instance.id}#logs`}
+                    className="px-3 py-1.5 bg-highlight/10 border border-highlight/20 text-highlight rounded-lg text-xs font-medium hover:bg-highlight/20 transition-colors"
+                  >
+                    Logs
+                  </Link>
+
+                  {(instance.status === "running" ||
+                    instance.status === "error" ||
+                    instance.status === "exited") && (
+                    <button
+                      onClick={(e) => {
+                        e.preventDefault();
+                        restartInstance(instance.id);
+                      }}
+                      disabled={restartingInstance === instance.id}
+                      className="px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-600 rounded-lg text-xs font-medium hover:bg-amber-100 transition-colors disabled:opacity-50"
+                    >
+                      {restartingInstance === instance.id ? "..." : "Restart"}
+                    </button>
+                  )}
+
                   {instance.status === "running" && (
                     <button
                       onClick={(e) => {
@@ -355,24 +471,39 @@ export default function InstancesPage() {
                         stopInstance(instance.id);
                       }}
                       disabled={stoppingInstance === instance.id}
-                      className="px-3 py-1.5 bg-red-50 border border-red-200 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors disabled:opacity-50"
+                      className="px-3 py-1.5 bg-gray-100 border border-border text-muted rounded-lg text-xs font-medium hover:bg-gray-200 transition-colors disabled:opacity-50"
                     >
-                      {stoppingInstance === instance.id ? (
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-3 h-3 border border-red-500 border-t-transparent rounded-full animate-spin" />
-                          ...
-                        </span>
-                      ) : (
-                        "Stop"
-                      )}
+                      {stoppingInstance === instance.id ? "..." : "Stop"}
                     </button>
                   )}
+
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      deleteInstance(instance.id);
+                    }}
+                    disabled={deletingInstance === instance.id}
+                    className="px-3 py-1.5 bg-red-50 border border-red-200 text-red-600 rounded-lg text-xs font-medium hover:bg-red-100 transition-colors disabled:opacity-50"
+                  >
+                    {deletingInstance === instance.id ? "..." : "Delete"}
+                  </button>
                 </div>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onClose={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        onConfirm={confirmDialog.onConfirm}
+        variant={confirmDialog.variant}
+        confirmLabel={confirmDialog.confirmLabel}
+        showCancel={confirmDialog.showCancel}
+      />
     </div>
   );
 }

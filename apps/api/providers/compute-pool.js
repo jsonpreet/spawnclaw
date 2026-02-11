@@ -10,31 +10,31 @@
  */
 export const SchedulerStrategy = {
   // Use provider with highest priority first
-  PRIORITY_FIRST: 'priority_first',
+  PRIORITY_FIRST: "priority_first",
 
   // Use provider with most available capacity
-  CAPACITY_BALANCED: 'capacity_balanced',
+  CAPACITY_BALANCED: "capacity_balanced",
 
   // Use cheapest provider
-  COST_OPTIMIZED: 'cost_optimized',
+  COST_OPTIMIZED: "cost_optimized",
 
   // Round robin across providers
-  ROUND_ROBIN: 'round_robin',
+  ROUND_ROBIN: "round_robin",
 
   // Random selection
-  RANDOM: 'random',
+  RANDOM: "random",
 
   // Use specific region preference
-  REGION_PREFERRED: 'region_preferred'
+  REGION_PREFERRED: "region_preferred",
 };
 
 export class ComputePool {
   constructor(options = {}) {
-    this.providers = new Map();  // providerId -> { provider, config }
-    this.instanceProviderMap = new Map();  // instanceId -> providerId
+    this.providers = new Map(); // providerId -> { provider, config }
+    this.instanceProviderMap = new Map(); // instanceId -> providerId
     this.strategy = options.strategy || SchedulerStrategy.PRIORITY_FIRST;
     this.roundRobinIndex = 0;
-    this.defaultRegion = options.defaultRegion || 'default';
+    this.defaultRegion = options.defaultRegion || "default";
   }
 
   /**
@@ -53,13 +53,15 @@ export class ComputePool {
       config: {
         priority: config.priority || provider.priority || 0,
         costPerHour: config.costPerHour || 0,
-        region: config.region || provider.region || 'default',
+        region: config.region || provider.region || "default",
         enabled: config.enabled !== false && provider.enabled !== false,
-        tags: config.tags || []
-      }
+        tags: config.tags || [],
+      },
     });
 
-    console.log(`Registered provider: ${id} (${provider.type}) [priority: ${config.priority || 0}]`);
+    console.log(
+      `Registered provider: ${id} (${provider.type}) [priority: ${config.priority || 0}]`,
+    );
     return this;
   }
 
@@ -91,7 +93,7 @@ export class ComputePool {
     return Array.from(this.providers.entries()).map(([id, entry]) => ({
       id,
       ...entry.provider.getInfo(),
-      ...entry.config
+      ...entry.config,
     }));
   }
 
@@ -115,10 +117,12 @@ export class ComputePool {
       if (!entry.config.enabled) continue;
 
       // Skip excluded providers
-      if (requirements.excludeProvider && requirements.excludeProvider === id) continue;
+      if (requirements.excludeProvider && requirements.excludeProvider === id)
+        continue;
 
       // Check region preference
-      if (requirements.region && entry.config.region !== requirements.region) continue;
+      if (requirements.region && entry.config.region !== requirements.region)
+        continue;
 
       try {
         const capacity = await entry.provider.capacity();
@@ -128,7 +132,7 @@ export class ComputePool {
             id,
             provider: entry.provider,
             config: entry.config,
-            capacity
+            capacity,
           });
         }
       } catch (error) {
@@ -183,8 +187,11 @@ export class ComputePool {
 
       case SchedulerStrategy.REGION_PREFERRED:
         // Prefer region, fall back to any
-        const preferredRegion = requirements.preferredRegion || this.defaultRegion;
-        const inRegion = providers.filter(p => p.config.region === preferredRegion);
+        const preferredRegion =
+          requirements.preferredRegion || this.defaultRegion;
+        const inRegion = providers.filter(
+          (p) => p.config.region === preferredRegion,
+        );
         if (inRegion.length > 0) {
           inRegion.sort((a, b) => b.config.priority - a.config.priority);
           return inRegion[0];
@@ -206,7 +213,7 @@ export class ComputePool {
     const selected = await this.selectProvider(config.requirements);
 
     if (!selected) {
-      throw new Error('No compute capacity available across all providers');
+      throw new Error("No compute capacity available across all providers");
     }
 
     try {
@@ -218,7 +225,7 @@ export class ComputePool {
       return {
         ...result,
         providerId: selected.id,
-        providerType: selected.provider.type
+        providerType: selected.provider.type,
       };
     } catch (error) {
       console.error(`Spawn failed on provider ${selected.id}:`, error.message);
@@ -226,19 +233,24 @@ export class ComputePool {
       // Try next available provider
       const alternativeProviders = await this.selectProvider({
         ...config.requirements,
-        excludeProvider: selected.id
+        excludeProvider: selected.id,
       });
 
       if (alternativeProviders) {
-        console.log(`Retrying on alternative provider: ${alternativeProviders.id}`);
+        console.log(
+          `Retrying on alternative provider: ${alternativeProviders.id}`,
+        );
         const result = await alternativeProviders.provider.spawn(config);
-        this.instanceProviderMap.set(result.instanceId, alternativeProviders.id);
+        this.instanceProviderMap.set(
+          result.instanceId,
+          alternativeProviders.id,
+        );
 
         return {
           ...result,
           providerId: alternativeProviders.id,
           providerType: alternativeProviders.provider.type,
-          failedProvider: selected.id
+          failedProvider: selected.id,
         };
       }
 
@@ -253,7 +265,9 @@ export class ComputePool {
     const providerId = this.instanceProviderMap.get(instanceId);
 
     if (!providerId) {
-      throw new Error(`Unknown instance: ${instanceId} - not tracked by any provider`);
+      throw new Error(
+        `Unknown instance: ${instanceId} - not tracked by any provider`,
+      );
     }
 
     const entry = this.providers.get(providerId);
@@ -267,7 +281,37 @@ export class ComputePool {
 
     return {
       ...result,
-      providerId
+      providerId,
+    };
+  }
+
+  /**
+   * Restart instance (routes to correct provider)
+   */
+  async restart(instanceId) {
+    const providerId = this.instanceProviderMap.get(instanceId);
+
+    if (!providerId) {
+      // Try to find it
+      await this.status(instanceId);
+    }
+
+    const currentProviderId = this.instanceProviderMap.get(instanceId);
+    const entry = this.providers.get(currentProviderId);
+
+    if (!entry) {
+      throw new Error(`Provider ${currentProviderId} not found`);
+    }
+
+    if (typeof entry.provider.restart !== "function") {
+      throw new Error(`Provider ${currentProviderId} does not support restart`);
+    }
+
+    const result = await entry.provider.restart(instanceId);
+
+    return {
+      ...result,
+      providerId: currentProviderId,
     };
   }
 
@@ -285,7 +329,7 @@ export class ComputePool {
           this.instanceProviderMap.set(instanceId, id);
           return {
             ...result,
-            providerId: id
+            providerId: id,
           };
         } catch {
           // Not on this provider, continue
@@ -304,7 +348,7 @@ export class ComputePool {
 
     return {
       ...result,
-      providerId
+      providerId,
     };
   }
 
@@ -323,18 +367,18 @@ export class ComputePool {
       try {
         const health = await entry.provider.health();
         providerHealth[id] = health;
-        if (health.status === 'ok') healthyCount++;
+        if (health.status === "ok") healthyCount++;
       } catch (error) {
         providerHealth[id] = {
-          status: 'error',
-          error: error.message
+          status: "error",
+          error: error.message,
         };
       }
     }
 
-    let overallStatus = 'ok';
-    if (healthyCount === 0) overallStatus = 'error';
-    else if (healthyCount < totalCount) overallStatus = 'degraded';
+    let overallStatus = "ok";
+    if (healthyCount === 0) overallStatus = "error";
+    else if (healthyCount < totalCount) overallStatus = "degraded";
 
     return {
       status: overallStatus,
@@ -343,8 +387,8 @@ export class ComputePool {
       summary: {
         total: totalCount,
         healthy: healthyCount,
-        unhealthy: totalCount - healthyCount
-      }
+        unhealthy: totalCount - healthyCount,
+      },
     };
   }
 
@@ -376,7 +420,7 @@ export class ComputePool {
       available: totalAvailable,
       total: totalCapacity,
       used: totalUsed,
-      providers: providerCapacity
+      providers: providerCapacity,
     };
   }
 
@@ -404,7 +448,7 @@ export class ComputePool {
       if (!entry.config.enabled) continue;
 
       try {
-        if (typeof entry.provider.syncInstances === 'function') {
+        if (typeof entry.provider.syncInstances === "function") {
           results[id] = await entry.provider.syncInstances();
         }
       } catch (error) {

@@ -3,12 +3,28 @@
 import { useState, useEffect } from "react";
 import { adminApi } from "@/lib/admin-api";
 import Link from "next/link";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function UsersPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    variant?: "default" | "danger";
+    confirmLabel?: string;
+    showCancel?: boolean;
+  }>({
+    open: false,
+    title: "",
+    message: "",
+    onConfirm: () => {},
+  });
 
   useEffect(() => {
     loadUsers();
@@ -27,18 +43,32 @@ export default function UsersPage() {
 
   const toggleBlock = async (user: any) => {
     const isBlocked = !!user.blocked_at;
-    const reason = !isBlocked ? prompt("Block reason (optional):") : undefined;
-    if (!isBlocked && reason === null) return; // cancelled prompt
 
-    setActionLoading(user.id);
-    try {
-      await adminApi.blockUser(user.id, !isBlocked, reason || undefined);
-      await loadUsers();
-    } catch (err) {
-      alert("Failed: " + (err as Error).message);
-    } finally {
-      setActionLoading(null);
-    }
+    setConfirmDialog({
+      open: true,
+      title: isBlocked ? "Unblock User" : "Block User",
+      message: `Are you sure you want to ${isBlocked ? "unblock" : "block"} this user?`,
+      variant: isBlocked ? "default" : "danger",
+      confirmLabel: isBlocked ? "Unblock" : "Block",
+      onConfirm: async () => {
+        setActionLoading(user.id);
+        try {
+          await adminApi.blockUser(user.id, !isBlocked);
+          await loadUsers();
+        } catch (err) {
+          setConfirmDialog({
+            open: true,
+            title: "Error",
+            message: "Failed: " + (err as Error).message,
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        } finally {
+          setActionLoading(null);
+        }
+      },
+    });
   };
 
   const filtered = users.filter(
@@ -166,6 +196,17 @@ export default function UsersPage() {
           </tbody>
         </table>
       </div>
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onClose={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        onConfirm={confirmDialog.onConfirm}
+        variant={confirmDialog.variant}
+        confirmLabel={confirmDialog.confirmLabel}
+        showCancel={confirmDialog.showCancel}
+      />
     </div>
   );
 }

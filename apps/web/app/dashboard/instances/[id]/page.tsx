@@ -6,6 +6,7 @@ import { apiClient, Instance } from "@/lib/api";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import ChannelSettings from "@/components/ChannelSettings";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function InstanceDetails() {
   const params = useParams();
@@ -15,6 +16,21 @@ export default function InstanceDetails() {
   const [loading, setLoading] = useState(true);
   const [statusLoading, setStatusLoading] = useState(false);
   const [stopping, setStopping] = useState(false);
+
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    variant?: "default" | "danger";
+    confirmLabel?: string;
+    showCancel?: boolean;
+  }>({
+    open: false,
+    title: "",
+    message: "",
+    onConfirm: () => {},
+  });
 
   useEffect(() => {
     if (isConnected && address && params.id) {
@@ -81,16 +97,29 @@ export default function InstanceDetails() {
   };
 
   const stopInstance = async () => {
-    if (!confirm("Are you sure you want to stop this instance?")) return;
-    try {
-      setStopping(true);
-      await apiClient.stopInstance(params.id as string);
-      await loadInstance();
-    } catch (error) {
-      alert("Failed to stop instance: " + (error as Error).message);
-    } finally {
-      setStopping(false);
-    }
+    setConfirmDialog({
+      open: true,
+      title: "Stop Instance",
+      message: "Are you sure you want to stop this instance?",
+      onConfirm: async () => {
+        try {
+          setStopping(true);
+          await apiClient.stopInstance(params.id as string);
+          await loadInstance();
+        } catch (error) {
+          setConfirmDialog({
+            open: true,
+            title: "Error",
+            message: "Failed to stop instance: " + (error as Error).message,
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        } finally {
+          setStopping(false);
+        }
+      },
+    });
   };
 
   const getStatusBadge = (status: string) => {
@@ -335,66 +364,75 @@ export default function InstanceDetails() {
 
         {/* Right column */}
         <div className="space-y-5">
-          {instance.status === "running" && instance.gatewayEndpoint && (
-            <>
-              <div className="card">
-                <h2 className="font-display font-bold text-base text-dark mb-4">
-                  Gateway
-                </h2>
-                <div className="bg-light-gray rounded-xl p-4 mb-4">
-                  <div className="text-xs text-muted mb-1">Endpoint</div>
-                  <p className="font-mono text-xs text-dark break-all mb-3">
-                    {instance.gatewayEndpoint}
-                  </p>
-                  <a
-                    href={instance.gatewayEndpoint}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-highlight hover:bg-highlight-hover text-white rounded-lg text-sm font-bold transition-colors"
-                  >
-                    Open Gateway
-                    <svg
-                      className="w-4 h-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"
-                      />
-                    </svg>
-                  </a>
-                </div>
-              </div>
-
-              {/* Logs Card */}
-              <div className="card">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-display font-bold text-base text-dark">
-                    Logs
-                  </h2>
-                  <button
-                    onClick={loadLogs}
-                    className="text-[10px] text-highlight hover:underline uppercase tracking-wider font-bold"
-                  >
-                    Refresh
-                  </button>
-                </div>
-                <div className="bg-dark rounded-xl p-4 font-mono text-[10px] text-gray-300 h-64 overflow-y-auto whitespace-pre-wrap leading-relaxed border border-white/5">
-                  {logs || "No logs available yet..."}
-                </div>
-                <p className="text-[10px] text-muted mt-3">
-                  Logs are fetched from the compute provider. Latest 100 lines
-                  shown.
+          {instance.gatewayEndpoint && (
+            <div className="card">
+              <h2 className="font-display font-bold text-base text-dark mb-4">
+                Gateway
+              </h2>
+              <div className="bg-light-gray rounded-xl p-4 mb-4">
+                <div className="text-xs text-muted mb-1">Endpoint</div>
+                <p className="font-mono text-xs text-dark break-all mb-3">
+                  {instance.gatewayEndpoint}
                 </p>
+                <a
+                  href={instance.gatewayEndpoint}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-highlight hover:bg-highlight-hover text-white rounded-lg text-sm font-bold transition-colors"
+                >
+                  Open Gateway
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"
+                    />
+                  </svg>
+                </a>
               </div>
-            </>
+            </div>
           )}
+
+          {/* Logs Card */}
+          <div id="logs" className="card">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-display font-bold text-base text-dark">
+                Logs
+              </h2>
+              <button
+                onClick={loadLogs}
+                className="text-[10px] text-highlight hover:underline uppercase tracking-wider font-bold"
+              >
+                Refresh
+              </button>
+            </div>
+            <div className="bg-dark rounded-xl p-4 font-mono text-[10px] text-gray-300 h-64 overflow-y-auto whitespace-pre-wrap leading-relaxed border border-white/5">
+              {logs || "No logs available yet..."}
+            </div>
+            <p className="text-[10px] text-muted mt-3">
+              Logs are fetched from the compute provider. Latest 100 lines
+              shown.
+            </p>
+          </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onClose={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        onConfirm={confirmDialog.onConfirm}
+        variant={confirmDialog.variant}
+        confirmLabel={confirmDialog.confirmLabel}
+        showCancel={confirmDialog.showCancel}
+      />
     </div>
   );
 }

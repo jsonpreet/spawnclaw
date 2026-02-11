@@ -816,6 +816,86 @@ app.post("/api/instances/:id/stop", async (req, res) => {
   }
 });
 
+app.post("/api/instances/:id/restart", async (req, res) => {
+  const userId = await resolveWallet(req);
+  const { id } = req.params;
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceByIdAndUser(id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const providerId = instance.provider_id || "docker-default";
+    computePool.trackInstance(id, providerId);
+
+    const result = await computePool.restart(id);
+    await updateInstanceStatus(id, "running");
+
+    res.json({
+      instanceId: id,
+      status: "running",
+      providerId,
+      restartedAt: new Date().toISOString(),
+      result,
+    });
+  } catch (error) {
+    console.error("Restart instance failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete("/api/instances/:id", async (req, res) => {
+  const userId = await resolveWallet(req);
+  const { id } = req.params;
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceByIdAndUser(id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const providerId = instance.provider_id || "docker-default";
+    computePool.trackInstance(id, providerId);
+
+    // Try to stop/remove container first
+    try {
+      await computePool.stop(id);
+    } catch (stopErr) {
+      console.warn(
+        "Stop failed during delete (may already be gone):",
+        stopErr.message,
+      );
+    }
+
+    // Delete from DB
+    await deleteInstance(id);
+
+    // Revoke OpenRouter key
+    try {
+      const orKey = await getOpenRouterKeyByInstance(id);
+      if (orKey && orKey.status === "active") {
+        await openrouterKeysService.deleteKey(orKey.key_hash);
+        await updateOpenRouterKeyStatus(orKey.id, "revoked");
+      }
+    } catch (keyErr) {
+      console.warn(
+        "OpenRouter key revocation failed during delete:",
+        keyErr.message,
+      );
+    }
+
+    res.json({ deleted: true, instanceId: id });
+  } catch (error) {
+    console.error("Delete instance failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.post("/api/instances/:id/status", async (req, res) => {
   const wallet = req.headers["authorization"]?.split(" ")[1];
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
@@ -946,65 +1026,57 @@ app.patch(
 );
 
 // Admin: Manually adjust user platform balance (USD)
-app.post(
-  "/api/admin/balance/grant",
-  requireAdminWallet,
-  async (req, res) => {
-    const { userId, walletAddress, amount, description } = req.body ?? {};
-    if (!amount || amount <= 0) {
-      return res
-        .status(400)
-        .json({ error: "amount must be positive" });
+app.post("/api/admin/balance/grant", requireAdminWallet, async (req, res) => {
+  const { userId, walletAddress, amount, description } = req.body ?? {};
+  if (!amount || amount <= 0) {
+    return res.status(400).json({ error: "amount must be positive" });
+  }
+  if (!userId && !walletAddress) {
+    return res.status(400).json({ error: "userId or walletAddress required" });
+  }
+  try {
+    let user;
+    if (walletAddress) {
+      user = await ensureUserByWallet(walletAddress);
+    } else {
+      user = await getUserByWalletOrId(userId);
     }
-    if (!userId && !walletAddress) {
-      return res
-        .status(400)
-        .json({ error: "userId or walletAddress required" });
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
     }
-    try {
-      let user;
-      if (walletAddress) {
-        user = await ensureUserByWallet(walletAddress);
-      } else {
-        user = await getUserByWalletOrId(userId);
-      }
-      if (!user) {
-        return res.status(404).json({ error: "User not found" });
-      }
 
-      // Record as a synthetic deposit + update balance in a single transaction
-      await db.transaction(async (tx) => {
-        const finalDescription =
-          description && String(description).trim().length > 0
-            ? String(description).trim()
-            : "Admin balance adjustment";
+    // Record as a synthetic deposit + update balance in a single transaction
+    await db.transaction(async (tx) => {
+      const finalDescription =
+        description && String(description).trim().length > 0
+          ? String(description).trim()
+          : "Admin balance adjustment";
 
-        await insertDeposit(
-          {
-            id: uuidv4(),
-            user_id: user.id,
-            chain: "admin_adjustment",
-            tx_hash: `admin-refund-${Date.now()}`,
-            from_address: user.wallet_address || walletAddress || "admin",
-            amount: String(amount),
-            description: finalDescription,
-          },
-          tx,
-        );
-        await incrementUserBalance(user.id, amount, tx);
-      });
+      await insertDeposit(
+        {
+          id: uuidv4(),
+          user_id: user.id,
+          chain: "admin_adjustment",
+          tx_hash: `admin-refund-${Date.now()}`,
+          from_address: user.wallet_address || walletAddress || "admin",
+          amount: String(amount),
+          description: finalDescription,
+        },
+        tx,
+      );
+      await incrementUserBalance(user.id, amount, tx);
+    });
 
-      const balanceUsd = await getUserBalance(user.id);
-      res.json({
-        userId: user.id,
-        balance: balanceUsd,
-      });
-    } catch (error) {
-      console.error("Admin balance grant failed:", error.message);
-      res.status(500).json({ error: error.message });
-    }
-  },
-);
+    const balanceUsd = await getUserBalance(user.id);
+    res.json({
+      userId: user.id,
+      balance: balanceUsd,
+    });
+  } catch (error) {
+    console.error("Admin balance grant failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
 
 // --- Admin: Instances ---
 
@@ -1169,7 +1241,8 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
       case "telegram": {
         const tgToken = cc.telegramBotToken || cc.TELEGRAM_BOT_TOKEN;
         if (!tgToken) {
-          if (!skipCharge) await incrementUserBalance(effectiveUserId, instanceCostUsd);
+          if (!skipCharge)
+            await incrementUserBalance(effectiveUserId, instanceCostUsd);
           return res.status(400).json({
             error: "telegramBotToken (TELEGRAM_BOT_TOKEN) is required",
           });
@@ -1179,13 +1252,15 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
       }
       case "whatsapp":
         if (!cc.phoneNumber) {
-          if (!skipCharge) await incrementUserBalance(effectiveUserId, instanceCostUsd);
+          if (!skipCharge)
+            await incrementUserBalance(effectiveUserId, instanceCostUsd);
           return res.status(400).json({ error: "phoneNumber is required" });
         }
         spawnConfig.whatsappPhone = cc.phoneNumber;
         break;
       default:
-        if (!skipCharge) await incrementUserBalance(effectiveUserId, instanceCostUsd);
+        if (!skipCharge)
+          await incrementUserBalance(effectiveUserId, instanceCostUsd);
         return res.status(400).json({ error: `Channel ${ch} not supported` });
     }
 
@@ -1193,7 +1268,8 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
       spawnResult = await computePool.spawn(spawnConfig);
     } catch (spawnError) {
       console.error("Spawn failed:", spawnError.message);
-      if (!skipCharge) await incrementUserBalance(effectiveUserId, instanceCostUsd);
+      if (!skipCharge)
+        await incrementUserBalance(effectiveUserId, instanceCostUsd);
       throw new Error(`Failed to spawn instance: ${spawnError.message}`);
     }
 
@@ -1244,7 +1320,10 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
             limit_usd: String(provisionedKeyData.limit || 5),
           });
         } catch (keyDbErr) {
-          console.error("Failed to save provisioned key to DB:", keyDbErr.message);
+          console.error(
+            "Failed to save provisioned key to DB:",
+            keyDbErr.message,
+          );
         }
       }
 
@@ -1261,7 +1340,10 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
         createdAt: new Date().toISOString(),
       });
     } catch (dbError) {
-      console.error("DB insert failed, cleaning up container:", dbError.message);
+      console.error(
+        "DB insert failed, cleaning up container:",
+        dbError.message,
+      );
       try {
         computePool.trackInstance(
           instanceId,
@@ -1271,7 +1353,8 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
       } catch (stopError) {
         console.error("Failed to stop orphaned container:", stopError.message);
       }
-      if (!skipCharge) await incrementUserBalance(effectiveUserId, instanceCostUsd);
+      if (!skipCharge)
+        await incrementUserBalance(effectiveUserId, instanceCostUsd);
       throw new Error(`Failed to save instance: ${dbError.message}`);
     }
   } catch (error) {

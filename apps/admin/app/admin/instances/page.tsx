@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { adminApi } from "@/lib/admin-api";
 import CreateInstanceModal from "@/components/CreateInstanceModal";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function InstancesPage() {
   const [instances, setInstances] = useState<any[]>([]);
@@ -10,6 +11,21 @@ export default function InstancesPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
+
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    variant?: "default" | "danger";
+    confirmLabel?: string;
+    showCancel?: boolean;
+  }>({
+    open: false,
+    title: "",
+    message: "",
+    onConfirm: () => {},
+  });
   const [restartId, setRestartId] = useState<string | null>(null);
   const [logsId, setLogsId] = useState<string | null>(null);
   const [logsContent, setLogsContent] = useState<string>("");
@@ -37,16 +53,30 @@ export default function InstancesPage() {
   };
 
   const stopInstance = async (id: string) => {
-    if (!confirm("Stop this instance?")) return;
-    setActionId(id);
-    try {
-      await adminApi.stopInstance(id);
-      await loadInstances();
-    } catch (err) {
-      console.error("Failed to stop instance:", err);
-    } finally {
-      setActionId(null);
-    }
+    setConfirmDialog({
+      open: true,
+      title: "Stop Instance",
+      message: "Are you sure you want to stop this instance?",
+      onConfirm: async () => {
+        setActionId(id);
+        try {
+          await adminApi.stopInstance(id);
+          await loadInstances();
+        } catch (err) {
+          console.error("Failed to stop instance:", err);
+          setConfirmDialog({
+            open: true,
+            title: "Error",
+            message: "Failed to stop instance: " + (err as Error).message,
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        } finally {
+          setActionId(null);
+        }
+      },
+    });
   };
 
   const confirmDeleteInstance = async () => {
@@ -116,9 +146,7 @@ export default function InstancesPage() {
       }
       setLogsContent(raw);
     } catch (err) {
-      setLogsError(
-        "Failed to fetch logs: " + (err as Error).message,
-      );
+      setLogsError("Failed to fetch logs: " + (err as Error).message);
     } finally {
       setLogsLoading(false);
       setActionId(null);
@@ -167,8 +195,12 @@ export default function InstancesPage() {
     );
   }
 
-  const running = instances.filter((i) => displayStatus(i) === "running").length;
-  const stopped = instances.filter((i) => displayStatus(i) === "stopped").length;
+  const running = instances.filter(
+    (i) => displayStatus(i) === "running",
+  ).length;
+  const stopped = instances.filter(
+    (i) => displayStatus(i) === "stopped",
+  ).length;
 
   return (
     <div>
@@ -253,7 +285,8 @@ export default function InstancesPage() {
                     />
                     {displayStatus(inst)}
                   </span>
-                  {(displayStatus(inst) === "exited" || displayStatus(inst) === "error") && (
+                  {(displayStatus(inst) === "exited" ||
+                    displayStatus(inst) === "error") && (
                     <button
                       onClick={() => viewLogs(inst.id)}
                       className="block text-[10px] text-red-500 hover:text-red-700 underline mt-0.5"
@@ -470,7 +503,8 @@ export default function InstancesPage() {
               Delete this instance?
             </h2>
             <p className="text-sm text-muted mb-4">
-              The container will be stopped and the instance removed from the database. The user will no longer see it. This cannot be undone.
+              The container will be stopped and the instance removed from the
+              database. The user will no longer see it. This cannot be undone.
             </p>
             {deleteError && (
               <div className="mb-4 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
@@ -513,6 +547,17 @@ export default function InstancesPage() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onClose={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        onConfirm={confirmDialog.onConfirm}
+        variant={confirmDialog.variant}
+        confirmLabel={confirmDialog.confirmLabel}
+        showCancel={confirmDialog.showCancel}
+      />
     </div>
   );
 }

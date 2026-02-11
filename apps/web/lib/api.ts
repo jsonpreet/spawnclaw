@@ -131,6 +131,38 @@ export class APIClient {
     return response.json();
   }
 
+  async restartInstance(
+    id: string,
+  ): Promise<{ instanceId: string; status: string; restartedAt: string }> {
+    const response = await fetch(`${API_URL}/api/instances/${id}/restart`, {
+      method: "POST",
+      headers: this.getHeaders(),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || "Failed to restart instance");
+    }
+
+    return response.json();
+  }
+
+  async deleteInstance(
+    id: string,
+  ): Promise<{ deleted: boolean; instanceId: string }> {
+    const response = await fetch(`${API_URL}/api/instances/${id}`, {
+      method: "DELETE",
+      headers: this.getHeaders(),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || "Failed to delete instance");
+    }
+
+    return response.json();
+  }
+
   async getInstanceStatus(
     id: string,
   ): Promise<{ instanceId: string; status: string; lastChecked: string }> {
@@ -309,10 +341,14 @@ export class APIClient {
       { headers: this.getSpawnAgentHeaders() },
     );
     if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const err = (await response.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
       const msg =
-        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
-        `Failed to fetch pairing requests (${response.status})`;
+        [err.details, err.error, err.message].find(
+          (s) => typeof s === "string",
+        ) || `Failed to fetch pairing requests (${response.status})`;
       throw new Error(String(msg));
     }
     return response.json();
@@ -332,10 +368,14 @@ export class APIClient {
       },
     );
     if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const err = (await response.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
       const msg =
-        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
-        `Failed to approve pairing (${response.status})`;
+        [err.details, err.error, err.message].find(
+          (s) => typeof s === "string",
+        ) || `Failed to approve pairing (${response.status})`;
       throw new Error(String(msg));
     }
     return response.json();
@@ -346,10 +386,14 @@ export class APIClient {
       headers: this.getSpawnAgentHeaders(),
     });
     if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const err = (await response.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
       const msg =
-        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
-        `Failed to fetch QR code (${response.status})`;
+        [err.details, err.error, err.message].find(
+          (s) => typeof s === "string",
+        ) || `Failed to fetch QR code (${response.status})`;
       throw new Error(String(msg));
     }
     return response.json();
@@ -365,10 +409,14 @@ export class APIClient {
       body: JSON.stringify({ force }),
     });
     if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const err = (await response.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
       const msg =
-        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
-        `Failed to generate QR code (${response.status})`;
+        [err.details, err.error, err.message].find(
+          (s) => typeof s === "string",
+        ) || `Failed to generate QR code (${response.status})`;
       throw new Error(String(msg));
     }
     return response.json();
@@ -380,10 +428,14 @@ export class APIClient {
       { headers: this.getSpawnAgentHeaders() },
     );
     if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const err = (await response.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
       const msg =
-        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
-        `Failed to fetch WhatsApp status (${response.status})`;
+        [err.details, err.error, err.message].find(
+          (s) => typeof s === "string",
+        ) || `Failed to fetch WhatsApp status (${response.status})`;
       throw new Error(String(msg));
     }
     return response.json();
@@ -394,10 +446,14 @@ export class APIClient {
       headers: this.getSpawnAgentHeaders(),
     });
     if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const err = (await response.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
       const msg =
-        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
-        `Failed to fetch analytics summary (${response.status})`;
+        [err.details, err.error, err.message].find(
+          (s) => typeof s === "string",
+        ) || `Failed to fetch analytics summary (${response.status})`;
       throw new Error(String(msg));
     }
     return response.json();
@@ -408,10 +464,14 @@ export class APIClient {
       headers: this.getSpawnAgentHeaders(),
     });
     if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const err = (await response.json().catch(() => ({}))) as Record<
+        string,
+        unknown
+      >;
       const msg =
-        [err.details, err.error, err.message].find((s) => typeof s === "string") ||
-        `Failed to fetch instance analytics (${response.status})`;
+        [err.details, err.error, err.message].find(
+          (s) => typeof s === "string",
+        ) || `Failed to fetch instance analytics (${response.status})`;
       throw new Error(String(msg));
     }
     return response.json();

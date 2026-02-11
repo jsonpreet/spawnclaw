@@ -2,6 +2,7 @@
 
 import { useState, useEffect, KeyboardEvent } from "react";
 import { adminApi } from "@/lib/admin-api";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 interface AiProviderForm {
   id: string;
@@ -43,6 +44,21 @@ export default function AiProvidersPage() {
   const [success, setSuccess] = useState("");
   const [showApiKey, setShowApiKey] = useState(false);
   const [selectedModelsSearch, setSelectedModelsSearch] = useState("");
+
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    variant?: "default" | "danger";
+    confirmLabel?: string;
+    showCancel?: boolean;
+  }>({
+    open: false,
+    title: "",
+    message: "",
+    onConfirm: () => {},
+  });
 
   useEffect(() => {
     loadProviders();
@@ -226,21 +242,28 @@ export default function AiProvidersPage() {
 
   const deleteProvider = async () => {
     if (!editingId) return;
-    if (!confirm(`Delete AI provider "${editingId}"? This cannot be undone.`))
-      return;
 
-    setDeleting(true);
-    setError("");
-    try {
-      await adminApi.deleteAiProvider(editingId);
-      setShowModal(false);
-      setSuccess("Provider deleted.");
-      await loadProviders();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setDeleting(false);
-    }
+    setConfirmDialog({
+      open: true,
+      title: "Delete AI Provider",
+      message: `Are you sure you want to delete AI provider "${editingId}"? This cannot be undone.`,
+      variant: "danger",
+      confirmLabel: "Delete",
+      onConfirm: async () => {
+        setDeleting(true);
+        setError("");
+        try {
+          await adminApi.deleteAiProvider(editingId);
+          setShowModal(false);
+          setSuccess("Provider deleted.");
+          await loadProviders();
+        } catch (err) {
+          setError((err as Error).message);
+        } finally {
+          setDeleting(false);
+        }
+      },
+    });
   };
 
   const toggleEnabled = async (p: any) => {
@@ -248,7 +271,14 @@ export default function AiProvidersPage() {
       await adminApi.toggleAiProvider(p.id, !p.enabled);
       await loadProviders();
     } catch (err) {
-      alert("Failed: " + (err as Error).message);
+      setConfirmDialog({
+        open: true,
+        title: "Error",
+        message: "Failed: " + (err as Error).message,
+        onConfirm: () => {},
+        showCancel: false,
+        confirmLabel: "OK",
+      });
     }
   };
 
@@ -375,19 +405,31 @@ export default function AiProvidersPage() {
                 </button>
                 <button
                   onClick={() => {
-                    if (
-                      confirm(
-                        `Delete AI provider "${p.id}"? This cannot be undone.`,
-                      )
-                    ) {
-                      adminApi
-                        .deleteAiProvider(p.id)
-                        .then(() => {
-                          setSuccess("Provider deleted.");
-                          loadProviders();
-                        })
-                        .catch((err) => alert("Failed: " + err.message));
-                    }
+                    setConfirmDialog({
+                      open: true,
+                      title: "Delete AI Provider",
+                      message: `Are you sure you want to delete AI provider "${p.id}"? This cannot be undone.`,
+                      variant: "danger",
+                      confirmLabel: "Delete",
+                      onConfirm: () => {
+                        adminApi
+                          .deleteAiProvider(p.id)
+                          .then(() => {
+                            setSuccess("Provider deleted.");
+                            loadProviders();
+                          })
+                          .catch((err) => {
+                            setConfirmDialog({
+                              open: true,
+                              title: "Error",
+                              message: "Failed: " + err.message,
+                              onConfirm: () => {},
+                              showCancel: false,
+                              confirmLabel: "OK",
+                            });
+                          });
+                      },
+                    });
                   }}
                   className="text-xs px-3 py-1.5 rounded-md text-red-500 hover:bg-red-50 transition-all duration-300"
                 >
@@ -857,6 +899,17 @@ export default function AiProvidersPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmDialog.open}
+        onClose={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
+        title={confirmDialog.title}
+        message={confirmDialog.message}
+        onConfirm={confirmDialog.onConfirm}
+        variant={confirmDialog.variant}
+        confirmLabel={confirmDialog.confirmLabel}
+        showCancel={confirmDialog.showCancel}
+      />
     </div>
   );
 }
