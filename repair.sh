@@ -7,9 +7,16 @@ git pull
 
 echo "2. Configuring environment..."
 # Ensure dependencies are installed for Main API (required for ws support)
-echo "Installing API dependencies..."
+echo "Installing API dependencies using pnpm..."
 cd apps/api
-npm install --omit=dev --ignore-scripts
+# Use pnpm if available, otherwise fallback to npm but try to handle workspace issues
+if command -v pnpm &> /dev/null; then
+    pnpm add ws
+else
+    # Try to install pnpm first
+    npm install -g pnpm
+    pnpm add ws || npm install ws --no-save --ignore-scripts --legacy-peer-deps
+fi
 cd ../..
 
 # Ensure PUBLIC_HOST is set for correct Gateway URLs
