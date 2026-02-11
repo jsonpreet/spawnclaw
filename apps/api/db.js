@@ -83,6 +83,7 @@ export async function getInstancesByUserId(userId) {
       channel: instances.channel,
       selected_models: instances.selected_models,
       gateway_endpoint: instances.gateway_endpoint,
+      gateway_token: instances.gateway_token,
       status: instances.status,
       memory: instances.memory,
       cpus: instances.cpus,

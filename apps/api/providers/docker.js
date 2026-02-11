@@ -78,6 +78,7 @@ export class DockerProvider extends ComputeProviderInterface {
       cpus = "1",
       whatsappPhone,
       installDaemon = "false",
+      gatewayToken,
     } = config;
 
     if (!instanceId) {
@@ -104,6 +105,7 @@ export class DockerProvider extends ComputeProviderInterface {
     // Add channel configuration
     if (tgToken) payload.tgToken = tgToken;
     if (whatsappPhone) payload.whatsappPhone = whatsappPhone;
+    if (gatewayToken) payload.gatewayToken = gatewayToken;
 
     const result = await this.apiCall("POST", "/spawn", payload);
 
@@ -209,7 +211,10 @@ export class DockerProvider extends ComputeProviderInterface {
    * Restart an instance using spawn-agent's native restart endpoint
    */
   async restart(instanceId) {
-    const result = await this.apiCall("POST", `/restart-instance/${instanceId}`);
+    const result = await this.apiCall(
+      "POST",
+      `/restart-instance/${instanceId}`,
+    );
     return result;
   }
 

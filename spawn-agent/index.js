@@ -98,6 +98,7 @@ app.post("/spawn", authenticate, async (req, res) => {
       model = "openrouter/auto", // Default to cheapest model
       whatsappPhone,
       installDaemon = "false",
+      gatewayToken,
     } = req.body;
 
     if (!instanceId) {
@@ -141,6 +142,8 @@ app.post("/spawn", authenticate, async (req, res) => {
     if (whatsappPhone)
       envVars.push(`-e WHATSAPP_PHONE=${escapeShellArg(whatsappPhone)}`);
     envVars.push(`-e INSTALL_DAEMON=${escapeShellArg(installDaemon)}`);
+    if (gatewayToken)
+      envVars.push(`-e GATEWAY_TOKEN=${escapeShellArg(gatewayToken)}`);
 
     // Map host port directly to the same container port (1:1 mapping)
     // Add DNS servers to fix network connectivity issues on some VPS providers

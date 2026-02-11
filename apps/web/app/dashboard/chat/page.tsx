@@ -40,61 +40,213 @@ export default function ChatPage() {
   }, [isConnected, address]);
 
   useEffect(() => {
-    if (selectedInstance && selectedInstance.gatewayEndpoint) {
-      // Connect to WebSocket
-      // Assuming gatewayEndpoint is like "http://x.x.x.x:port" -> "ws://x.x.x.x:port"
-      // or if it's already ws/wss
-      let wsUrl = selectedInstance.gatewayEndpoint;
-      if (wsUrl.startsWith("http")) {
-        wsUrl = wsUrl.replace("http", "ws");
-      }
+    if (selectedInstance && address) {
+      // Connect to chat proxy instead of direct gateway
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
+      // Ensure we use ws:// or wss:// based on the API URL protocol
+      const wsProtocol = apiUrl.startsWith("https") ? "wss" : "ws";
+      const wsHost = apiUrl.replace(/^https?:\/\//, "");
+      const wsUrl = `${wsProtocol}://${wsHost}/ws/chat/${selectedInstance.id}?token=${address}`;
 
-      console.log("Connecting to chat:", wsUrl);
+      console.log("Connecting to chat proxy:", wsUrl);
 
       try {
         const socket = new WebSocket(wsUrl);
 
         socket.onopen = () => {
-          console.log("Connected to agent");
+          console.log("Connected to chat proxy");
+          // Connection established, waiting for ready message
+        };
+
+        socket.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+
+            if (data.type === "ready") {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: "system-ready",
+                  text: "Connected to agent via secure proxy.",
+                  sender: "agent",
+                  timestamp: Date.now(),
+                },
+              ]);
+            } else if (data.type === "delta") {
+              setMessages((prev) => {
+                const lastMsg = prev[prev.length - 1];
+                if (
+                  lastMsg &&
+                  lastMsg.sender === "agent" &&
+                  lastMsg.id.startsWith("streaming-")
+                ) {
+                  // Append to existing streaming message
+                  return [
+                    ...prev.slice(0, -1),
+                    { ...lastMsg, text: lastMsg.text + data.text },
+                  ];
+                } else {
+                  // Start new streaming message
+                  return [
+                    ...prev,
+                    {
+                      id: `streaming-${Date.now()}`,
+                      text: data.text,
+                      sender: "agent",
+                      timestamp: Date.now(),
+                    },
+                  ];
+                }
+              });
+            } else if (data.type === "final") {
+              setMessages((prev) => {
+                const lastMsg = prev[prev.length - 1];
+                if (
+                  lastMsg &&
+                  lastMsg.sender === "agent" &&
+                  lastMsg.id.startsWith("streaming-")
+                ) {
+                  // Finalize the streaming message
+                  return [
+                    ...prev.slice(0, -1),
+                    {
+                      ...lastMsg,
+                      text: lastMsg.text + data.text,
+                      id: `final-${Date.now()}`,
+                    },
+                  ];
+                } else {
+                  return [
+                    ...prev,
+                    {
+                      id: `final-${Date.now()}`,
+                      text: data.text,
+                      sender: "agent",
+                      timestamp: Date.now(),
+                    },
+                  ];
+                }
+              });
+            } else if (data.type === "error") {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: `error-${Date.now()}`,
+                  text: `Error: ${data.message}`,
+                  sender: "agent",
+                  timestamp: Date.now(),
+                },
+              ]);
+            }
+          } catch (err) {
+            console.error("Message handling error:", err);
+          }
+        };
+
+        socket.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+
+            if (msg.type === "ready") {
+              // Handshake complete
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: "system-ready",
+                  text: msg.message || "Connected to agent",
+                  sender: "agent",
+                  timestamp: Date.now(),
+                },
+              ]);
+            } else if (msg.type === "delta") {
+              // Streaming delta - append or update last message
+              setMessages((prev) => {
+                const last = prev[prev.length - 1];
+                if (
+                  last &&
+                  last.sender === "agent" &&
+                  last.id === "streaming"
+                ) {
+                  // Update existing streaming message
+                  return [
+                    ...prev.slice(0, -1),
+                    {
+                      ...last,
+                      text: last.text + msg.text,
+                    },
+                  ];
+                } else {
+                  // Start new streaming message
+                  return [
+                    ...prev,
+                    {
+                      id: "streaming",
+                      text: msg.text,
+                      sender: "agent",
+                      timestamp: Date.now(),
+                    },
+                  ];
+                }
+              });
+            } else if (msg.type === "final") {
+              // Final response - mark streaming as complete
+              setMessages((prev) => {
+                const last = prev[prev.length - 1];
+                if (last && last.id === "streaming") {
+                  return [
+                    ...prev.slice(0, -1),
+                    {
+                      id: Date.now().toString(),
+                      text: last.text + msg.text,
+                      sender: "agent",
+                      timestamp: Date.now(),
+                    },
+                  ];
+                } else {
+                  return [
+                    ...prev,
+                    {
+                      id: Date.now().toString(),
+                      text: msg.text,
+                      sender: "agent",
+                      timestamp: Date.now(),
+                    },
+                  ];
+                }
+              });
+            } else if (msg.type === "error") {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: Date.now().toString(),
+                  text: `Error: ${msg.message}`,
+                  sender: "agent",
+                  timestamp: Date.now(),
+                },
+              ]);
+            } else if (msg.type === "keepalive") {
+              // Ignore keepalive messages
+            }
+          } catch (err) {
+            console.error("Message error:", err);
+          }
+        };
+
+        socket.onclose = (event) => {
+          console.log("Disconnected:", event.code, event.reason);
           setMessages((prev) => [
             ...prev,
             {
-              id: "system-1",
-              text: "Connected to agent via Gateway.",
+              id: "system-disconnect",
+              text: "Disconnected from agent",
               sender: "agent",
               timestamp: Date.now(),
             },
           ]);
         };
 
-        socket.onmessage = (event) => {
-          try {
-            // Assume agent sends text or JSON
-            const text = event.data;
-            // If JSON, parse it. If text, use as is.
-            let content = text;
-            try {
-              const json = JSON.parse(text);
-              if (json.message) content = json.message;
-              else if (json.text) content = json.text;
-            } catch {}
-
-            setMessages((prev) => [
-              ...prev,
-              {
-                id: Date.now().toString(),
-                text: content,
-                sender: "agent",
-                timestamp: Date.now(),
-              },
-            ]);
-          } catch (err) {
-            console.error("Message error:", err);
-          }
-        };
-
-        socket.onclose = () => {
-          console.log("Disconnected");
+        socket.onerror = (err) => {
+          console.error("WebSocket error:", err);
         };
 
         setWs(socket);
@@ -106,7 +258,7 @@ export default function ChatPage() {
         console.error("WS Connection failed:", err);
       }
     }
-  }, [selectedInstance]);
+  }, [selectedInstance, address]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -125,9 +277,21 @@ export default function ChatPage() {
     };
     setMessages((prev) => [...prev, msg]);
 
-    // Send to agent
-    // Depending on agent protocol, might need JSON wrapper
-    ws.send(JSON.stringify({ text: inputText }));
+    // Send to agent via proxy
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ action: "send", text: inputText }));
+    } else {
+      console.warn("WebSocket not connected");
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `error-${Date.now()}`,
+          text: "Error: Not connected to agent. Please refresh.",
+          sender: "agent",
+          timestamp: Date.now(),
+        },
+      ]);
+    }
 
     setInputText("");
   };
@@ -201,7 +365,7 @@ export default function ChatPage() {
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   <span className="text-[10px] text-muted font-mono">
-                    {selectedInstance.gatewayEndpoint}
+                    Proxy Connected (ID: {selectedInstance.id.slice(0, 8)})
                   </span>
                 </div>
               </div>

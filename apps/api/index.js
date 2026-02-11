@@ -1,6 +1,10 @@
 import express from "express";
 import cors from "cors";
 import { v4 as uuidv4 } from "uuid";
+import crypto from "crypto";
+import { createServer } from "http";
+import { WebSocketServer } from "ws";
+import { handleChatConnection } from "./ws-chat-proxy.js";
 import { verifyBaseDeposit, verifySolanaDeposit } from "./verify-deposit.js";
 import {
   getTokenPrice,
@@ -609,6 +613,7 @@ app.post("/api/instances/create", async (req, res) => {
         : process.env.OPENROUTER_API_KEYS,
       openrouterApiKey: openrouterApiKeyForInstance,
       model,
+      gatewayToken: crypto.randomBytes(32).toString("hex"),
     };
 
     switch (ch) {
@@ -1282,6 +1287,7 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
         channel_config: JSON.stringify(cc),
         selected_models: JSON.stringify(sm),
         gateway_endpoint: spawnResult.gatewayEndpoint,
+        gateway_token: spawnConfig.gatewayToken,
         container_id: spawnResult.containerId,
         status: spawnResult.status || "running",
         memory: spawnConfig.memory,
@@ -3222,8 +3228,46 @@ async function bootstrap() {
 
   // 6. Start server (bind to all interfaces so external clients can reach /health, etc.)
   const HOST = process.env.HOST || "0.0.0.0";
-  app.listen(PORT, HOST, () => {
+  const server = createServer(app);
+
+  // 7. Set up WebSocket server for chat proxy
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on("upgrade", (request, socket, head) => {
+    const { pathname } = new URL(request.url, `http://${request.headers.host}`);
+
+    if (pathname.startsWith("/ws/chat/")) {
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        wss.emit("connection", ws, request);
+      });
+    } else {
+      socket.destroy();
+    }
+  });
+
+  // WebSocket chat proxy handler
+  wss.on("connection", async (ws, request) => {
+    const { pathname, searchParams } = new URL(
+      request.url,
+      `http://${request.headers.host}`,
+    );
+    const instanceId = pathname.split("/ws/chat/")[1];
+    const token = searchParams.get("token");
+
+    if (!instanceId || !token) {
+      ws.close(1008, "Missing instanceId or token");
+      return;
+    }
+
+    console.log(`[WS] Chat connection attempt for instance ${instanceId}`);
+    await handleChatConnection(ws, instanceId, token);
+  });
+
+  server.listen(PORT, HOST, () => {
     console.log(`Control Plane API running on http://${HOST}:${PORT}`);
+    console.log(
+      `WebSocket chat proxy available at ws://${HOST}:${PORT}/ws/chat/:instanceId`,
+    );
     console.log(
       `Admin wallets: ${ADMIN_WALLETS.length > 0 ? ADMIN_WALLETS.join(", ") : "(none - set ADMIN_WALLETS env)"}`,
     );

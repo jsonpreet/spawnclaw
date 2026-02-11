@@ -192,6 +192,22 @@ if [ -n "$WHATSAPP_PHONE" ]; then
   echo "WhatsApp phone number set for allowlist: $WHATSAPP_PHONE"
 fi
 
+# Configure gateway token for authentication if provided
+if [ -n "$GATEWAY_TOKEN" ]; then
+  echo "Configuring gateway authentication token..."
+  CONFIG_FILE="$HOME/.openclaw/openclaw.json"
+  if [ -f "$CONFIG_FILE" ]; then
+    node -e "
+      const fs = require('fs');
+      const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
+      config.gateway = config.gateway || {};
+      config.gateway.token = process.env.GATEWAY_TOKEN;
+      fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
+    "
+    echo "Gateway token configured"
+  fi
+fi
+
 GATEWAY_PORT=${GATEWAY_PORT:-18789}
 # Apply any pending doctor fixes so channels (e.g. Telegram) show as enabled at gateway startup
 openclaw doctor --fix 2>/dev/null || true
