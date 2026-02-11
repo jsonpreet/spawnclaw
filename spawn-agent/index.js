@@ -66,9 +66,10 @@ function sanitizeCpus(input) {
 
 // Escape shell arguments for environment variables
 function escapeShellArg(arg) {
-  if (typeof arg !== "string") return "";
+  if (arg === undefined || arg === null) return "";
+  const str = String(arg);
   // Escape single quotes and wrap in single quotes
-  return "'" + arg.replace(/'/g, "'\\''") + "'";
+  return "'" + str.replace(/'/g, "'\\''") + "'";
 }
 
 // Validate instance ID format
@@ -156,6 +157,8 @@ app.post("/spawn", authenticate, async (req, res) => {
       -p ${assignedPort}:${assignedPort} \
       ${envVars.join(" ")} \
       spawnclaw-runtime`;
+
+    console.log(`Spawning instance ${safeInstanceId} with cmd:`, dockerCmd);
 
     const { stdout, stderr } = await execAsync(dockerCmd);
 
