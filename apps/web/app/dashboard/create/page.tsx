@@ -8,11 +8,13 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 
 type Step = 1 | 2 | 3;
+const AUTO_MODEL_ID = "openrouter/auto";
 
 // Clean display name: remove provider prefix, replace hyphens with dots for versions
 function getModelName(modelId: string) {
   // Known friendly names
   const names: Record<string, string> = {
+    [AUTO_MODEL_ID]: "Auto",
     "google/gemini-2.0-flash": "Gemini 2.0 Flash",
     "google/gemini-2.5-flash-preview": "Gemini 2.5 Flash",
     "google/gemini-3-flash-preview": "Gemini 3 Flash",
@@ -41,6 +43,7 @@ function getProviderLabel(modelId: string) {
     google: "Google",
     openai: "OpenAI",
     anthropic: "Anthropic",
+    openrouter: "OpenRouter",
   };
   return labels[provider] || provider;
 }
@@ -87,6 +90,24 @@ function ModelIcon({
         height={20}
         className={className}
       />
+    );
+  }
+
+  if (provider === "openrouter") {
+    return (
+      <svg className={className} viewBox="0 0 24 24" fill="none">
+        <path
+          d="M12 4.5c-4.1 0-7.5 3.4-7.5 7.5s3.4 7.5 7.5 7.5 7.5-3.4 7.5-7.5"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z"
+          stroke="currentColor"
+          strokeWidth="2"
+        />
+      </svg>
     );
   }
 
@@ -141,6 +162,7 @@ export default function CreateInstanceWizard() {
 
   // Collect all available models from all providers into a flat list
   const allModels: { id: string; providerId: string }[] = [];
+  const seenModelIds = new Set<string>();
   for (const provider of aiProviders) {
     const models: string[] = Array.isArray(provider.models)
       ? provider.models
@@ -157,8 +179,13 @@ export default function CreateInstanceWizard() {
           })()
         : [];
     for (const m of models) {
+      if (!m || seenModelIds.has(m)) continue;
+      seenModelIds.add(m);
       allModels.push({ id: m, providerId: provider.id });
     }
+  }
+  if (!seenModelIds.has(AUTO_MODEL_ID)) {
+    allModels.push({ id: AUTO_MODEL_ID, providerId: "openrouter" });
   }
 
   // Set defaults when data loads
@@ -257,6 +284,7 @@ export default function CreateInstanceWizard() {
         activator: "general",
         channel: formData.channel,
         channelConfig: finalChannelConfig,
+        model: formData.selectedModel,
         selectedModels: [formData.selectedModel],
       });
 

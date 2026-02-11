@@ -220,6 +220,43 @@ async function resolveWallet(req) {
   return resolveAuthWallet(token);
 }
 
+const DEFAULT_OPENROUTER_MODEL = "openrouter/auto";
+
+function normalizeOpenRouterModel(modelRef) {
+  const trimmed = String(modelRef || "").trim();
+  if (!trimmed) return DEFAULT_OPENROUTER_MODEL;
+
+  if (trimmed.toLowerCase() === "auto") return DEFAULT_OPENROUTER_MODEL;
+  if (trimmed.startsWith("openrouter/")) return trimmed;
+
+  // OpenRouter model IDs are often "provider/model", while OpenClaw expects
+  // refs in the form "openrouter/provider/model" when using OpenRouter auth.
+  if (trimmed.includes("/")) return `openrouter/${trimmed}`;
+
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith("gpt-") || lower.startsWith("o")) {
+    return `openrouter/openai/${trimmed}`;
+  }
+  if (lower.startsWith("claude")) {
+    return `openrouter/anthropic/${trimmed}`;
+  }
+  if (lower.startsWith("gemini")) {
+    return `openrouter/google/${trimmed}`;
+  }
+
+  return `openrouter/${trimmed}`;
+}
+
+function resolveRequestedModel({ model, selectedModels }) {
+  const firstSelected = Array.isArray(selectedModels)
+    ? selectedModels.find((m) => typeof m === "string" && m.trim())
+    : null;
+  const requested =
+    typeof model === "string" && model.trim() ? model.trim() : firstSelected;
+
+  return normalizeOpenRouterModel(requested);
+}
+
 async function requireAdminWallet(req, res, next) {
   const token = getRawToken(req);
   if (!token) return res.status(403).json({ error: "Forbidden: not an admin" });
@@ -552,7 +589,7 @@ app.post("/api/instances/create", async (req, res) => {
     channel,
     channelConfig,
     selectedModels = [],
-    model = "openrouter/auto",
+    model,
   } = req.body;
 
   if (!activator || !channel || !channelConfig) {
@@ -586,7 +623,8 @@ app.post("/api/instances/create", async (req, res) => {
     const instanceId = uuidv4();
     const ch = channel;
     const cc = channelConfig;
-    const sm = selectedModels || [];
+    const sm = Array.isArray(selectedModels) ? selectedModels : [];
+    const requestedModel = resolveRequestedModel({ model, selectedModels: sm });
 
     // Provision a per-user OpenRouter key with monthly spending limit
     let provisionedKeyData = null;
@@ -621,7 +659,7 @@ app.post("/api/instances/create", async (req, res) => {
         ? undefined
         : process.env.OPENROUTER_API_KEYS,
       openrouterApiKey: openrouterApiKeyForInstance,
-      model,
+      model: requestedModel,
       gatewayToken: crypto.randomBytes(32).toString("hex"),
     };
 
@@ -1296,7 +1334,7 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
     channel,
     channelConfig,
     selectedModels = [],
-    model = "openrouter/auto",
+    model,
   } = req.body || {};
 
   const userIdentifier = bodyUserId || walletAddress;
@@ -1337,7 +1375,8 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
     const instanceId = uuidv4();
     const ch = channel;
     const cc = channelConfig;
-    const sm = selectedModels || [];
+    const sm = Array.isArray(selectedModels) ? selectedModels : [];
+    const requestedModel = resolveRequestedModel({ model, selectedModels: sm });
 
     let provisionedKeyData = null;
     const provisioningKey = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
@@ -1369,7 +1408,7 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
         ? undefined
         : process.env.OPENROUTER_API_KEYS,
       openrouterApiKey: openrouterApiKeyForInstance,
-      model,
+      model: requestedModel,
     };
 
     switch (ch) {

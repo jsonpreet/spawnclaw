@@ -20,6 +20,7 @@ export interface CreateInstanceRequest {
     telegramBotToken?: string;
     phoneNumber?: string;
   };
+  model?: string;
   selectedModels?: string[];
 }
 
