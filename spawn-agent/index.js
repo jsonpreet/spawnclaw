@@ -143,8 +143,10 @@ app.post("/spawn", authenticate, async (req, res) => {
     envVars.push(`-e INSTALL_DAEMON=${escapeShellArg(installDaemon)}`);
 
     // Map host port directly to the same container port (1:1 mapping)
+    // Add DNS servers to fix network connectivity issues on some VPS providers
     const dockerCmd = `docker run -d --name ${safeInstanceId} \
       --memory=${safeMemory} --cpus=${safeCpus} \
+      --dns 8.8.8.8 --dns 8.8.4.4 \
       -p ${assignedPort}:${assignedPort} \
       ${envVars.join(" ")} \
       spawnclaw-runtime`;
