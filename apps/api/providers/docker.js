@@ -270,6 +270,51 @@ export class DockerProvider extends ComputeProviderInterface {
       removed: toRemove.length,
     };
   }
+
+  /**
+   * Get analytics summary for all instances
+   */
+  async getAnalyticsSummary() {
+    return this.apiCall("GET", "/analytics/summary/all");
+  }
+
+  /**
+   * Get analytics for a specific instance
+   */
+  async getInstanceAnalytics(instanceId) {
+    return this.apiCall("GET", `/analytics/${instanceId}`);
+  }
+
+  /**
+   * Get Telegram pairing requests
+   */
+  async getTelegramPairingRequests(instanceId) {
+    return this.apiCall("GET", `/pairing/telegram/${instanceId}`);
+  }
+
+  /**
+   * Approve Telegram pairing request
+   */
+  async approveTelegramPairing(instanceId, code, notify) {
+    return this.apiCall("POST", `/pairing/telegram/${instanceId}/approve`, {
+      code,
+      notify,
+    });
+  }
+
+  /**
+   * Generate WhatsApp QR code
+   */
+  async generateWhatsAppQR(instanceId, force) {
+    return this.apiCall("POST", `/whatsapp/qr/${instanceId}`, { force });
+  }
+
+  /**
+   * Get WhatsApp connection status
+   */
+  async getWhatsAppStatus(instanceId) {
+    return this.apiCall("GET", `/whatsapp/status/${instanceId}`);
+  }
 }
 
 export default DockerProvider;

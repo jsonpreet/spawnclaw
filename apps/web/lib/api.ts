@@ -332,33 +332,17 @@ export class APIClient {
     return this.handleResponse<any>(response, "Invalid coupon");
   }
 
-  // Spawn-agent methods (via proxy)
-  private getSpawnAgentHeaders(): HeadersInit {
-    const secret = process.env.NEXT_PUBLIC_SPAWNCLAW_SECRET || "";
-    return {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${secret}`,
-    };
-  }
+  // Spawn-agent methods (via Main API proxy)
 
   async getTelegramPairingRequests(instanceId: string): Promise<any> {
-    // Same-origin: Next.js API route /api/proxy forwards to spawn-agent
     const response = await fetch(
-      `/api/proxy?path=/pairing/telegram/${instanceId}`,
-      { headers: this.getSpawnAgentHeaders() },
+      `${API_URL}/api/instances/${instanceId}/pairing/telegram`,
+      { headers: this.getHeaders() },
     );
-    if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
-      const msg =
-        [err.details, err.error, err.message].find(
-          (s) => typeof s === "string",
-        ) || `Failed to fetch pairing requests (${response.status})`;
-      throw new Error(String(msg));
-    }
-    return response.json();
+    return this.handleResponse<any>(
+      response,
+      "Failed to fetch pairing requests",
+    );
   }
 
   async approveTelegramPairing(
@@ -367,121 +351,66 @@ export class APIClient {
     notify: boolean = false,
   ): Promise<any> {
     const response = await fetch(
-      `/api/proxy?path=/pairing/telegram/${instanceId}/approve`,
+      `${API_URL}/api/instances/${instanceId}/pairing/telegram/approve`,
       {
         method: "POST",
-        headers: this.getSpawnAgentHeaders(),
+        headers: this.getHeaders(),
         body: JSON.stringify({ code, notify }),
       },
     );
-    if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
-      const msg =
-        [err.details, err.error, err.message].find(
-          (s) => typeof s === "string",
-        ) || `Failed to approve pairing (${response.status})`;
-      throw new Error(String(msg));
-    }
-    return response.json();
+    return this.handleResponse<any>(response, "Failed to approve pairing");
   }
 
-  async getWhatsAppQR(instanceId: string): Promise<any> {
-    const response = await fetch(`/api/proxy?path=/whatsapp/${instanceId}/qr`, {
-      headers: this.getSpawnAgentHeaders(),
-    });
-    if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
-      const msg =
-        [err.details, err.error, err.message].find(
-          (s) => typeof s === "string",
-        ) || `Failed to fetch QR code (${response.status})`;
-      throw new Error(String(msg));
-    }
-    return response.json();
-  }
+  // getWhatsAppQR was removed as it relied on a non-existent GET endpoint.
+  // Use generateWhatsAppQR instead.
 
   async generateWhatsAppQR(
     instanceId: string,
     force: boolean = false,
   ): Promise<any> {
-    const response = await fetch(`/api/proxy?path=/whatsapp/qr/${instanceId}`, {
-      method: "POST",
-      headers: this.getSpawnAgentHeaders(),
-      body: JSON.stringify({ force }),
-    });
-    if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
-      const msg =
-        [err.details, err.error, err.message].find(
-          (s) => typeof s === "string",
-        ) || `Failed to generate QR code (${response.status})`;
-      throw new Error(String(msg));
-    }
-    return response.json();
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/whatsapp/qr`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ force }),
+      },
+    );
+    return this.handleResponse<any>(response, "Failed to generate QR code");
   }
 
   async getWhatsAppStatus(instanceId: string): Promise<any> {
     const response = await fetch(
-      `/api/proxy?path=/whatsapp/status/${instanceId}`,
-      { headers: this.getSpawnAgentHeaders() },
+      `${API_URL}/api/instances/${instanceId}/whatsapp/status`,
+      { headers: this.getHeaders() },
     );
-    if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
-      const msg =
-        [err.details, err.error, err.message].find(
-          (s) => typeof s === "string",
-        ) || `Failed to fetch WhatsApp status (${response.status})`;
-      throw new Error(String(msg));
-    }
-    return response.json();
+    return this.handleResponse<any>(
+      response,
+      "Failed to fetch WhatsApp status",
+    );
   }
 
   async getAnalyticsSummary(): Promise<any> {
-    const response = await fetch(`/api/proxy?path=/analytics/summary/all`, {
-      headers: this.getSpawnAgentHeaders(),
+    const response = await fetch(`${API_URL}/api/analytics/summary`, {
+      headers: this.getHeaders(),
     });
-    if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
-      const msg =
-        [err.details, err.error, err.message].find(
-          (s) => typeof s === "string",
-        ) || `Failed to fetch analytics summary (${response.status})`;
-      throw new Error(String(msg));
-    }
-    return response.json();
+    return this.handleResponse<any>(
+      response,
+      "Failed to fetch analytics summary",
+    );
   }
 
   async getInstanceAnalytics(instanceId: string): Promise<any> {
-    const response = await fetch(`/api/proxy?path=/analytics/${instanceId}`, {
-      headers: this.getSpawnAgentHeaders(),
-    });
-    if (!response.ok) {
-      const err = (await response.json().catch(() => ({}))) as Record<
-        string,
-        unknown
-      >;
-      const msg =
-        [err.details, err.error, err.message].find(
-          (s) => typeof s === "string",
-        ) || `Failed to fetch instance analytics (${response.status})`;
-      throw new Error(String(msg));
-    }
-    return response.json();
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/analytics`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<any>(
+      response,
+      "Failed to fetch instance analytics",
+    );
   }
 }
 
