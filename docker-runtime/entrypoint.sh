@@ -101,36 +101,35 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
     openclaw config set agents.defaults.model.primary "$OPENROUTER_MODEL"
   fi
   
-  # Enable default plugins (memory-core, etc.)
-  echo "Enabling default plugins..."
+  # Enable default plugins and features
+  echo "Enabling default features..."
   node -e "
     const fs = require('fs');
     const configPath = '$HOME/.openclaw/openclaw.json';
     if (fs.existsSync(configPath)) {
       const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      
+      // Enable memory-core plugin
       config.plugins = config.plugins || {};
       config.plugins.entries = config.plugins.entries || {};
       config.plugins.allow = Array.isArray(config.plugins.allow) ? config.plugins.allow : [];
 
-      const defaultPlugins = ['memory-core', 'web-browser', 'calculator', 'time'];
+      // Enable memory-core
+      config.plugins.entries['memory-core'] = { enabled: true };
+      if (!config.plugins.allow.includes('memory-core')) {
+        config.plugins.allow.push('memory-core');
+      }
       
-      defaultPlugins.forEach(plugin => {
-        if (!config.plugins.entries[plugin]) {
-          config.plugins.entries[plugin] = { enabled: true };
-        } else {
-          config.plugins.entries[plugin].enabled = true;
-        }
-        if (!config.plugins.allow.includes(plugin)) {
-          config.plugins.allow.push(plugin);
-        }
-      });
-      
-      // Explicitly set memory slot to memory-core
+      // Set memory slot
       config.plugins.slots = config.plugins.slots || {};
       config.plugins.slots.memory = 'memory-core';
 
+      // Enable built-in browser tool
+      config.browser = config.browser || {};
+      config.browser.enabled = true;
+
       fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
-      console.log('Enabled plugins: ' + defaultPlugins.join(', '));
+      console.log('Enabled: memory-core plugin, browser tool');
     }
   "
   
