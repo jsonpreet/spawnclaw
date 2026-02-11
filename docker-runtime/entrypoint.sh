@@ -2,8 +2,18 @@
 
 set -e
 
-# Single Node heap limit (avoid duplicate from Dockerfile + entrypoint)
-export NODE_OPTIONS="--max-old-space-size=8192"
+# Auto-detect container memory limit and set Node heap accordingly
+# Prevents V8 from requesting more heap than the container allows (causes silent crash)
+CONTAINER_MEM_BYTES=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null || echo "0")
+if [ "$CONTAINER_MEM_BYTES" != "max" ] && [ "$CONTAINER_MEM_BYTES" -gt 0 ] 2>/dev/null; then
+  # Convert bytes to MB and use 75% for Node heap (leave room for OS, stack, native code)
+  HEAP_MB=$(( CONTAINER_MEM_BYTES / 1048576 * 75 / 100 ))
+  [ "$HEAP_MB" -lt 256 ] && HEAP_MB=256
+  [ "$HEAP_MB" -gt 4096 ] && HEAP_MB=4096
+else
+  HEAP_MB=768
+fi
+export NODE_OPTIONS="--max-old-space-size=$HEAP_MB"
 
 echo "Starting SpawnClaw OpenClaw Runtime... (entrypoint v2 + --skip-health)"
 

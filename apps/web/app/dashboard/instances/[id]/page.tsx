@@ -293,6 +293,44 @@ export default function InstanceDetails() {
               </div>
             </div>
           </div>
+
+          <ChannelSettings
+            instanceId={instance.id}
+            channel={instance.channel}
+            channelConfig={channelConfig}
+            instanceStatus={instance.status}
+            onUpdate={loadInstance}
+          />
+
+          <div className="card">
+            <h2 className="font-display font-bold text-base text-dark mb-3">
+              Help
+            </h2>
+            <p className="text-sm text-muted mb-3">
+              Need help with your instance? Check the documentation.
+            </p>
+            <a
+              href="https://docs.openclaw.ai"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-highlight hover:text-highlight-hover transition-colors"
+            >
+              OpenClaw Docs
+              <svg
+                className="w-3.5 h-3.5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"
+                />
+              </svg>
+            </a>
+          </div>
         </div>
 
         {/* Right column */}
@@ -355,79 +393,6 @@ export default function InstanceDetails() {
               </div>
             </>
           )}
-
-          <div className="card">
-            <h2 className="font-display font-bold text-base text-dark mb-4">
-              Channel Config
-            </h2>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted">Type</span>
-                <span className="text-dark capitalize">{instance.channel}</span>
-              </div>
-              {Object.entries(channelConfig).map(([key, value]) => (
-                <div
-                  key={key}
-                  className="flex items-start justify-between text-sm"
-                >
-                  <span className="text-muted capitalize shrink-0">
-                    {key.replace(/_/g, " ")}
-                  </span>
-                  <span className="text-dark font-mono text-xs text-right ml-4 break-all">
-                    {String(value).length > 20
-                      ? String(value).slice(0, 12) +
-                        "..." +
-                        String(value).slice(-6)
-                      : String(value)}
-                  </span>
-                </div>
-              ))}
-              {instance.status === "running" &&
-                instance.channel === "telegram" && (
-                  <div className="flex items-center gap-2 text-sm mt-2">
-                    <span className="w-2 h-2 bg-emerald-500 rounded-full" />
-                    <span className="text-emerald-600 font-medium">
-                      Connected
-                    </span>
-                  </div>
-                )}
-            </div>
-          </div>
-
-          {/* Channel Settings - Telegram Pairing & WhatsApp QR */}
-          {instance.status === "running" && (
-            <ChannelSettings instanceId={instance.id} onUpdate={loadInstance} />
-          )}
-
-          <div className="card">
-            <h2 className="font-display font-bold text-base text-dark mb-3">
-              Help
-            </h2>
-            <p className="text-sm text-muted mb-3">
-              Need help with your instance? Check the documentation.
-            </p>
-            <a
-              href="https://docs.openclaw.ai"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-highlight hover:text-highlight-hover transition-colors"
-            >
-              OpenClaw Docs
-              <svg
-                className="w-3.5 h-3.5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"
-                />
-              </svg>
-            </a>
-          </div>
         </div>
       </div>
     </div>

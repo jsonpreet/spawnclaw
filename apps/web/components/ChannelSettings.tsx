@@ -23,6 +23,9 @@ interface WhatsAppStatus {
 
 interface ChannelSettingsProps {
   instanceId: string;
+  channel: string;
+  channelConfig: Record<string, any>;
+  instanceStatus: string;
   onUpdate?: () => void;
 }
 
@@ -31,6 +34,9 @@ const SPAWN_AGENT_SECRET = process.env.NEXT_PUBLIC_SPAWNCLAW_SECRET || "";
 
 export default function ChannelSettings({
   instanceId,
+  channel,
+  channelConfig,
+  instanceStatus,
   onUpdate,
 }: ChannelSettingsProps) {
   const [activeTab, setActiveTab] = useState<"telegram" | "whatsapp">(
@@ -55,8 +61,6 @@ export default function ChannelSettings({
   useEffect(() => {
     if (activeTab === "telegram") {
       loadTelegramPairingRequests();
-      const interval = setInterval(loadTelegramPairingRequests, 5000);
-      return () => clearInterval(interval);
     } else if (activeTab === "whatsapp") {
       loadWhatsAppStatus();
     }
@@ -146,197 +150,253 @@ export default function ChannelSettings({
   };
 
   return (
-    <div className="bg-card rounded-lg border border-border p-6">
-      <h3 className="text-lg font-semibold mb-4">Channel Configuration</h3>
-
-      {/* Tabs */}
-      <div className="flex gap-2 mb-6 border-b border-border">
-        <button
-          onClick={() => setActiveTab("telegram")}
-          className={`px-4 py-2 font-medium transition-colors ${
-            activeTab === "telegram"
-              ? "text-primary border-b-2 border-primary"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Telegram
-        </button>
-        <button
-          onClick={() => setActiveTab("whatsapp")}
-          className={`px-4 py-2 font-medium transition-colors ${
-            activeTab === "whatsapp"
-              ? "text-primary border-b-2 border-primary"
-              : "text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          WhatsApp
-        </button>
-      </div>
-
-      {/* Telegram Tab */}
-      {activeTab === "telegram" && (
-        <div>
-          <div className="mb-4">
-            <h4 className="font-medium mb-2">Pending Pairing Requests</h4>
-            <p className="text-sm text-muted-foreground mb-2">
-              Users who message your bot get a pairing code from the bot. Their
-              request (with that code) appears here for you to approve.
-            </p>
-            <p className="text-xs text-muted-foreground">
-              There is no code to copy in advance. Share your bot’s link or
-              @username with users; when they message the bot, the bot gives
-              them a code and their request shows up below.
-            </p>
+    <div className="card bg-white">
+      <div className="mb-6">
+        <h3 className="text-lg font-semibold mb-4 text-dark">Channel Config</h3>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-muted">Type</span>
+            <span className="text-dark capitalize font-medium">{channel}</span>
           </div>
-
-          {telegramLoading && telegramRequests.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              Loading...
+          {Object.entries(channelConfig).map(([key, value]) => (
+            <div key={key} className="flex items-start justify-between text-sm">
+              <span className="text-muted capitalize shrink-0">
+                {key.replace(/_/g, " ")}
+              </span>
+              <span className="text-dark font-mono text-xs text-right ml-4 break-all">
+                {String(value).length > 25
+                  ? String(value).slice(0, 15) + "..." + String(value).slice(-8)
+                  : String(value)}
+              </span>
             </div>
-          ) : telegramRequests.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <p className="font-medium text-foreground">
-                No pending pairing requests
-              </p>
-              <p className="text-sm mt-2">
-                When someone messages your Telegram bot, the bot will reply
-                with a pairing code and their request will appear here. You then
-                click Approve to allow them access.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {telegramRequests.map((request) => (
-                <div
-                  key={request.code}
-                  className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-accent/50 transition-colors"
-                >
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      {request.meta?.username && (
-                        <span className="font-medium">
-                          @{request.meta.username}
-                        </span>
-                      )}
-                      {request.meta?.firstName && (
-                        <span className="text-muted-foreground">
-                          ({request.meta.firstName}{" "}
-                          {request.meta.lastName || ""})
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-sm text-muted-foreground space-y-0.5">
-                      <div>
-                        User ID: <span className="font-mono">{request.id}</span>
-                      </div>
-                      <div>
-                        Code:{" "}
-                        <span className="font-mono font-semibold text-foreground">
-                          {request.code}
-                        </span>
-                      </div>
-                      <div>Requested: {formatTimeAgo(request.createdAt)}</div>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => approveTelegramPairing(request.code, true)}
-                      disabled={approving === request.code}
-                      className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 text-sm font-medium"
-                    >
-                      {approving === request.code
-                        ? "Approving..."
-                        : "Approve & Notify"}
-                    </button>
-                    <button
-                      onClick={() =>
-                        approveTelegramPairing(request.code, false)
-                      }
-                      disabled={approving === request.code}
-                      className="px-4 py-2 border border-border rounded-md hover:bg-accent text-sm font-medium"
-                    >
-                      Approve
-                    </button>
-                  </div>
-                </div>
-              ))}
+          ))}
+          {instanceStatus === "running" && channel === "telegram" && (
+            <div className="flex items-center gap-2 text-sm mt-2">
+              <span className="w-2 h-2 bg-emerald-500 rounded-full" />
+              <span className="text-emerald-600 font-medium">Connected</span>
             </div>
           )}
         </div>
-      )}
+      </div>
 
-      {/* WhatsApp Tab */}
-      {activeTab === "whatsapp" && (
-        <div>
-          <div className="mb-4">
-            <h4 className="font-medium mb-2">WhatsApp Connection</h4>
-            <p className="text-sm text-muted-foreground mb-4">
-              Scan the QR code with WhatsApp to link your account
-            </p>
+      <div className="h-px bg-border w-full mb-6" />
+
+      {instanceStatus === "running" ? (
+        <>
+          {/* Tabs */}
+          <div className="flex gap-2 mb-6 border-b border-border">
+            <button
+              onClick={() => setActiveTab("telegram")}
+              className={`px-4 py-2 font-medium transition-colors ${
+                activeTab === "telegram"
+                  ? "text-primary border-b-2 border-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Telegram
+            </button>
+            <button
+              onClick={() => setActiveTab("whatsapp")}
+              className={`px-4 py-2 font-medium transition-colors ${
+                activeTab === "whatsapp"
+                  ? "text-primary border-b-2 border-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              WhatsApp
+            </button>
           </div>
 
-          {whatsappLoading ? (
-            <div className="text-center py-8 text-muted-foreground">
-              Loading...
-            </div>
-          ) : whatsappStatus?.connected ? (
-            <div className="space-y-4">
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-2 h-2 bg-emerald-500 rounded-full" />
-                  <span className="font-medium text-emerald-900">
-                    Connected
-                  </span>
+          {/* Telegram Tab */}
+          {activeTab === "telegram" && (
+            <div>
+              <div className="mb-4">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-medium">Pending Pairing Requests</h4>
+                  <button
+                    onClick={loadTelegramPairingRequests}
+                    disabled={telegramLoading}
+                    className="text-xs text-highlight hover:underline uppercase tracking-wider font-bold flex items-center gap-1"
+                  >
+                    {telegramLoading && (
+                      <span className="w-2.5 h-2.5 border border-highlight border-t-transparent rounded-full animate-spin" />
+                    )}
+                    Refresh
+                  </button>
                 </div>
-                {whatsappStatus.phoneNumber && (
-                  <p className="text-sm text-emerald-700">
-                    Phone: {whatsappStatus.phoneNumber}
-                  </p>
-                )}
+                <p className="text-sm text-muted-foreground mb-2">
+                  Users who message your bot get a pairing code from the bot.
+                  Their request (with that code) appears here for you to
+                  approve.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  There is no code to copy in advance. Share your bot’s link or
+                  @username with users; when they message the bot, the bot gives
+                  them a code and their request shows up below.
+                </p>
               </div>
-              <button
-                onClick={() => generateWhatsAppQr(true)}
-                disabled={generatingQr}
-                className="px-4 py-2 border border-border rounded-md hover:bg-accent"
-              >
-                Generate New QR (Relink)
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {whatsappQr ? (
-                <div className="space-y-4">
-                  <div className="p-6 bg-white border border-border rounded-lg text-center">
-                    <img
-                      src={whatsappQr}
-                      alt="WhatsApp QR Code"
-                      className="mx-auto mb-4 w-64 h-64"
-                    />
-                    <p className="text-sm text-muted-foreground">
-                      1. Open WhatsApp on your phone
-                      <br />
-                      2. Go to Settings → Linked Devices
-                      <br />
-                      3. Tap "Link a Device" and scan this code
-                    </p>
-                  </div>
-                  <p className="text-xs text-center text-muted-foreground">
-                    Waiting for connection... (QR expires in 3 minutes)
+
+              {telegramLoading && telegramRequests.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  Loading...
+                </div>
+              ) : telegramRequests.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p className="font-medium text-foreground">
+                    No pending pairing requests
+                  </p>
+                  <p className="text-sm mt-2">
+                    When someone messages your Telegram bot, the bot will reply
+                    with a pairing code and their request will appear here. You
+                    then click Approve to allow them access.
                   </p>
                 </div>
               ) : (
-                <div className="text-center py-8">
-                  <button
-                    onClick={() => generateWhatsAppQr(false)}
-                    disabled={generatingQr}
-                    className="px-6 py-3 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 font-medium"
-                  >
-                    {generatingQr ? "Generating QR..." : "Generate QR Code"}
-                  </button>
+                <div className="space-y-3">
+                  {telegramRequests.map((request) => (
+                    <div
+                      key={request.code}
+                      className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-accent/50 transition-colors"
+                    >
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          {request.meta?.username && (
+                            <span className="font-medium">
+                              @{request.meta.username}
+                            </span>
+                          )}
+                          {request.meta?.firstName && (
+                            <span className="text-muted-foreground">
+                              ({request.meta.firstName}{" "}
+                              {request.meta.lastName || ""})
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-sm text-muted-foreground space-y-0.5">
+                          <div>
+                            User ID:{" "}
+                            <span className="font-mono">{request.id}</span>
+                          </div>
+                          <div>
+                            Code:{" "}
+                            <span className="font-mono font-semibold text-foreground">
+                              {request.code}
+                            </span>
+                          </div>
+                          <div>
+                            Requested: {formatTimeAgo(request.createdAt)}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() =>
+                            approveTelegramPairing(request.code, true)
+                          }
+                          disabled={approving === request.code}
+                          className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 text-sm font-medium"
+                        >
+                          {approving === request.code
+                            ? "Approving..."
+                            : "Approve & Notify"}
+                        </button>
+                        <button
+                          onClick={() =>
+                            approveTelegramPairing(request.code, false)
+                          }
+                          disabled={approving === request.code}
+                          className="px-4 py-2 border border-border rounded-md hover:bg-accent text-sm font-medium"
+                        >
+                          Approve
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           )}
+
+          {/* WhatsApp Tab */}
+          {activeTab === "whatsapp" && (
+            <div>
+              <div className="mb-4">
+                <h4 className="font-medium mb-2">WhatsApp Connection</h4>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Scan the QR code with WhatsApp to link your account
+                </p>
+              </div>
+
+              {whatsappLoading ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  Loading...
+                </div>
+              ) : whatsappStatus?.connected ? (
+                <div className="space-y-4">
+                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className="w-2 h-2 bg-emerald-500 rounded-full" />
+                      <span className="font-medium text-emerald-900">
+                        Connected
+                      </span>
+                    </div>
+                    {whatsappStatus.phoneNumber && (
+                      <p className="text-sm text-emerald-700">
+                        Phone: {whatsappStatus.phoneNumber}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => generateWhatsAppQr(true)}
+                    disabled={generatingQr}
+                    className="px-4 py-2 border border-border rounded-md hover:bg-accent"
+                  >
+                    Generate New QR (Relink)
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {whatsappQr ? (
+                    <div className="space-y-4">
+                      <div className="p-6 bg-white border border-border rounded-lg text-center">
+                        <img
+                          src={whatsappQr}
+                          alt="WhatsApp QR Code"
+                          className="mx-auto mb-4 w-64 h-64"
+                        />
+                        <p className="text-sm text-muted-foreground">
+                          1. Open WhatsApp on your phone
+                          <br />
+                          2. Go to Settings → Linked Devices
+                          <br />
+                          3. Tap "Link a Device" and scan this code
+                        </p>
+                      </div>
+                      <p className="text-xs text-center text-muted-foreground">
+                        Waiting for connection... (QR expires in 3 minutes)
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="text-center py-8">
+                      <button
+                        onClick={() => generateWhatsAppQr(false)}
+                        disabled={generatingQr}
+                        className="px-6 py-3 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50 font-medium"
+                      >
+                        {generatingQr ? "Generating QR..." : "Generate QR Code"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="text-center py-4">
+          <p className="text-sm text-muted italic">
+            Start the instance to manage channel pairings.
+          </p>
         </div>
       )}
     </div>
