@@ -297,6 +297,15 @@ class AdminAPI {
   async updateProvider(id: string): Promise<any> {
     return this.request(`/api/admin/providers/${id}/update`, { method: 'POST' });
   }
+
+  // Docker cleanup
+  async clearDockerCache(id: string): Promise<any> {
+    return this.request(`/api/admin/providers/${id}/docker-cache/clear`, { method: 'POST' });
+  }
+
+  async pruneDockerImages(id: string): Promise<any> {
+    return this.request(`/api/admin/providers/${id}/docker-images/prune`, { method: 'POST' });
+  }
 }
 
 export const adminApi = new AdminAPI();

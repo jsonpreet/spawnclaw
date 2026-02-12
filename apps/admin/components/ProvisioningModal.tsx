@@ -394,28 +394,35 @@ export default function ProvisioningModal({ providerId, providerUrl, initialSsh,
             <p className="text-xs text-muted mb-4">{host}</p>
 
             {/* Progress bar */}
-            {job?.steps && (
-              <div className="mb-4">
-                <div className="flex justify-between text-xs text-muted mb-1.5">
-                  <span>
-                    Step {(job.steps.filter(s => s.status === 'done').length)} of {job.steps.length - 1}
-                  </span>
-                  <span>
-                    {Math.round((job.steps.filter(s => s.status === 'done').length / (job.steps.length - 1)) * 100)}%
-                  </span>
+            {job?.steps && (() => {
+              // Exclude "done" step from progress calculation
+              const workingSteps = job.steps.slice(0, -1);
+              const completedSteps = workingSteps.filter(s => s.status === 'done').length;
+              const totalSteps = workingSteps.length;
+              const progress = Math.round((completedSteps / totalSteps) * 100);
+              return (
+                <div className="mb-4">
+                  <div className="flex justify-between text-xs text-muted mb-1.5">
+                    <span>
+                      Step {completedSteps} of {totalSteps}
+                    </span>
+                    <span>
+                      {progress}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 bg-border rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        job.status === 'failed' ? 'bg-red-500' :
+                        job.status === 'completed' ? 'bg-brand-green' :
+                        'bg-highlight'
+                      }`}
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1.5 bg-border rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      job.status === 'failed' ? 'bg-red-500' :
-                      job.status === 'completed' ? 'bg-brand-green' :
-                      'bg-highlight'
-                    }`}
-                    style={{ width: `${(job.steps.filter(s => s.status === 'done').length / (job.steps.length - 1)) * 100}%` }}
-                  />
-                </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Error banner */}
             {job?.error && (

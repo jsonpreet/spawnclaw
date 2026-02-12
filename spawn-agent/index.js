@@ -907,6 +907,50 @@ app.post("/update", authenticate, async (req, res) => {
   }, 500);
 });
 
+// Clear Docker build cache
+app.post("/admin/docker-cache/clear", authenticate, async (req, res) => {
+  console.log("Docker build cache clear requested");
+  try {
+    const { stdout } = await execAsync("docker builder prune -f", {
+      timeout: 30000,
+    });
+    console.log("Docker build cache cleared:", stdout.trim());
+    res.json({
+      success: true,
+      message: "Docker build cache cleared successfully",
+      output: stdout.trim(),
+    });
+  } catch (error) {
+    console.error("Failed to clear Docker cache:", error.message);
+    res.status(500).json({
+      success: false,
+      error: `Failed to clear cache: ${error.message}`,
+    });
+  }
+});
+
+// Prune dangling Docker images
+app.post("/admin/docker-images/prune", authenticate, async (req, res) => {
+  console.log("Docker image prune requested");
+  try {
+    const { stdout } = await execAsync("docker image prune -f", {
+      timeout: 60000,
+    });
+    console.log("Docker images pruned:", stdout.trim());
+    res.json({
+      success: true,
+      message: "Dangling images pruned successfully",
+      output: stdout.trim(),
+    });
+  } catch (error) {
+    console.error("Failed to prune images:", error.message);
+    res.status(500).json({
+      success: false,
+      error: `Failed to prune images: ${error.message}`,
+    });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Spawn Agent API running on port ${PORT}`);
   console.log(`Protect with firewall: allow only Control Plane IP`);

@@ -311,6 +311,70 @@ export default function ProvidersPage() {
     });
   };
 
+  const clearDockerCache = async (id: string, name: string) => {
+    setDialog({
+      open: true,
+      title: "Clear Docker Cache",
+      message: `Clear Docker build cache on ${name}? This fixes "parent snapshot does not exist" build errors.`,
+      confirmLabel: "Clear Cache",
+      showCancel: true,
+      onConfirm: async () => {
+        try {
+          await adminApi.clearDockerCache(id);
+          setDialog((d) => ({
+            ...d,
+            open: true,
+            title: "Cache Cleared",
+            message: "Docker build cache cleared successfully. Try your operation again.",
+            showCancel: false,
+            onConfirm: closeDialog,
+          }));
+        } catch (err) {
+          setDialog((d) => ({
+            ...d,
+            open: true,
+            title: "Error",
+            message: "Failed: " + (err as Error).message,
+            showCancel: false,
+            onConfirm: closeDialog,
+          }));
+        }
+      },
+    });
+  };
+
+  const pruneDockerImages = async (id: string, name: string) => {
+    setDialog({
+      open: true,
+      title: "Prune Docker Images",
+      message: `Remove dangling Docker images on ${name}? This frees up disk space.`,
+      confirmLabel: "Prune",
+      showCancel: true,
+      onConfirm: async () => {
+        try {
+          await adminApi.pruneDockerImages(id);
+          setDialog((d) => ({
+            ...d,
+            open: true,
+            title: "Images Pruned",
+            message: "Dangling images removed successfully. Disk space has been freed.",
+            showCancel: false,
+            onConfirm: closeDialog,
+          }));
+        } catch (err) {
+          setDialog((d) => ({
+            ...d,
+            open: true,
+            title: "Error",
+            message: "Failed: " + (err as Error).message,
+            showCancel: false,
+            onConfirm: closeDialog,
+          }));
+        }
+      },
+    });
+  };
+
   const healthDot = (status: string) => {
     switch (status) {
       case "healthy":
@@ -882,6 +946,18 @@ export default function ProvidersPage() {
                   className="text-xs px-3 py-1.5 rounded-md text-highlight hover:bg-highlight/5 transition-all duration-300"
                 >
                   Provision
+                </button>
+                <button
+                  onClick={() => clearDockerCache(p.id, p.name)}
+                  className="text-xs px-3 py-1.5 rounded-md text-orange-600 hover:bg-orange-50 transition-all duration-300"
+                >
+                  Clear Cache
+                </button>
+                <button
+                  onClick={() => pruneDockerImages(p.id, p.name)}
+                  className="text-xs px-3 py-1.5 rounded-md text-red-600 hover:bg-red-50 transition-all duration-300"
+                >
+                  Prune Images
                 </button>
                 <button
                   onClick={() => openEditForm(p)}

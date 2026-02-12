@@ -2737,6 +2737,72 @@ app.post(
   },
 );
 
+// --- Admin: Docker Cleanup ---
+
+app.post(
+  "/api/admin/providers/:id/docker-cache/clear",
+  requireAdminWallet,
+  async (req, res) => {
+    try {
+      const provider = await getProviderById(req.params.id);
+      if (!provider)
+        return res.status(404).json({ error: "Provider not found" });
+
+      const response = await fetch(`${provider.url}/admin/docker-cache/clear`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${provider.secret}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(30000), // 30 second timeout for cache prune
+      });
+      if (!response.ok) {
+        return res
+          .status(502)
+          .json({ error: `VPS returned ${response.status}` });
+      }
+      const data = await response.json();
+      res.json(data);
+    } catch (error) {
+      res
+        .status(502)
+        .json({ error: `Failed to clear Docker cache: ${error.message}` });
+    }
+  },
+);
+
+app.post(
+  "/api/admin/providers/:id/docker-images/prune",
+  requireAdminWallet,
+  async (req, res) => {
+    try {
+      const provider = await getProviderById(req.params.id);
+      if (!provider)
+        return res.status(404).json({ error: "Provider not found" });
+
+      const response = await fetch(`${provider.url}/admin/docker-images/prune`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${provider.secret}`,
+          "Content-Type": "application/json",
+        },
+        signal: AbortSignal.timeout(60000), // 60 second timeout for image prune
+      });
+      if (!response.ok) {
+        return res
+          .status(502)
+          .json({ error: `VPS returned ${response.status}` });
+      }
+      const data = await response.json();
+      res.json(data);
+    } catch (error) {
+      res
+        .status(502)
+        .json({ error: `Failed to prune Docker images: ${error.message}` });
+    }
+  },
+);
+
 // --- Admin: Usage & OpenRouter Keys ---
 
 app.get("/api/admin/usage/summary", requireAdminWallet, async (_req, res) => {
