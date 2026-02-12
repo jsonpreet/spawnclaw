@@ -183,11 +183,6 @@ export default function TelegramConfig({
       {success && (
         <div className="mb-4 p-3 bg-emerald-50 border border-emerald-100 rounded-lg text-xs text-emerald-600">
           {success}
-          {success.includes("restart") && (
-            <div className="mt-2 font-bold">
-              ⚠️ Please restart the instance to apply changes.
-            </div>
-          )}
         </div>
       )}
 
@@ -285,7 +280,6 @@ export default function TelegramConfig({
                 <option value="pairing">
                   Pairing (recommended) - Requires approval
                 </option>
-                <option value="open">Open - Anyone can message</option>
               </select>
               <p className="text-xs text-muted mt-1">
                 How to handle messages from unknown users

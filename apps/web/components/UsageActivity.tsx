@@ -233,9 +233,20 @@ export default function UsageActivity({
               <span className="text-sm font-medium text-dark">
                 Credit Usage
               </span>
-              <span className="text-sm font-bold text-dark">
-                {usage.percentUsed.toFixed(1)}%
-              </span>
+              <div className="flex items-center gap-2">
+                {usage && (
+                  <span className="text-sm font-bold text-dark">
+                    {usage.percentUsed.toFixed(1)}%
+                  </span>
+                )}
+                <button
+                  onClick={loadUsage}
+                  disabled={loading}
+                  className="text-xs text-highlight hover:underline disabled:opacity-50 uppercase tracking-wider font-bold"
+                >
+                  {loading ? "Loading..." : "Refresh"}
+                </button>
+              </div>
             </div>
             <div className="w-full bg-gray-200 rounded-full h-2.5 mb-4">
               <div

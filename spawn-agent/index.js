@@ -1317,12 +1317,26 @@ app.post(
         `Telegram reconfigured for instance ${safeId}: ${updates.join(", ")}`,
       );
 
+      let message = `Telegram configuration updated successfully. Fields updated: ${updates.join(", ")}. Please restart the instance to apply changes.`;
+
+      // Restart container if botToken was updated
+      if (botToken && updates.includes("botToken")) {
+        try {
+          await execAsync(`docker restart ${safeId}`, { timeout: 30000 });
+          console.log(`Container ${safeId} restarted after bot token update`);
+          message = `Telegram configuration updated successfully. Container restarted to apply changes.`;
+        } catch (restartErr) {
+          console.error("Failed to restart container:", restartErr.message);
+          message = `Telegram configuration updated. Restart may be needed to apply changes.`;
+        }
+      }
+
       res.json({
         success: true,
         instanceId: safeId,
         updates,
-        message: `Telegram configuration updated successfully. Fields updated: ${updates.join(", ")}. Please restart the instance to apply changes.`,
-        restartRequired: true,
+        message,
+        restartRequired: false,
       });
     } catch (error) {
       console.error("Telegram reconfigure error:", error.message);

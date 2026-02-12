@@ -333,11 +333,18 @@ export default function InstanceDetails() {
                   </span>
                 </div>
               ))}
-              {selectedModels.length > 0 && (
+              {selectedModels.length > 0 ? (
                 <div className="flex items-start justify-between text-sm">
                   <span className="text-muted shrink-0">AI Model</span>
                   <span className="text-dark text-right ml-4">
                     {selectedModels.join(", ")}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-start justify-between text-sm">
+                  <span className="text-muted shrink-0">AI Model</span>
+                  <span className="text-muted text-right ml-4">
+                    No model selected
                   </span>
                 </div>
               )}
