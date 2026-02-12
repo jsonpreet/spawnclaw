@@ -885,6 +885,191 @@ app.post("/reinstall", authenticate, async (req, res) => {
   }
 });
 
+// Clean reinstall: Stop all containers, git pull, npm install, rebuild docker, restart
+app.post("/reinstall/clean", authenticate, async (req, res) => {
+  const { stopContainers = false } = req.body || {};
+
+  try {
+    console.log(
+      `Clean reinstall requested via API (stopContainers: ${stopContainers})`,
+    );
+    const repoRoot = path.resolve(__dirname, "..");
+
+    // Step 1: Stop all running containers if requested
+    if (stopContainers) {
+      console.log("Stopping all running containers...");
+      try {
+        const { stdout: containers } = await execAsync(
+          `docker ps -q --filter "name=spawnclaw"`,
+          { timeout: 30000 },
+        );
+        if (containers.trim()) {
+          await execAsync(`docker stop ${containers.trim()}`, {
+            timeout: 60000,
+          });
+          console.log("All containers stopped");
+        }
+      } catch (containerErr) {
+        console.error(
+          "Warning: Failed to stop some containers:",
+          containerErr.message,
+        );
+        // Continue anyway - we don't want to block the reinstall
+      }
+    }
+
+    // Step 2: Git pull
+    console.log("Pulling latest code...");
+    const { stdout: pullOut } = await execAsync(`cd ${repoRoot} && git pull`, {
+      timeout: 60000,
+    });
+
+    // Step 3: NPM install
+    console.log("Installing dependencies...");
+    const { stdout: installOut } = await execAsync(
+      `cd ${__dirname} && npm install`,
+      { timeout: 120000 },
+    );
+
+    // Step 4: Rebuild Docker image
+    console.log("Rebuilding Docker image...");
+    const { stdout: buildOut } = await execAsync(
+      `cd ${repoRoot}/docker-runtime && docker build -t spawnclaw-runtime .`,
+      { timeout: 300000 },
+    );
+
+    // Step 5: Restart Main API
+    execAsync("pm2 restart spawnclaw-api", { cwd: repoRoot }).catch((err) =>
+      console.error("Main API restart failed:", err.message),
+    );
+
+    res.json({
+      status: "reinstalled",
+      clean: true,
+      containersStopped: stopContainers,
+      pull: pullOut.trim(),
+      install: installOut.trim().slice(-300),
+      build: buildOut.trim().slice(-300),
+      message: stopContainers
+        ? "Clean reinstall complete. All containers stopped, code updated, services restarting..."
+        : "Reinstall complete. Code updated, services restarting (containers preserved)...",
+    });
+
+    // Restart after sending response
+    setTimeout(() => process.exit(0), 1000);
+  } catch (error) {
+    console.error("Clean reinstall error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Purge: Remove all containers and clean up Docker resources
+app.post("/admin/purge", authenticate, async (req, res) => {
+  const {
+    removeContainers = true,
+    removeImages = false,
+    pruneVolumes = false,
+    force = false,
+  } = req.body || {};
+
+  try {
+    console.log("Purge requested:", {
+      removeContainers,
+      removeImages,
+      pruneVolumes,
+      force,
+    });
+    const results = [];
+
+    // Step 1: Stop and remove all containers
+    if (removeContainers) {
+      try {
+        // Get all containers (running and stopped)
+        const { stdout: allContainers } = await execAsync(
+          `docker ps -aq --filter "name=spawnclaw"`,
+          { timeout: 30000 },
+        );
+
+        if (allContainers.trim()) {
+          // Stop running ones first
+          try {
+            await execAsync(`docker stop ${allContainers.trim()}`, {
+              timeout: 60000,
+            });
+            results.push("Stopped all running containers");
+          } catch (e) {
+            // Some might already be stopped
+          }
+
+          // Remove all containers
+          const forceFlag = force ? "-f" : "";
+          await execAsync(`docker rm ${forceFlag} ${allContainers.trim()}`, {
+            timeout: 60000,
+          });
+          results.push(
+            `Removed ${allContainers.trim().split("\n").length} containers`,
+          );
+        } else {
+          results.push("No containers found to remove");
+        }
+      } catch (err) {
+        results.push(`Container cleanup warning: ${err.message}`);
+      }
+    }
+
+    // Step 2: Remove images if requested
+    if (removeImages) {
+      try {
+        // Remove dangling images
+        await execAsync(`docker image prune -f`, { timeout: 60000 });
+        results.push("Pruned dangling images");
+
+        // Optionally remove spawnclaw-runtime image
+        try {
+          await execAsync(`docker rmi spawnclaw-runtime`, { timeout: 30000 });
+          results.push("Removed spawnclaw-runtime image");
+        } catch (e) {
+          // Image might not exist
+        }
+      } catch (err) {
+        results.push(`Image cleanup warning: ${err.message}`);
+      }
+    }
+
+    // Step 3: Prune volumes if requested
+    if (pruneVolumes) {
+      try {
+        await execAsync(`docker volume prune -f`, { timeout: 30000 });
+        results.push("Pruned unused volumes");
+      } catch (err) {
+        results.push(`Volume cleanup warning: ${err.message}`);
+      }
+    }
+
+    // Step 4: Clear build cache
+    try {
+      await execAsync(`docker builder prune -f`, { timeout: 30000 });
+      results.push("Cleared build cache");
+    } catch (err) {
+      results.push(`Build cache warning: ${err.message}`);
+    }
+
+    res.json({
+      success: true,
+      purged: true,
+      options: { removeContainers, removeImages, pruneVolumes, force },
+      results,
+      message: "Purge operation completed",
+    });
+  } catch (error) {
+    console.error("Purge error:", error.message);
+    res.status(500).json({
+      error: error.message,
+      partialResults: results,
+    });
+  }
+});
+
 // Update: git pull at repo root, then restart API + spawn-agent via PM2
 app.post("/update", authenticate, async (req, res) => {
   console.log("Update requested via API");

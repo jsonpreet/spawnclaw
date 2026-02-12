@@ -355,6 +355,31 @@ export class DockerProvider extends ComputeProviderInterface {
       `/workspace/${instanceId}/file?path=${encodeURIComponent(filePath)}`,
     );
   }
+
+  /**
+   * Clean reinstall with optional container cleanup
+   */
+  async cleanReinstall(stopContainers = false) {
+    return this.apiCall("POST", "/reinstall/clean", { stopContainers });
+  }
+
+  /**
+   * Purge containers and Docker resources
+   */
+  async purge(options = {}) {
+    const {
+      removeContainers = true,
+      removeImages = false,
+      pruneVolumes = false,
+      force = false,
+    } = options;
+    return this.apiCall("POST", "/admin/purge", {
+      removeContainers,
+      removeImages,
+      pruneVolumes,
+      force,
+    });
+  }
 }
 
 export default DockerProvider;

@@ -1,19 +1,20 @@
-'use client';
+"use client";
 
-import React from 'react';
+import React from "react";
 
 export interface ConfirmDialogProps {
   open: boolean;
   onClose: () => void;
   title: string;
-  message: string;
+  message: string | React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   onConfirm: () => void;
-  variant?: 'default' | 'danger';
+  variant?: "default" | "danger";
   loading?: boolean;
   /** If false, only show one button (OK). Use for alert-style. */
   showCancel?: boolean;
+  disabled?: boolean;
 }
 
 export default function ConfirmDialog({
@@ -21,12 +22,13 @@ export default function ConfirmDialog({
   onClose,
   title,
   message,
-  confirmLabel = 'OK',
-  cancelLabel = 'Cancel',
+  confirmLabel = "OK",
+  cancelLabel = "Cancel",
   onConfirm,
-  variant = 'default',
+  variant = "default",
   loading = false,
   showCancel = true,
+  disabled = false,
 }: ConfirmDialogProps) {
   if (!open) return null;
 
@@ -47,9 +49,9 @@ export default function ConfirmDialog({
   };
 
   const confirmClass =
-    variant === 'danger'
-      ? 'bg-red-600 hover:bg-red-700 text-white'
-      : 'bg-highlight hover:bg-highlight-hover text-white';
+    variant === "danger"
+      ? "bg-red-600 hover:bg-red-700 text-white"
+      : "bg-highlight hover:bg-highlight-hover text-white";
 
   return (
     <div
@@ -60,8 +62,10 @@ export default function ConfirmDialog({
         className="bg-white border border-border rounded-2xl w-full max-w-md p-6 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="font-display font-bold text-lg text-dark mb-2">{title}</h2>
-        <p className="text-sm text-muted whitespace-pre-wrap">{message}</p>
+        <h2 className="font-display font-bold text-lg text-dark mb-2">
+          {title}
+        </h2>
+        <div className="text-sm text-muted whitespace-pre-wrap">{message}</div>
         <div className="flex justify-end gap-3 mt-6">
           {showCancel && (
             <button
@@ -75,10 +79,10 @@ export default function ConfirmDialog({
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={loading}
+            disabled={loading || disabled}
             className={`rounded-full font-bold text-sm px-6 py-2 transition-all duration-300 disabled:opacity-50 ${confirmClass}`}
           >
-            {loading ? 'Please wait...' : confirmLabel}
+            {loading ? "Please wait..." : confirmLabel}
           </button>
         </div>
       </div>
