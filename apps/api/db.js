@@ -659,6 +659,11 @@ export async function deductUserCredits(userId, amount) {
   return Number(result.rows[0].credits);
 }
 
+export async function decrementUserCredits(userId, amount) {
+  // Alias for deductUserCredits for consistency with incrementUserCredits naming
+  return deductUserCredits(userId, amount);
+}
+
 export async function updateLastFreeCredit(userId) {
   await db
     .update(users)

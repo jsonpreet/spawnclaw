@@ -413,6 +413,171 @@ export class APIClient {
       "Failed to fetch instance analytics",
     );
   }
+
+  // ===== WORKSPACE FILE MANAGEMENT =====
+
+  async listWorkspaceFiles(
+    instanceId: string,
+    path: string = ".",
+  ): Promise<{
+    instanceId: string;
+    path: string;
+    files: Array<{ name: string; path: string; fullPath: string }>;
+    count: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/workspace/files?path=${encodeURIComponent(path)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      path: string;
+      files: Array<{ name: string; path: string; fullPath: string }>;
+      count: number;
+    }>(response, "Failed to list workspace files");
+  }
+
+  async readWorkspaceFile(
+    instanceId: string,
+    filePath: string,
+  ): Promise<{
+    instanceId: string;
+    path: string;
+    content: string;
+    size: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/workspace/file?path=${encodeURIComponent(filePath)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      path: string;
+      content: string;
+      size: number;
+    }>(response, "Failed to read workspace file");
+  }
+
+  async writeWorkspaceFile(
+    instanceId: string,
+    filePath: string,
+    content: string,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    path: string;
+    size: number;
+    message: string;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/workspace/file`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ path: filePath, content }),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      path: string;
+      size: number;
+      message: string;
+    }>(response, "Failed to write workspace file");
+  }
+
+  async deleteWorkspaceFile(
+    instanceId: string,
+    filePath: string,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    path: string;
+    message: string;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/workspace/file?path=${encodeURIComponent(filePath)}`,
+      {
+        method: "DELETE",
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      path: string;
+      message: string;
+    }>(response, "Failed to delete workspace file");
+  }
+
+  // ===== CREDIT ALLOCATION & USAGE TRACKING =====
+
+  async getInstanceUsage(instanceId: string): Promise<{
+    instanceId: string;
+    keyHash: string;
+    keyName: string;
+    status: string;
+    limitUsd: number;
+    usageUsd: number;
+    remainingUsd: number;
+    percentUsed: number;
+    lastSyncedAt: string | null;
+    createdAt: string;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/usage`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      keyHash: string;
+      keyName: string;
+      status: string;
+      limitUsd: number;
+      usageUsd: number;
+      remainingUsd: number;
+      percentUsed: number;
+      lastSyncedAt: string | null;
+      createdAt: string;
+    }>(response, "Failed to fetch instance usage");
+  }
+
+  async allocateCreditsToInstance(
+    instanceId: string,
+    credits: number,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    creditsAllocated: number;
+    usdAdded: number;
+    newLimitUsd: number;
+    previousLimitUsd: number;
+    remainingCredits: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/credits/allocate`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ credits }),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      creditsAllocated: number;
+      usdAdded: number;
+      newLimitUsd: number;
+      previousLimitUsd: number;
+      remainingCredits: number;
+    }>(response, "Failed to allocate credits");
+  }
 }
 
 export const apiClient = new APIClient();

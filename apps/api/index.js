@@ -69,6 +69,7 @@ import {
   // Credits
   getUserCredits,
   incrementUserCredits,
+  decrementUserCredits,
   deductUserCredits,
   updateLastFreeCredit,
   insertCreditTransaction,
@@ -1016,6 +1017,117 @@ app.get("/api/instances/:id/logs", async (req, res) => {
     const logs = await provider.logs(instance.id);
     res.json(logs);
   } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ===== WORKSPACE FILE MANAGEMENT ENDPOINTS =====
+// Allow users to edit agent skill.md, heartbeat.md and other markdown files
+
+// List workspace files
+app.get("/api/instances/:id/workspace/files", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const subPath = req.query.path || ".";
+    const data = await provider.listWorkspaceFiles(instance.id, subPath);
+    res.json(data);
+  } catch (error) {
+    console.error("Workspace files list error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Read workspace file
+app.get("/api/instances/:id/workspace/file", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const filePath = req.query.path;
+    if (!filePath)
+      return res.status(400).json({ error: "File path is required" });
+
+    const data = await provider.readWorkspaceFile(instance.id, filePath);
+    res.json(data);
+  } catch (error) {
+    console.error("Workspace file read error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Write workspace file
+app.post("/api/instances/:id/workspace/file", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const { path: filePath, content } = req.body;
+    if (!filePath || content === undefined) {
+      return res
+        .status(400)
+        .json({ error: "File path and content are required" });
+    }
+
+    const data = await provider.writeWorkspaceFile(
+      instance.id,
+      filePath,
+      content,
+    );
+    res.json(data);
+  } catch (error) {
+    console.error("Workspace file write error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Delete workspace file
+app.delete("/api/instances/:id/workspace/file", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const filePath = req.query.path;
+    if (!filePath)
+      return res.status(400).json({ error: "File path is required" });
+
+    const data = await provider.deleteWorkspaceFile(instance.id, filePath);
+    res.json(data);
+  } catch (error) {
+    console.error("Workspace file delete error:", error.message);
     res.status(500).json({ error: error.message });
   }
 });
@@ -2780,14 +2892,17 @@ app.post(
       if (!provider)
         return res.status(404).json({ error: "Provider not found" });
 
-      const response = await fetch(`${provider.url}/admin/docker-images/prune`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${provider.secret}`,
-          "Content-Type": "application/json",
+      const response = await fetch(
+        `${provider.url}/admin/docker-images/prune`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${provider.secret}`,
+            "Content-Type": "application/json",
+          },
+          signal: AbortSignal.timeout(60000), // 60 second timeout for image prune
         },
-        signal: AbortSignal.timeout(60000), // 60 second timeout for image prune
-      });
+      );
       if (!response.ok) {
         return res
           .status(502)
@@ -2988,26 +3103,13 @@ app.post("/api/credits/purchase", async (req, res) => {
       await deductUserBalance(user.id, priceUsd);
     }
 
-    // Add credits
+    // Add credits to user balance
     const creditsAmount = Number(pkg.credits);
     const newCredits = await incrementUserCredits(user.id, creditsAmount);
 
-    // Increase OpenRouter key limits for active instances
-    // credits / 100 = USD value (1 credit = $0.01)
-    const keyIncreaseUsd = creditsAmount / 100;
-    try {
-      const userKeys = await getActiveKeysByUser(user.id);
-      for (const key of userKeys) {
-        const newLimit = Number(key.limit_usd || 0) + keyIncreaseUsd;
-        await openrouterKeysService.updateKeyLimit(key.key_hash, newLimit);
-        await updateOpenRouterKeyLimit(key.id, newLimit);
-        if (key.status === "exhausted") {
-          await updateOpenRouterKeyStatus(key.id, "active");
-        }
-      }
-    } catch (keyErr) {
-      console.error("Failed to update OpenRouter key limits:", keyErr.message);
-    }
+    // Note: We no longer auto-recharge instance keys here.
+    // Users must manually allocate credits to specific instances via
+    // POST /api/instances/:id/credits/allocate
 
     // Record transaction
     await insertCreditTransaction({
@@ -3057,6 +3159,129 @@ app.get("/api/credits/history", async (req, res) => {
 // =============================================
 // AI Usage / Key Balance endpoints
 // =============================================
+
+// Allocate credits to a specific instance
+app.post("/api/instances/:id/credits/allocate", async (req, res) => {
+  const wallet = await resolveWallet(req);
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  const { instanceId } = req.params;
+  const { credits } = req.body;
+
+  if (!credits || credits <= 0) {
+    return res.status(400).json({ error: "Credits must be a positive number" });
+  }
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    // Check if user has enough credits
+    const userCredits = await getUserCredits(user.id);
+    if (userCredits.credits < credits) {
+      return res.status(400).json({
+        error: "Insufficient credits",
+        available: userCredits.credits,
+        requested: credits,
+      });
+    }
+
+    // Get instance and verify ownership
+    const instance = await getInstanceByIdAndUser(instanceId, user.id);
+    if (!instance) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    // Get OpenRouter key for this instance
+    const orKey = await getOpenRouterKeyByInstance(instanceId);
+    if (!orKey) {
+      return res
+        .status(404)
+        .json({ error: "No API key found for this instance" });
+    }
+
+    // Calculate USD amount to add to key limit
+    const usdAmount = credits / 100; // 1 credit = $0.01
+    const currentLimit = Number(orKey.limit_usd || 0);
+    const newLimit = currentLimit + usdAmount;
+
+    // Update OpenRouter key limit
+    await openrouterKeysService.updateKeyLimit(orKey.key_hash, newLimit);
+    await updateOpenRouterKeyLimit(orKey.id, newLimit);
+
+    // If key was exhausted, reactivate it
+    if (orKey.status === "exhausted") {
+      await updateOpenRouterKeyStatus(orKey.id, "active");
+    }
+
+    // Deduct credits from user balance
+    await decrementUserCredits(user.id, credits);
+
+    // Record transaction
+    await insertCreditTransaction({
+      user_id: user.id,
+      type: "allocate",
+      amount: String(-credits),
+      description: `Allocated ${credits} credits to instance ${instanceId}`,
+      reference_id: instanceId,
+    });
+
+    res.json({
+      success: true,
+      instanceId,
+      creditsAllocated: credits,
+      usdAdded: usdAmount,
+      newLimitUsd: newLimit,
+      previousLimitUsd: currentLimit,
+      remainingCredits: userCredits.credits - credits,
+    });
+  } catch (error) {
+    console.error("Credit allocation error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get usage stats for a specific instance
+app.get("/api/instances/:id/usage", async (req, res) => {
+  const wallet = await resolveWallet(req);
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    const orKey = await getOpenRouterKeyByInstance(instance.id);
+    if (!orKey) {
+      return res
+        .status(404)
+        .json({ error: "No API key found for this instance" });
+    }
+
+    const limit = Number(orKey.limit_usd || 0);
+    const usage = Number(orKey.usage_usd || 0);
+    const remaining = Math.max(0, limit - usage);
+
+    res.json({
+      instanceId: instance.id,
+      keyHash: orKey.key_hash,
+      keyName: orKey.key_name,
+      status: orKey.status,
+      limitUsd: limit,
+      usageUsd: usage,
+      remainingUsd: remaining,
+      percentUsed: limit > 0 ? Math.round((usage / limit) * 100) : 0,
+      lastSyncedAt: orKey.last_synced_at,
+      createdAt: orKey.created_at,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
 
 // Get all key balances for user's active instances (for progress bar)
 app.get("/api/usage", async (req, res) => {

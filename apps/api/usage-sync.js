@@ -4,13 +4,15 @@ import {
   getActiveOpenRouterKeys,
   updateOpenRouterKeyUsage,
   updateOpenRouterKeyStatus,
+  deductUserCredits,
+  insertAiUsageRecord,
 } from "./db.js";
 
 let syncInterval = null;
 
 /**
  * Syncs usage from OpenRouter provisioned keys to our DB.
- * Polls key stats (usage, limit_remaining) so the frontend can show a progress bar.
+ * Polls key stats (usage, limit_remaining) and deducts credits based on actual usage.
  * OpenRouter handles enforcement natively — returns 402 when limit is exhausted.
  */
 export async function syncUsage() {
@@ -29,9 +31,51 @@ export async function syncUsage() {
       if (!orKey) continue;
 
       const currentUsage = Number(orKey.usage || 0);
+      const previousUsage = Number(dbKey.usage_usd || 0);
+      const usageDelta = currentUsage - previousUsage;
 
       // Update cached usage in our DB (for progress bar display)
       await updateOpenRouterKeyUsage(dbKey.id, currentUsage);
+
+      // If there's new usage, deduct credits from user
+      if (usageDelta > 0) {
+        const creditsToDeduct = Math.ceil(usageDelta * 100); // $1 = 100 credits
+
+        try {
+          // Deduct credits from user
+          await deductUserCredits(dbKey.user_id, creditsToDeduct);
+
+          // Record the usage
+          await insertAiUsageRecord({
+            user_id: dbKey.user_id,
+            instance_id: dbKey.instance_id,
+            openrouter_key_hash: dbKey.key_hash,
+            cost_usd: String(usageDelta),
+            credits_deducted: String(creditsToDeduct),
+            description: `API usage for instance ${dbKey.instance_id}`,
+          });
+
+          console.log(
+            `Usage sync: Deducted ${creditsToDeduct} credits from user ${dbKey.user_id} for instance ${dbKey.instance_id} (usage: $${usageDelta.toFixed(4)})`,
+          );
+        } catch (deductErr) {
+          // User might not have enough credits - log but don't stop sync
+          console.error(
+            `Usage sync: Failed to deduct credits for user ${dbKey.user_id}:`,
+            deductErr.message,
+          );
+
+          // Still record the usage even if deduction failed
+          await insertAiUsageRecord({
+            user_id: dbKey.user_id,
+            instance_id: dbKey.instance_id,
+            openrouter_key_hash: dbKey.key_hash,
+            cost_usd: String(usageDelta),
+            credits_deducted: "0",
+            description: `API usage for instance ${dbKey.instance_id} (INSUFFICIENT CREDITS - ${creditsToDeduct} credits owed)`,
+          });
+        }
+      }
 
       // Mark as exhausted if limit is reached
       const remaining = Number(orKey.limit_remaining ?? orKey.limit ?? 0);

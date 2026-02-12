@@ -315,6 +315,46 @@ export class DockerProvider extends ComputeProviderInterface {
   async getWhatsAppStatus(instanceId) {
     return this.apiCall("GET", `/whatsapp/status/${instanceId}`);
   }
+
+  /**
+   * List workspace files
+   */
+  async listWorkspaceFiles(instanceId, subPath = ".") {
+    return this.apiCall(
+      "GET",
+      `/workspace/${instanceId}/files?path=${encodeURIComponent(subPath)}`,
+    );
+  }
+
+  /**
+   * Read a workspace file
+   */
+  async readWorkspaceFile(instanceId, filePath) {
+    return this.apiCall(
+      "GET",
+      `/workspace/${instanceId}/file?path=${encodeURIComponent(filePath)}`,
+    );
+  }
+
+  /**
+   * Write a workspace file
+   */
+  async writeWorkspaceFile(instanceId, filePath, content) {
+    return this.apiCall("POST", `/workspace/${instanceId}/file`, {
+      path: filePath,
+      content,
+    });
+  }
+
+  /**
+   * Delete a workspace file
+   */
+  async deleteWorkspaceFile(instanceId, filePath) {
+    return this.apiCall(
+      "DELETE",
+      `/workspace/${instanceId}/file?path=${encodeURIComponent(filePath)}`,
+    );
+  }
 }
 
 export default DockerProvider;

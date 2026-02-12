@@ -7,6 +7,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import ChannelSettings from "@/components/ChannelSettings";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import FileBrowser from "@/components/FileBrowser";
+import FileEditor from "@/components/FileEditor";
+import UsageActivity from "@/components/UsageActivity";
 
 export default function InstanceDetails() {
   const params = useParams();
@@ -20,11 +23,13 @@ export default function InstanceDetails() {
   const [refreshInterval, setRefreshInterval] = useState<number | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const logsEndRef = useRef<HTMLDivElement>(null);
+  const [selectedFile, setSelectedFile] = useState<{
+    name: string;
+    path: string;
+    fullPath: string;
+  } | null>(null);
 
-  const [
-    confirmDialog,
-    setConfirmDialog,
-  ] = useState<{
+  const [confirmDialog, setConfirmDialog] = useState<{
     open: boolean;
     title: string;
     message: string;
@@ -566,18 +571,28 @@ export default function InstanceDetails() {
                       ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
                       : "bg-light-gray text-muted hover:bg-gray-200"
                   }`}
-                  title={isPaused ? "Resume auto-refresh" : "Pause auto-refresh"}
+                  title={
+                    isPaused ? "Resume auto-refresh" : "Pause auto-refresh"
+                  }
                 >
                   {isPaused ? (
                     <span className="flex items-center gap-1">
-                      <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                      <svg
+                        className="w-3 h-3"
+                        fill="currentColor"
+                        viewBox="0 0 24 24"
+                      >
                         <path d="M8 5v14l11-7V5H8z" />
                       </svg>
                       Resume
                     </span>
                   ) : (
                     <span className="flex items-center gap-1">
-                      <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                      <svg
+                        className="w-3 h-3"
+                        fill="currentColor"
+                        viewBox="0 0 24 24"
+                      >
                         <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
                       </svg>
                       Pause
@@ -591,13 +606,29 @@ export default function InstanceDetails() {
                       ? "bg-highlight text-white hover:bg-highlight-hover"
                       : "bg-light-gray text-muted hover:bg-gray-200"
                   }`}
-                  title={autoRefresh ? "Disable auto-refresh" : "Enable auto-refresh"}
+                  title={
+                    autoRefresh ? "Disable auto-refresh" : "Enable auto-refresh"
+                  }
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                  <svg
+                    className="w-3.5 h-3.5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    strokeWidth={2}
+                  >
                     {autoRefresh ? (
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"
+                      />
                     ) : (
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7" />
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M13 10V3L4 14h7v7"
+                      />
                     )}
                   </svg>
                 </button>
@@ -608,7 +639,10 @@ export default function InstanceDetails() {
             <div className="flex items-center justify-between px-3 py-2 bg-light-gray rounded-t-lg border-b border-border">
               <div className="flex items-center gap-4 text-xs text-muted">
                 <span>
-                  Lines: <span className="font-mono font-bold text-dark">{logs ? logs.split('\n').length : 0}</span>
+                  Lines:{" "}
+                  <span className="font-mono font-bold text-dark">
+                    {logs ? logs.split("\n").length : 0}
+                  </span>
                 </span>
               </div>
               <button
@@ -638,7 +672,8 @@ export default function InstanceDetails() {
                         <div className="w-4 h-4 border-2 border-highlight border-t-transparent rounded-full animate-spin" />
                         <span>Waiting for logs...</span>
                       </div>
-                    ) : instance.status === "pending" || instance.status === "initializing" ? (
+                    ) : instance.status === "pending" ||
+                      instance.status === "initializing" ? (
                       <span>Instance is starting...</span>
                     ) : (
                       <span>No logs available. Instance may be stopped.</span>
@@ -651,13 +686,89 @@ export default function InstanceDetails() {
             {/* Footer bar */}
             <div className="mt-3 flex items-center justify-between px-3 py-2 bg-light-gray rounded-lg text-xs text-muted">
               <span className="flex items-center gap-1.5">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4v4h-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <svg
+                  className="w-3.5 h-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M13 16h-1v-4h-1m1-4v4h-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
                 </svg>
                 Docker container logs from spawn-agent
               </span>
-              <span>Auto-refresh: <span className="font-mono font-bold">{autoRefresh && !isPaused ? "ON" : "OFF"}</span></span>
+              <span>
+                Auto-refresh:{" "}
+                <span className="font-mono font-bold">
+                  {autoRefresh && !isPaused ? "ON" : "OFF"}
+                </span>
+              </span>
             </div>
+          </div>
+        </div>
+
+        {/* Row 3: Usage & Credits */}
+        <div id="usage" className="grid lg:grid-cols-3 gap-5">
+          {/* Column 1: Usage Stats */}
+          <div className="lg:col-span-1">
+            <UsageActivity
+              instanceId={instance.id}
+              instanceStatus={instance.status}
+            />
+          </div>
+
+          {/* Column 2: Usage History (placeholder for future) */}
+          <div className="lg:col-span-2">
+            <div className="card h-full">
+              <h2 className="font-display font-bold text-base text-dark mb-4">
+                Usage History
+              </h2>
+              <div className="text-center py-12 text-muted">
+                <svg
+                  className="w-12 h-12 mx-auto mb-3 text-gray-200"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={1.5}
+                    d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+                  />
+                </svg>
+                <p className="text-sm">Detailed usage history coming soon</p>
+                <p className="text-xs text-gray-400 mt-2">
+                  Track API calls, models used, and token consumption
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 4: Workspace File Editor */}
+        <div id="workspace" className="grid lg:grid-cols-3 gap-5">
+          {/* Column 1: File Browser */}
+          <div className="lg:col-span-1">
+            <FileBrowser
+              instanceId={instance.id}
+              instanceStatus={instance.status}
+              selectedFile={selectedFile}
+              onSelectFile={setSelectedFile}
+            />
+          </div>
+
+          {/* Column 2: File Editor */}
+          <div className="lg:col-span-2">
+            <FileEditor
+              instanceId={instance.id}
+              instanceStatus={instance.status}
+              selectedFile={selectedFile}
+            />
           </div>
         </div>
       </div>
