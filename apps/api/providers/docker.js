@@ -364,7 +364,7 @@ export class DockerProvider extends ComputeProviderInterface {
   }
 
   /**
-   * Purge containers and Docker resources
+   * Prune containers and Docker resources
    */
   async purge(options = {}) {
     const {
@@ -379,6 +379,36 @@ export class DockerProvider extends ComputeProviderInterface {
       pruneVolumes,
       force,
     });
+  }
+
+  /**
+   * Read config file from container
+   */
+  async readConfigFile(instanceId, filePath = ".openclaw/openclaw.json") {
+    return this.apiCall(
+      "GET",
+      `/config/${instanceId}/read?path=${encodeURIComponent(filePath)}`,
+    );
+  }
+
+  /**
+   * Write config file to container
+   */
+  async writeConfigFile(instanceId, filePath, content) {
+    return this.apiCall("POST", `/config/${instanceId}/write`, {
+      path: filePath,
+      content,
+    });
+  }
+
+  /**
+   * List directory contents in ~/.openclaw
+   */
+  async listConfigDirectory(instanceId, subPath = ".openclaw") {
+    return this.apiCall(
+      "GET",
+      `/config/${instanceId}/list?path=${encodeURIComponent(subPath)}`,
+    );
   }
 }
 

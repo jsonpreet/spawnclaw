@@ -56,3 +56,16 @@ docker run -it --dns 8.8.8.8 --dns 8.8.4.4 \
   --auth-choice openrouter-api-key \
   --openrouter-api-key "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" \
   --skip-skills --skip-health
+
+
+
+  1. Restart API server:
+      pm2 restart spawnclaw-api
+   
+2. Check OpenClaw config inside container:
+      docker exec -it e5c747cb-f109-4aac-a4c6-71e28218414a cat ~/.openclaw/openclaw.json
+   
+3. Check if web search is enabled:
+      docker exec e5c747cb-f109-4aac-a4c6-71e28218414a openclaw config get tools.web_search.enabled
+
+      docker exec -it e5c747cb-f109-4aac-a4c6-71e28218414a /bin/bash nano ~/.openclaw/openclaw.json

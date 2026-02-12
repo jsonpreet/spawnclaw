@@ -10,6 +10,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import FileBrowser from "@/components/FileBrowser";
 import FileEditor from "@/components/FileEditor";
 import UsageActivity from "@/components/UsageActivity";
+import ConfigEditor from "@/components/ConfigEditor";
 
 export default function InstanceDetails() {
   const params = useParams();
@@ -750,7 +751,83 @@ export default function InstanceDetails() {
           </div>
         </div>
 
-        {/* Row 4: Workspace File Editor */}
+        {/* Row 4: Config File Editor */}
+        <div id="config" className="grid lg:grid-cols-3 gap-5">
+          {/* Column 1: Config Directory Browser */}
+          <div className="lg:col-span-1">
+            <ConfigEditor
+              instanceId={instance.id}
+              instanceStatus={instance.status}
+            />
+          </div>
+
+          {/* Column 2: Config Info */}
+          <div className="lg:col-span-2">
+            <div className="card h-full">
+              <h2 className="font-display font-bold text-base text-dark mb-4">
+                Configuration Guide
+              </h2>
+              <div className="space-y-4 text-sm text-muted">
+                <div className="bg-light-gray rounded-xl p-4">
+                  <h3 className="font-bold text-dark mb-2">Important Files</h3>
+                  <ul className="space-y-2">
+                    <li className="flex items-start gap-2">
+                      <code className="bg-white px-2 py-0.5 rounded text-xs shrink-0">
+                        openclaw.json
+                      </code>
+                      <span>
+                        Main configuration file. Contains model settings,
+                        channel configs, and tool options.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <code className="bg-white px-2 py-0.5 rounded text-xs shrink-0">
+                        workspace/IDENTITY.md
+                      </code>
+                      <span>
+                        Bot identity and personality. Define how your bot
+                        introduces itself.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <code className="bg-white px-2 py-0.5 rounded text-xs shrink-0">
+                        workspace/SKILL.md
+                      </code>
+                      <span>
+                        Bot skills and capabilities. Define what your bot can
+                        do.
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                  <h3 className="font-bold text-amber-800 mb-2">Quick Tips</h3>
+                  <ul className="space-y-1 text-amber-700">
+                    <li>
+                      • Web search is disabled by default (prevents spam links)
+                    </li>
+                    <li>
+                      • Edit IDENTITY.md to change how your bot introduces
+                      itself
+                    </li>
+                    <li>• Changes take effect after restarting the instance</li>
+                    <li>• Always backup configs before making major changes</li>
+                  </ul>
+                </div>
+
+                <div className="text-xs text-gray-400">
+                  <p>
+                    Note: Configuration files are stored in the container at{" "}
+                    <code>~/.openclaw/</code>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 5: Workspace File Editor */}
         <div id="workspace" className="grid lg:grid-cols-3 gap-5">
           {/* Column 1: File Browser */}
           <div className="lg:col-span-1">

@@ -1132,6 +1132,84 @@ app.delete("/api/instances/:id/workspace/file", async (req, res) => {
   }
 });
 
+// ===== CONFIG FILE MANAGEMENT ENDPOINTS =====
+// Allow users to view and edit OpenClaw configuration files
+
+// List directory contents in ~/.openclaw
+app.get("/api/instances/:id/config/list", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const subPath = req.query.path || ".openclaw";
+    const data = await provider.listConfigDirectory(instance.id, subPath);
+    res.json(data);
+  } catch (error) {
+    console.error("Config list error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Read config file
+app.get("/api/instances/:id/config/read", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const filePath = req.query.path || ".openclaw/openclaw.json";
+    const data = await provider.readConfigFile(instance.id, filePath);
+    res.json(data);
+  } catch (error) {
+    console.error("Config read error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Write/update config file
+app.post("/api/instances/:id/config/write", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const { path: filePath, content } = req.body;
+    if (!filePath || content === undefined) {
+      return res
+        .status(400)
+        .json({ error: "File path and content are required" });
+    }
+
+    const data = await provider.writeConfigFile(instance.id, filePath, content);
+    res.json(data);
+  } catch (error) {
+    console.error("Config write error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Proxy endpoints for advanced features (Analytics, Pairing, WhatsApp)
 // These route through the provider to the spawn-agent
 

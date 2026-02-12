@@ -1143,6 +1143,238 @@ app.post("/admin/docker-images/prune", authenticate, async (req, res) => {
   }
 });
 
+// ===== CONFIG FILE MANAGEMENT ENDPOINTS =====
+
+// Read config file from container
+app.get("/config/:id/read", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { path: filePath = ".openclaw/openclaw.json" } = req.query;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    const safeId = sanitizeInput(id);
+    const safePath = String(filePath).replace(/[^a-zA-Z0-9_./-]/g, "");
+
+    // Only allow files within ~/.openclaw directory for security
+    if (safePath.includes("..") || safePath.startsWith("/")) {
+      return res.status(400).json({ error: "Invalid file path" });
+    }
+
+    const fullPath = `/home/claw/${safePath}`;
+
+    // Check if container exists and is running
+    try {
+      const { stdout: statusCheck } = await execAsync(
+        `docker inspect --format='{{.State.Status}}' ${safeId}`,
+      );
+      if (statusCheck.trim() !== "running") {
+        return res.status(400).json({ error: "Instance is not running" });
+      }
+    } catch (err) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    // Read file content
+    const { stdout } = await execAsync(
+      `docker exec ${safeId} cat ${fullPath} 2>&1 || echo "__FILE_NOT_FOUND__"`,
+      { timeout: 10000 },
+    );
+
+    if (stdout.trim() === "__FILE_NOT_FOUND__") {
+      return res.status(404).json({
+        error: "File not found",
+        path: safePath,
+      });
+    }
+
+    // Try to parse as JSON if it's a JSON file
+    let content = stdout;
+    let isJson = false;
+    if (safePath.endsWith(".json")) {
+      try {
+        content = JSON.parse(stdout);
+        isJson = true;
+      } catch (e) {
+        // Not valid JSON, return as string
+      }
+    }
+
+    res.json({
+      instanceId: safeId,
+      path: safePath,
+      content,
+      isJson,
+      size: stdout.length,
+    });
+  } catch (error) {
+    console.error("Config read error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Write/update config file in container
+app.post("/config/:id/write", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { path: filePath, content } = req.body;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    if (!filePath || typeof filePath !== "string") {
+      return res.status(400).json({ error: "File path is required" });
+    }
+
+    if (content === undefined) {
+      return res.status(400).json({ error: "File content is required" });
+    }
+
+    const safeId = sanitizeInput(id);
+    const safePath = String(filePath).replace(/[^a-zA-Z0-9_./-]/g, "");
+
+    // Only allow files within ~/.openclaw directory for security
+    if (safePath.includes("..") || safePath.startsWith("/")) {
+      return res.status(400).json({ error: "Invalid file path" });
+    }
+
+    // Check if container exists and is running
+    try {
+      const { stdout: statusCheck } = await execAsync(
+        `docker inspect --format='{{.State.Status}}' ${safeId}`,
+      );
+      if (statusCheck.trim() !== "running") {
+        return res.status(400).json({ error: "Instance is not running" });
+      }
+    } catch (err) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    const fullPath = `/home/claw/${safePath}`;
+
+    // Ensure directory exists
+    const dirPath = path.dirname(fullPath);
+    await execAsync(`docker exec ${safeId} mkdir -p ${dirPath}`, {
+      timeout: 5000,
+    });
+
+    // Convert content to string if it's an object (JSON)
+    const contentStr =
+      typeof content === "object"
+        ? JSON.stringify(content, null, 2)
+        : String(content);
+
+    // Limit file size (1MB max)
+    if (contentStr.length > 1024 * 1024) {
+      return res.status(400).json({ error: "File size exceeds 1MB limit" });
+    }
+
+    // Write file content using base64 to handle special characters
+    const base64Content = Buffer.from(contentStr).toString("base64");
+    await execAsync(
+      `docker exec ${safeId} bash -c "echo '${base64Content}' | base64 -d > ${fullPath}"`,
+      { timeout: 10000 },
+    );
+
+    // Get file size after write
+    const { stdout: sizeOutput } = await execAsync(
+      `docker exec ${safeId} stat -c%s ${fullPath} 2>/dev/null || echo "0"`,
+      { timeout: 5000 },
+    );
+
+    res.json({
+      success: true,
+      instanceId: safeId,
+      path: safePath,
+      size: parseInt(sizeOutput.trim()) || contentStr.length,
+      message: "Config file saved successfully",
+    });
+  } catch (error) {
+    console.error("Config write error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// List directory contents in ~/.openclaw
+app.get("/config/:id/list", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { path: subPath = ".openclaw" } = req.query;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    const safeId = sanitizeInput(id);
+    const safeSubPath = String(subPath).replace(/[^a-zA-Z0-9_./-]/g, "");
+
+    // Only allow paths within home directory for security
+    if (safeSubPath.includes("..") || safeSubPath.startsWith("/")) {
+      return res.status(400).json({ error: "Invalid path" });
+    }
+
+    const fullPath = `/home/claw/${safeSubPath}`;
+
+    // Check if container exists and is running
+    try {
+      const { stdout: statusCheck } = await execAsync(
+        `docker inspect --format='{{.State.Status}}' ${safeId}`,
+      );
+      if (statusCheck.trim() !== "running") {
+        return res.status(400).json({ error: "Instance is not running" });
+      }
+    } catch (err) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    // List directory contents
+    const { stdout: files } = await execAsync(
+      `docker exec ${safeId} find ${fullPath} -maxdepth 1 -type f 2>/dev/null | head -50 || echo ""`,
+      { timeout: 10000 },
+    );
+
+    const { stdout: dirs } = await execAsync(
+      `docker exec ${safeId} find ${fullPath} -maxdepth 1 -type d 2>/dev/null | tail -n +2 | head -20 || echo ""`,
+      { timeout: 10000 },
+    );
+
+    const fileList = files
+      .trim()
+      .split("\n")
+      .filter((f) => f)
+      .map((f) => ({
+        name: path.basename(f),
+        path: f.replace("/home/claw/", ""),
+        type: "file",
+      }));
+
+    const dirList = dirs
+      .trim()
+      .split("\n")
+      .filter((d) => d)
+      .map((d) => ({
+        name: path.basename(d),
+        path: d.replace("/home/claw/", ""),
+        type: "directory",
+      }));
+
+    res.json({
+      instanceId: safeId,
+      path: safeSubPath,
+      files: fileList,
+      directories: dirList,
+      totalFiles: fileList.length,
+      totalDirectories: dirList.length,
+    });
+  } catch (error) {
+    console.error("Config list error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ===== WORKSPACE FILE MANAGEMENT ENDPOINTS =====
 
 // List files in workspace directory

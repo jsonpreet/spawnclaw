@@ -578,6 +578,88 @@ export class APIClient {
       remainingCredits: number;
     }>(response, "Failed to allocate credits");
   }
+
+  // ===== CONFIG FILE MANAGEMENT =====
+
+  async listConfigDirectory(
+    instanceId: string,
+    subPath: string = ".openclaw",
+  ): Promise<{
+    instanceId: string;
+    path: string;
+    files: Array<{ name: string; path: string; type: string }>;
+    directories: Array<{ name: string; path: string; type: string }>;
+    totalFiles: number;
+    totalDirectories: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/config/list?path=${encodeURIComponent(subPath)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      path: string;
+      files: Array<{ name: string; path: string; type: string }>;
+      directories: Array<{ name: string; path: string; type: string }>;
+      totalFiles: number;
+      totalDirectories: number;
+    }>(response, "Failed to list config directory");
+  }
+
+  async readConfigFile(
+    instanceId: string,
+    filePath: string = ".openclaw/openclaw.json",
+  ): Promise<{
+    instanceId: string;
+    path: string;
+    content: any;
+    isJson: boolean;
+    size: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/config/read?path=${encodeURIComponent(filePath)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      path: string;
+      content: any;
+      isJson: boolean;
+      size: number;
+    }>(response, "Failed to read config file");
+  }
+
+  async writeConfigFile(
+    instanceId: string,
+    filePath: string,
+    content: any,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    path: string;
+    size: number;
+    message: string;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/config/write`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ path: filePath, content }),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      path: string;
+      size: number;
+      message: string;
+    }>(response, "Failed to write config file");
+  }
 }
 
 export const apiClient = new APIClient();

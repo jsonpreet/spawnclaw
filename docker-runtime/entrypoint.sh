@@ -257,6 +257,10 @@ if [ ! -f "$HOME/.openclaw/openclaw.json" ]; then
       config.browser = config.browser || {};
       config.browser.enabled = true;
 
+      // Disable web search by default (prevents random link spam)
+      config.tools = config.tools || {};
+      config.tools.web_search = { enabled: false };
+
       fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
       console.log('Enabled: memory-core plugin, browser tool');
     }
