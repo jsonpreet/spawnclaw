@@ -74,21 +74,19 @@ export default function ChannelSettings({
     onConfirm: () => {},
   });
 
-  const isTelegramOpenMode =
-    channelConfig.TELEGRAM_ALLOW_ALL === "true" ||
-    channelConfig.TELEGRAM_ALLOW_ALL === true ||
-    channelConfig.telegram_allow_all === "true" ||
-    channelConfig.telegram_allow_all === true;
+  // Telegram only supports pairing mode (enforced by Docker runtime for security)
+  const telegramPairingModeEnabled = true;
 
   useEffect(() => {
     if (instanceStatus !== "running") return;
 
-    if (activeTab === "telegram" && !isTelegramOpenMode) {
+    // Load Telegram pairing requests when active
+    if (activeTab === "telegram" && telegramPairingModeEnabled) {
       loadTelegramPairingRequests();
     } else if (activeTab === "whatsapp") {
       loadWhatsAppStatus();
     }
-  }, [activeTab, instanceId, instanceStatus, isTelegramOpenMode]);
+  }, [activeTab, instanceId, instanceStatus, telegramPairingModeEnabled]);
 
   const loadTelegramPairingRequests = async () => {
     try {
@@ -255,7 +253,7 @@ export default function ChannelSettings({
           {/* Telegram Tab */}
           {activeTab === "telegram" && (
             <div>
-              {isTelegramOpenMode ? (
+              {false ? (
                 <div className="text-center py-10 px-6 bg-emerald-50/30 rounded-xl border border-emerald-100/50">
                   <div className="w-14 h-14 bg-emerald-100/50 rounded-full flex items-center justify-center mx-auto mb-4">
                     <svg
