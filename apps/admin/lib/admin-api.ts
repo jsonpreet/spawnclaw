@@ -78,6 +78,10 @@ class AdminAPI {
     return this.request(`/api/admin/instances/${id}`);
   }
 
+  async getInstanceLogs(id: string): Promise<any> {
+    return this.request(`/api/admin/instances/${id}/logs`);
+  }
+
   async stopInstance(id: string): Promise<any> {
     return this.request(`/api/admin/instances/${id}/stop`, { method: 'POST' });
   }
@@ -294,7 +298,7 @@ class AdminAPI {
     return this.request(`/api/admin/providers/${id}/reinstall`, { method: 'POST' });
   }
 
-  async updateProvider(id: string): Promise<any> {
+  async updateServer(id: string): Promise<any> {
     return this.request(`/api/admin/providers/${id}/update`, { method: 'POST' });
   }
 

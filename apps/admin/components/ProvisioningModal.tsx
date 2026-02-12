@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/admin-api';
 
 interface SshConfig {
@@ -37,6 +38,7 @@ interface ProvisioningJob {
 }
 
 export default function ProvisioningModal({ providerId, providerUrl, initialSsh, onClose }: ProvisioningModalProps) {
+  const router = useRouter();
   const hasInitialSsh = !!initialSsh;
   const [phase, setPhase] = useState<'form' | 'progress'>(hasInitialSsh ? 'progress' : 'form');
   const [host, setHost] = useState(() => {
@@ -95,6 +97,9 @@ export default function ProvisioningModal({ providerId, providerUrl, initialSsh,
 
       await adminApi.provisionProvider(providerId, sshConfig);
       startStreaming();
+      // Navigate to server details page to see full progress and logs
+      router.push(`/admin/providers/${providerId}`);
+      onClose();
     } catch (err) {
       setError((err as Error).message);
       setPhase('form');
@@ -139,6 +144,9 @@ export default function ProvisioningModal({ providerId, providerUrl, initialSsh,
       await adminApi.provisionProvider(providerId, sshConfig);
       setPhase('progress');
       startStreaming();
+      // Navigate to server details page to see full progress and logs
+      router.push(`/admin/providers/${providerId}`);
+      onClose();
     } catch (err) {
       setError((err as Error).message);
     } finally {

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { adminApi } from "@/lib/admin-api";
 import ProvisioningModal from "@/components/ProvisioningModal";
 import MetricsModal from "@/components/MetricsModal";
@@ -27,6 +29,7 @@ const emptyForm: ProviderForm = {
 };
 
 export default function ProvidersPage() {
+  const router = useRouter();
   const [providers, setProviders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -284,7 +287,7 @@ export default function ProvidersPage() {
         setUpdatingId(id);
         (async () => {
           try {
-            await adminApi.updateProvider(id);
+            await adminApi.updateServer(id);
             setUpdatingId(null);
             setDialog((d) => ({
               ...d,
@@ -848,9 +851,10 @@ export default function ProvidersPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {providers.map((p: any) => (
-            <div
+            <Link
               key={p.id}
-              className="bg-white border border-border rounded-2xl p-5 shadow-sm hover:border-highlight hover:shadow-md transition-all duration-300"
+              href={`/admin/providers/${p.id}`}
+              className="bg-white border border-border rounded-2xl p-5 shadow-sm hover:border-highlight hover:shadow-md transition-all duration-300 block"
             >
               <div className="flex items-start justify-between mb-3">
                 <div className="flex items-center gap-3">
@@ -863,7 +867,11 @@ export default function ProvidersPage() {
                   </div>
                 </div>
                 <button
-                  onClick={() => toggleEnabled(p)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleEnabled(p);
+                  }}
                   className={`text-xs px-2.5 py-1 rounded-md font-medium transition-all duration-300 ${
                     p.enabled
                       ? "bg-brand-green/10 text-brand-green"
@@ -916,13 +924,21 @@ export default function ProvidersPage() {
 
               <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
                 <button
-                  onClick={() => setMetricsProviderId(p.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setMetricsProviderId(p.id);
+                  }}
                   className="text-xs px-3 py-1.5 rounded-md text-blue-600 hover:bg-blue-50 transition-all duration-300"
                 >
                   Metrics
                 </button>
                 <button
-                  onClick={() => updateServer(p.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    updateServer(p.id);
+                  }}
                   disabled={updatingId === p.id}
                   className="text-xs px-3 py-1.5 rounded-md text-sky-600 hover:bg-sky-50 transition-all duration-300 disabled:opacity-50"
                   title="Git pull and restart API + spawn-agent"
@@ -930,49 +946,77 @@ export default function ProvidersPage() {
                   {updatingId === p.id ? "Updating…" : "Update"}
                 </button>
                 <button
-                  onClick={() => restartAgent(p.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    restartAgent(p.id);
+                  }}
                   className="text-xs px-3 py-1.5 rounded-md text-emerald-600 hover:bg-emerald-50 transition-all duration-300"
                 >
                   Restart
                 </button>
                 <button
-                  onClick={() => reinstallAgent(p.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    reinstallAgent(p.id);
+                  }}
                   className="text-xs px-3 py-1.5 rounded-md text-violet-600 hover:bg-violet-50 transition-all duration-300"
                 >
                   Reinstall
                 </button>
                 <button
-                  onClick={() => setProvisioningId(p.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setProvisioningId(p.id);
+                  }}
                   className="text-xs px-3 py-1.5 rounded-md text-highlight hover:bg-highlight/5 transition-all duration-300"
                 >
                   Provision
                 </button>
                 <button
-                  onClick={() => clearDockerCache(p.id, p.name)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    clearDockerCache(p.id, p.name);
+                  }}
                   className="text-xs px-3 py-1.5 rounded-md text-orange-600 hover:bg-orange-50 transition-all duration-300"
                 >
                   Clear Cache
                 </button>
                 <button
-                  onClick={() => pruneDockerImages(p.id, p.name)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    pruneDockerImages(p.id, p.name);
+                  }}
                   className="text-xs px-3 py-1.5 rounded-md text-red-600 hover:bg-red-50 transition-all duration-300"
                 >
                   Prune Images
                 </button>
                 <button
-                  onClick={() => openEditForm(p)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openEditForm(p);
+                  }}
                   className="text-xs px-3 py-1.5 rounded-md text-muted hover:text-dark hover:bg-light-gray transition-all duration-300"
                 >
                   Edit
                 </button>
                 <button
-                  onClick={() => deleteProvider(p.id)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    deleteProvider(p.id);
+                  }}
                   className="text-xs px-3 py-1.5 rounded-md text-red-500 hover:bg-red-50 transition-all duration-300"
                 >
                   Delete
                 </button>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}
