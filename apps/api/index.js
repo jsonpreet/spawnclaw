@@ -257,6 +257,20 @@ function resolveRequestedModel({ model, selectedModels }) {
   return normalizeOpenRouterModel(requested);
 }
 
+function sanitizeSecret(value) {
+  if (typeof value !== "string") return "";
+  return value.replace(/\r/g, "").trim();
+}
+
+function normalizeChannelConfig(input) {
+  if (!input || typeof input !== "object") return {};
+  const normalized = {};
+  for (const [key, value] of Object.entries(input)) {
+    normalized[key] = typeof value === "string" ? sanitizeSecret(value) : value;
+  }
+  return normalized;
+}
+
 async function requireAdminWallet(req, res, next) {
   const token = getRawToken(req);
   if (!token) return res.status(403).json({ error: "Forbidden: not an admin" });
@@ -622,9 +636,11 @@ app.post("/api/instances/create", async (req, res) => {
     let spawnResult = null;
     const instanceId = uuidv4();
     const ch = channel;
-    const cc = channelConfig;
+    const cc = normalizeChannelConfig(channelConfig);
     const sm = Array.isArray(selectedModels) ? selectedModels : [];
     const requestedModel = resolveRequestedModel({ model, selectedModels: sm });
+    let normalizedTelegramToken = null;
+    let normalizedWhatsappPhone = null;
 
     // Provision a per-user OpenRouter key with monthly spending limit
     let provisionedKeyData = null;
@@ -665,28 +681,35 @@ app.post("/api/instances/create", async (req, res) => {
 
     switch (ch) {
       case "telegram":
-        const tgToken = cc.telegramBotToken || cc.TELEGRAM_BOT_TOKEN;
+        const tgToken = sanitizeSecret(
+          cc.telegramBotToken || cc.TELEGRAM_BOT_TOKEN,
+        );
         if (!tgToken) {
           await incrementUserBalance(effectiveUserId, instanceCostUsd);
           return res.status(400).json({
             error: "telegramBotToken (TELEGRAM_BOT_TOKEN) is required",
           });
         }
+        normalizedTelegramToken = tgToken;
         spawnConfig.tgToken = tgToken;
         if (
           cc.pairingMode === "open" ||
           cc.dmPolicy === "open" ||
-          cc.TELEGRAM_ALLOW_ALL === "true"
+          cc.TELEGRAM_ALLOW_ALL === "true" ||
+          cc.TELEGRAM_ALLOW_ALL === true
         ) {
           spawnConfig.telegramAllowAll = "true";
         }
         break;
       case "whatsapp":
-        if (!cc.phoneNumber) {
+        normalizedWhatsappPhone = sanitizeSecret(
+          cc.phoneNumber || cc.allowedPhone,
+        );
+        if (!normalizedWhatsappPhone) {
           await incrementUserBalance(effectiveUserId, instanceCostUsd);
           return res.status(400).json({ error: "phoneNumber is required" });
         }
-        spawnConfig.whatsappPhone = cc.phoneNumber;
+        spawnConfig.whatsappPhone = normalizedWhatsappPhone;
         break;
       default:
         await incrementUserBalance(effectiveUserId, instanceCostUsd);
@@ -722,8 +745,8 @@ app.post("/api/instances/create", async (req, res) => {
         id: uuidv4(),
         instance_id: instanceId,
         channel_type: ch,
-        token: cc.telegramBotToken || cc.TELEGRAM_BOT_TOKEN || null,
-        allowlist: cc.phoneNumber || null,
+        token: normalizedTelegramToken,
+        allowlist: normalizedWhatsappPhone,
       });
 
       await insertPayment({
@@ -1374,9 +1397,11 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
     let spawnResult = null;
     const instanceId = uuidv4();
     const ch = channel;
-    const cc = channelConfig;
+    const cc = normalizeChannelConfig(channelConfig);
     const sm = Array.isArray(selectedModels) ? selectedModels : [];
     const requestedModel = resolveRequestedModel({ model, selectedModels: sm });
+    let normalizedTelegramToken = null;
+    let normalizedWhatsappPhone = null;
 
     let provisionedKeyData = null;
     const provisioningKey = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
@@ -1409,11 +1434,14 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
         : process.env.OPENROUTER_API_KEYS,
       openrouterApiKey: openrouterApiKeyForInstance,
       model: requestedModel,
+      gatewayToken: crypto.randomBytes(32).toString("hex"),
     };
 
     switch (ch) {
       case "telegram": {
-        const tgToken = cc.telegramBotToken || cc.TELEGRAM_BOT_TOKEN;
+        const tgToken = sanitizeSecret(
+          cc.telegramBotToken || cc.TELEGRAM_BOT_TOKEN,
+        );
         if (!tgToken) {
           if (!skipCharge)
             await incrementUserBalance(effectiveUserId, instanceCostUsd);
@@ -1421,16 +1449,28 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
             error: "telegramBotToken (TELEGRAM_BOT_TOKEN) is required",
           });
         }
+        normalizedTelegramToken = tgToken;
         spawnConfig.tgToken = tgToken;
+        if (
+          cc.pairingMode === "open" ||
+          cc.dmPolicy === "open" ||
+          cc.TELEGRAM_ALLOW_ALL === "true" ||
+          cc.TELEGRAM_ALLOW_ALL === true
+        ) {
+          spawnConfig.telegramAllowAll = "true";
+        }
         break;
       }
       case "whatsapp":
-        if (!cc.phoneNumber) {
+        normalizedWhatsappPhone = sanitizeSecret(
+          cc.phoneNumber || cc.allowedPhone,
+        );
+        if (!normalizedWhatsappPhone) {
           if (!skipCharge)
             await incrementUserBalance(effectiveUserId, instanceCostUsd);
           return res.status(400).json({ error: "phoneNumber is required" });
         }
-        spawnConfig.whatsappPhone = cc.phoneNumber;
+        spawnConfig.whatsappPhone = normalizedWhatsappPhone;
         break;
       default:
         if (!skipCharge)
@@ -1469,8 +1509,8 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
         id: uuidv4(),
         instance_id: instanceId,
         channel_type: ch,
-        token: cc.telegramBotToken || cc.TELEGRAM_BOT_TOKEN || null,
-        allowlist: cc.phoneNumber || null,
+        token: normalizedTelegramToken,
+        allowlist: normalizedWhatsappPhone,
       });
 
       if (!skipCharge) {

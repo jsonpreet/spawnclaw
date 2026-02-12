@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useWallet } from "@/components/WalletProvider";
 import { apiClient, Instance } from "@/lib/api";
 import Link from "next/link";
@@ -16,8 +16,15 @@ export default function InstanceDetails() {
   const [loading, setLoading] = useState(true);
   const [statusLoading, setStatusLoading] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [refreshInterval, setRefreshInterval] = useState<number | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const logsEndRef = useRef<HTMLDivElement>(null);
 
-  const [confirmDialog, setConfirmDialog] = useState<{
+  const [
+    confirmDialog,
+    setConfirmDialog,
+  ] = useState<{
     open: boolean;
     title: string;
     message: string;
@@ -32,10 +39,46 @@ export default function InstanceDetails() {
     onConfirm: () => {},
   });
 
+  // Auto-refresh logs every 5 seconds
+  useEffect(() => {
+    if (!isConnected || !address || !params.id || !autoRefresh) return;
+
+    const fetchLogs = async () => {
+      try {
+        apiClient.setToken(address!);
+        const data = await apiClient.getInstanceLogs(params.id as string);
+        if (data && data.logs) {
+          setLogs(data.logs);
+        } else if (typeof data === "string") {
+          setLogs(data);
+        }
+      } catch (err) {
+        console.error("Failed to load logs:", err);
+      }
+    };
+
+    // Initial load
+    fetchLogs();
+
+    // Set up polling interval (5 seconds)
+    const intervalId = setInterval(fetchLogs, 5000);
+    setRefreshInterval(intervalId);
+
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [isConnected, address, params.id, autoRefresh, isPaused]);
+
+  // Auto-scroll to bottom when new logs arrive
+  useEffect(() => {
+    if (logsEndRef.current && !isPaused) {
+      logsEndRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [logs, isPaused]);
+
   useEffect(() => {
     if (isConnected && address && params.id) {
       loadInstance();
-      loadLogs();
       startStatusPolling();
     }
   }, [isConnected, address, params.id]);
@@ -50,20 +93,6 @@ export default function InstanceDetails() {
       // silently fail
     } finally {
       setLoading(false);
-    }
-  };
-
-  const loadLogs = async () => {
-    try {
-      apiClient.setToken(address!);
-      const data = await apiClient.getInstanceLogs(params.id as string);
-      if (data && data.logs) {
-        setLogs(data.logs);
-      } else if (typeof data === "string") {
-        setLogs(data);
-      }
-    } catch (err) {
-      console.error("Failed to load logs:", err);
     }
   };
 
@@ -552,32 +581,134 @@ export default function InstanceDetails() {
             </div>
           </div>
 
-          {/* Column 2: Logs */}
+          {/* Column 2: Live Logs */}
           <div id="logs" className="card flex flex-col h-full overflow-hidden">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display font-bold text-base text-dark">
-                System Logs
-              </h2>
+              <div className="flex items-center gap-3">
+                <h2 className="font-display font-bold text-base text-dark">
+                  Live Logs
+                </h2>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`w-2 h-2 rounded-full ${autoRefresh && !isPaused ? "bg-emerald-500 animate-pulse" : "bg-gray-300"}`}
+                    />
+                    <span className="text-xs text-muted uppercase font-bold tracking-tight">
+                      {autoRefresh && !isPaused ? "Live" : "Paused"}
+                    </span>
+                  </div>
+                  {refreshInterval && (
+                    <span className="text-xs text-muted">
+                      Refreshing every <span className="font-mono">5s</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsPaused(!isPaused)}
+                  className={`text-xs px-3 py-1.5 rounded-lg font-bold uppercase tracking-wider transition-colors ${
+                    isPaused
+                      ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
+                      : "bg-light-gray text-muted hover:bg-gray-200"
+                  }`}
+                  title={isPaused ? "Resume auto-refresh" : "Pause auto-refresh"}
+                >
+                  {isPaused ? (
+                    <span className="flex items-center gap-1">
+                      <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7V5H8z" />
+                      </svg>
+                      Resume
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1">
+                      <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                      </svg>
+                      Pause
+                    </span>
+                  )}
+                </button>
+                <button
+                  onClick={() => setAutoRefresh(!autoRefresh)}
+                  className={`text-xs px-3 py-1.5 rounded-lg font-bold uppercase tracking-wider transition-colors ${
+                    autoRefresh
+                      ? "bg-highlight text-white hover:bg-highlight-hover"
+                      : "bg-light-gray text-muted hover:bg-gray-200"
+                  }`}
+                  title={autoRefresh ? "Disable auto-refresh" : "Enable auto-refresh"}
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                    {autoRefresh ? (
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    ) : (
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7" />
+                    )}
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* Log stats bar */}
+            <div className="flex items-center justify-between px-3 py-2 bg-light-gray rounded-t-lg border-b border-border">
+              <div className="flex items-center gap-4 text-xs text-muted">
+                <span>
+                  Lines: <span className="font-mono font-bold text-dark">{logs ? logs.split('\n').length : 0}</span>
+                </span>
+                {instance.status === "running" && (
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>Gateway Active</span>
+                  </span>
+                )}
+              </div>
               <button
-                onClick={loadLogs}
-                className="text-[10px] text-highlight hover:underline uppercase tracking-wider font-bold"
+                onClick={() => {
+                  navigator.clipboard.writeText(logs);
+                }}
+                disabled={!logs}
+                className="text-xs text-highlight hover:underline disabled:opacity-30 disabled:cursor-not-allowed uppercase tracking-wider font-bold"
+                title="Copy all logs"
               >
-                Refresh
+                Copy All
               </button>
             </div>
-            <div className="bg-dark rounded-xl p-4 font-mono text-[10px] text-gray-300 overflow-y-auto whitespace-pre-wrap leading-relaxed border border-white/5 h-[460px]">
-              {logs || "No logs available yet..."}
-            </div>
-            <div className="mt-3 flex items-center justify-between">
-              <p className="text-[10px] text-muted">
-                Showing latest 100 system events.
-              </p>
-              <div className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <span className="text-[10px] text-muted font-mono uppercase tracking-tighter">
-                  Real-time Feed
-                </span>
+
+            {/* Logs container with auto-scroll */}
+            <div className="relative flex-1">
+              <div
+                ref={logsEndRef}
+                className="bg-dark rounded-b-xl p-4 font-mono text-[11px] text-gray-300 overflow-y-auto whitespace-pre-wrap leading-relaxed border border-white/5 h-[500px] custom-scrollbar"
+              >
+                {logs ? (
+                  logs
+                ) : (
+                  <div className="flex items-center justify-center h-full text-muted">
+                    {instance.status === "running" ? (
+                      <div className="flex items-center gap-2">
+                        <div className="w-4 h-4 border-2 border-highlight border-t-transparent rounded-full animate-spin" />
+                        <span>Waiting for logs...</span>
+                      </div>
+                    ) : instance.status === "pending" || instance.status === "initializing" ? (
+                      <span>Instance is starting...</span>
+                    ) : (
+                      <span>No logs available. Instance may be stopped.</span>
+                    )}
+                  </div>
+                )}
               </div>
+            </div>
+
+            {/* Footer bar */}
+            <div className="mt-3 flex items-center justify-between px-3 py-2 bg-light-gray rounded-lg text-xs text-muted">
+              <span className="flex items-center gap-1.5">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4v4h-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Docker container logs from spawn-agent
+              </span>
+              <span>Auto-refresh: <span className="font-mono font-bold">{autoRefresh && !isPaused ? "ON" : "OFF"}</span></span>
             </div>
           </div>
         </div>

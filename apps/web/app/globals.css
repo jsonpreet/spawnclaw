@@ -125,6 +125,31 @@
 }
 
 @layer components {
+  /* Custom scrollbar for logs */
+  .custom-scrollbar {
+    scrollbar-width: 8px;
+    scrollbar-color: rgba(255, 255, 255, 0.2) rgba(0, 0, 0, 0.3);
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 4px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
+  }
+
   .btn-primary {
     @apply bg-highlight hover:bg-highlight-hover text-white font-bold py-3 px-8 rounded-full transition-all duration-300 shadow-sm hover:shadow-md;
   }
