@@ -122,12 +122,21 @@ export default function ModelSelector({
   };
 
   const getCurrentModelName = () => {
-    const model = AVAILABLE_MODELS.find((m) => m.id === currentModel);
-    return model?.name || currentModel || "Unknown";
+    if (!currentModel) return "Not set";
+    const model = AVAILABLE_MODELS.find(
+      (m) =>
+        m.id === currentModel ||
+        currentModel.includes(m.id.split("/").pop() || ""),
+    );
+    return model?.name || currentModel;
   };
 
   const getSelectedModelName = () => {
-    const model = AVAILABLE_MODELS.find((m) => m.id === selectedModel);
+    const model = AVAILABLE_MODELS.find(
+      (m) =>
+        m.id === selectedModel ||
+        selectedModel.includes(m.id.split("/").pop() || ""),
+    );
     return model?.name || selectedModel;
   };
 

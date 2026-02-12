@@ -738,8 +738,8 @@ export default function InstanceDetails() {
                 instanceId={instance.id}
                 instanceStatus={instance.status}
                 currentModel={
-                  instance.selected_models
-                    ? JSON.parse(instance.selected_models)[0]
+                  instance.selectedModels && instance.selectedModels.length > 0
+                    ? instance.selectedModels[0]
                     : undefined
                 }
               />
@@ -753,8 +753,9 @@ export default function InstanceDetails() {
                       Current Model
                     </h3>
                     <p>
-                      {instance.selected_models
-                        ? JSON.parse(instance.selected_models)[0]
+                      {instance.selectedModels &&
+                      instance.selectedModels.length > 0
+                        ? instance.selectedModels[0]
                         : "Not set"}
                     </p>
                   </div>
@@ -837,16 +838,15 @@ export default function InstanceDetails() {
 
         {/* Row 4: Config File Editor */}
         <div id="config" className="grid lg:grid-cols-3 gap-5">
-          {/* Column 1: Config Directory Browser */}
-          <div className="lg:col-span-1">
+          {/* Column 1: Config Info */}
+          <div className="lg:col-span-2">
             <ConfigEditor
               instanceId={instance.id}
               instanceStatus={instance.status}
             />
           </div>
-
-          {/* Column 2: Config Info */}
-          <div className="lg:col-span-2">
+          {/* Column 2: Config Directory Browser */}
+          <div className="lg:col-span-1">
             <div className="card h-full">
               <h2 className="font-display font-bold text-base text-dark mb-4">
                 Configuration Guide
@@ -909,6 +909,7 @@ export default function InstanceDetails() {
               </div>
             </div>
           </div>
+
         </div>
 
         {/* Row 5: Workspace File Editor */}
