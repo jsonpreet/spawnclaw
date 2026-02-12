@@ -3326,7 +3326,7 @@ app.post("/api/instances/:id/credits/allocate", async (req, res) => {
   const wallet = await resolveWallet(req);
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
-  const { instanceId } = req.params;
+  const { id: instanceId } = req.params;
   const { credits } = req.body;
 
   if (!credits || credits <= 0) {
