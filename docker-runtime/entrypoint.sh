@@ -105,7 +105,7 @@ if ! command -v openclaw &> /dev/null; then
   export PATH="$HOME/.npm-global/bin:$HOME/.openclaw/bin:$PATH"
   log_info "OpenClaw setup completed"
 else
-  local openclaw_version=$(openclaw --version 2>/dev/null || echo "unknown")
+  openclaw_version=$(openclaw --version 2>/dev/null || echo "unknown")
   log_info "OpenClaw already installed (version: $openclaw_version)"
 fi
 
