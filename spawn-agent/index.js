@@ -1143,6 +1143,89 @@ app.post("/admin/docker-images/prune", authenticate, async (req, res) => {
   }
 });
 
+// Change AI model for an instance
+app.post("/instances/:id/model", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { model } = req.body;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    if (!model || typeof model !== "string") {
+      return res.status(400).json({ error: "Model identifier is required" });
+    }
+
+    const safeId = sanitizeInput(id);
+    const safeModel = sanitizeInput(model);
+
+    // Check if container exists and is running
+    try {
+      const { stdout: statusCheck } = await execAsync(
+        `docker inspect --format='{{.State.Status}}' ${safeId}`,
+      );
+      if (statusCheck.trim() !== "running") {
+        return res.status(400).json({ error: "Instance is not running" });
+      }
+    } catch (err) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    // Read current config
+    const configPath = "/home/claw/.openclaw/openclaw.json";
+    const { stdout: configContent } = await execAsync(
+      `docker exec ${safeId} cat ${configPath} 2>&1 || echo "__FILE_NOT_FOUND__"`,
+      { timeout: 10000 },
+    );
+
+    if (configContent.trim() === "__FILE_NOT_FOUND__") {
+      return res.status(404).json({ error: "Config file not found" });
+    }
+
+    let config;
+    try {
+      config = JSON.parse(configContent);
+    } catch (e) {
+      return res.status(500).json({ error: "Invalid config file format" });
+    }
+
+    // Update model in config
+    if (!config.agents) config.agents = {};
+    if (!config.agents.defaults) config.agents.defaults = {};
+    if (!config.agents.defaults.model) config.agents.defaults.model = {};
+
+    const previousModel = config.agents.defaults.model.primary;
+    config.agents.defaults.model.primary = safeModel;
+
+    // Write updated config
+    const updatedConfigStr = JSON.stringify(config, null, 2);
+    const base64Content = Buffer.from(updatedConfigStr).toString("base64");
+
+    await execAsync(
+      `docker exec ${safeId} bash -c "echo '${base64Content}' | base64 -d > ${configPath}"`,
+      { timeout: 10000 },
+    );
+
+    console.log(
+      `Model changed for instance ${safeId}: ${previousModel} -> ${safeModel}`,
+    );
+
+    res.json({
+      success: true,
+      instanceId: safeId,
+      previousModel,
+      newModel: safeModel,
+      message:
+        "Model updated successfully. Please restart the instance to apply changes.",
+      restartRequired: true,
+    });
+  } catch (error) {
+    console.error("Model change error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ===== CONFIG FILE MANAGEMENT ENDPOINTS =====
 
 // Read config file from container

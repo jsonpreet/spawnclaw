@@ -1132,6 +1132,36 @@ app.delete("/api/instances/:id/workspace/file", async (req, res) => {
   }
 });
 
+// ===== AI MODEL MANAGEMENT =====
+// Allow users to change the AI model for an instance
+
+// Change AI model for an instance
+app.post("/api/instances/:id/model", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  const { model } = req.body;
+  if (!model) {
+    return res.status(400).json({ error: "Model identifier is required" });
+  }
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const data = await provider.changeModel(instance.id, model);
+    res.json(data);
+  } catch (error) {
+    console.error("Model change error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ===== CONFIG FILE MANAGEMENT ENDPOINTS =====
 // Allow users to view and edit OpenClaw configuration files
 

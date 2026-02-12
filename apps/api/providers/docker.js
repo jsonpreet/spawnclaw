@@ -410,6 +410,15 @@ export class DockerProvider extends ComputeProviderInterface {
       `/config/${instanceId}/list?path=${encodeURIComponent(subPath)}`,
     );
   }
+
+  /**
+   * Change AI model for an instance
+   */
+  async changeModel(instanceId, model) {
+    return this.apiCall("POST", `/instances/${instanceId}/model`, {
+      model,
+    });
+  }
 }
 
 export default DockerProvider;

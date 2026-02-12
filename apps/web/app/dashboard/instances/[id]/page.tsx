@@ -11,6 +11,7 @@ import FileBrowser from "@/components/FileBrowser";
 import FileEditor from "@/components/FileEditor";
 import UsageActivity from "@/components/UsageActivity";
 import ConfigEditor from "@/components/ConfigEditor";
+import ModelSelector from "@/components/ModelSelector";
 
 export default function InstanceDetails() {
   const params = useParams();
@@ -722,30 +723,51 @@ export default function InstanceDetails() {
             />
           </div>
 
-          {/* Column 2: Usage History (placeholder for future) */}
+          {/* Column 2: AI Model Selector */}
           <div className="lg:col-span-2">
-            <div className="card h-full">
-              <h2 className="font-display font-bold text-base text-dark mb-4">
-                Usage History
-              </h2>
-              <div className="text-center py-12 text-muted">
-                <svg
-                  className="w-12 h-12 mx-auto mb-3 text-gray-200"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.5}
-                    d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                  />
-                </svg>
-                <p className="text-sm">Detailed usage history coming soon</p>
-                <p className="text-xs text-gray-400 mt-2">
-                  Track API calls, models used, and token consumption
-                </p>
+            <div className="grid md:grid-cols-2 gap-5 h-full">
+              <ModelSelector
+                instanceId={instance.id}
+                instanceStatus={instance.status}
+                currentModel={
+                  instance.selected_models
+                    ? JSON.parse(instance.selected_models)[0]
+                    : undefined
+                }
+              />
+              <div className="card">
+                <h2 className="font-display font-bold text-base text-dark mb-4">
+                  Model Info
+                </h2>
+                <div className="space-y-3 text-sm text-muted">
+                  <div className="bg-light-gray rounded-lg p-3">
+                    <h3 className="font-medium text-dark mb-1">
+                      Current Model
+                    </h3>
+                    <p>
+                      {instance.selected_models
+                        ? JSON.parse(instance.selected_models)[0]
+                        : "Not set"}
+                    </p>
+                  </div>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                    <h3 className="font-medium text-amber-800 mb-1">
+                      ⚠️ Important
+                    </h3>
+                    <p className="text-amber-700 text-xs">
+                      After changing the model, you must restart the instance
+                      for changes to take effect.
+                    </p>
+                  </div>
+                  <div className="text-xs">
+                    <p className="mb-1">Available models include:</p>
+                    <ul className="list-disc list-inside space-y-0.5">
+                      <li>GPT-4o - Fast and capable</li>
+                      <li>Claude 3.5 Sonnet - Best instruction following</li>
+                      <li>Gemini 1.5 Pro - Long context</li>
+                    </ul>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

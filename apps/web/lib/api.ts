@@ -660,6 +660,37 @@ export class APIClient {
       message: string;
     }>(response, "Failed to write config file");
   }
+
+  // ===== AI MODEL MANAGEMENT =====
+
+  async changeModel(
+    instanceId: string,
+    model: string,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    previousModel: string;
+    newModel: string;
+    message: string;
+    restartRequired: boolean;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/model`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ model }),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      previousModel: string;
+      newModel: string;
+      message: string;
+      restartRequired: boolean;
+    }>(response, "Failed to change model");
+  }
 }
 
 export const apiClient = new APIClient();
