@@ -1998,24 +1998,64 @@ app.get("/instances/:id/skills", authenticate, async (req, res) => {
       return res.status(404).json({ error: "Instance not found" });
     }
 
-    // Get list of available skill directories
-    const { stdout: skillDirs } = await execAsync(
+    // Try multiple possible locations for skills:
+    // 1. Bundled with openclaw npm package
+    // 2. User skills directory
+    // 3. Workspace skills
+    const { stdout: bundledSkills } = await execAsync(
+      `docker exec ${safeId} bash -c "find /usr -path '*/openclaw/skills/*/SKILL.md' 2>/dev/null | xargs -I{} dirname {} | xargs -I{} basename {} | sort -u" || echo ""`,
+      { timeout: 15000 },
+    );
+
+    const { stdout: npmSkills } = await execAsync(
+      `docker exec ${safeId} bash -c "find /usr/local/lib/node_modules -path '*/openclaw/skills/*/SKILL.md' 2>/dev/null | xargs -I{} dirname {} | xargs -I{} basename {} | sort -u" || echo ""`,
+      { timeout: 15000 },
+    );
+
+    const { stdout: userSkills } = await execAsync(
       `docker exec ${safeId} bash -c "ls -d /home/claw/.openclaw/skills/*/SKILL.md 2>/dev/null | xargs -I{} dirname {} | xargs -I{} basename {}" || echo ""`,
       { timeout: 10000 },
     );
 
-    // Also check workspace skills
-    const { stdout: workspaceSkillDirs } = await execAsync(
+    const { stdout: workspaceSkills } = await execAsync(
       `docker exec ${safeId} bash -c "ls -d /home/claw/.openclaw/workspace/skills/*/SKILL.md 2>/dev/null | xargs -I{} dirname {} | xargs -I{} basename {}" || echo ""`,
       { timeout: 10000 },
     );
 
+    // Combine all skill sources
+    const allSkillOutput = `${bundledSkills}\n${npmSkills}\n${userSkills}\n${workspaceSkills}`;
     const skillNames = [
-      ...new Set([
-        ...skillDirs.trim().split("\n").filter(Boolean),
-        ...workspaceSkillDirs.trim().split("\n").filter(Boolean),
-      ]),
+      ...new Set(allSkillOutput.trim().split("\n").filter(Boolean)),
     ].sort();
+
+    // If no skills found via files, try using openclaw CLI
+    if (skillNames.length === 0) {
+      try {
+        const { stdout: cliSkills } = await execAsync(
+          `docker exec ${safeId} openclaw skills list --json 2>/dev/null || openclaw skills list 2>/dev/null || echo ""`,
+          { timeout: 15000 },
+        );
+        // Parse CLI output if JSON
+        if (cliSkills.includes("[") || cliSkills.includes("{")) {
+          try {
+            const parsed = JSON.parse(cliSkills);
+            if (Array.isArray(parsed)) {
+              parsed.forEach((s) => {
+                if (s.name) skillNames.push(s.name);
+              });
+            }
+          } catch (e) {
+            // Try parsing text output
+            cliSkills.split("\n").forEach((line) => {
+              const match = line.match(/^[\s*-]*([a-zA-Z0-9_-]+)/);
+              if (match && match[1]) skillNames.push(match[1]);
+            });
+          }
+        }
+      } catch (e) {
+        // CLI not available or failed
+      }
+    }
 
     // Read config to get enabled/disabled status
     const configPath = "/home/claw/.openclaw/openclaw.json";
@@ -2036,12 +2076,18 @@ app.get("/instances/:id/skills", authenticate, async (req, res) => {
     // Parse each skill's SKILL.md frontmatter for metadata
     const skills = [];
     for (const name of skillNames) {
-      // Try reading frontmatter from skill
+      // Try reading frontmatter from skill - check multiple locations
       let description = "";
       let emoji = "";
       try {
         const { stdout: skillContent } = await execAsync(
-          `docker exec ${safeId} bash -c "head -30 /home/claw/.openclaw/skills/${name}/SKILL.md 2>/dev/null || head -30 /home/claw/.openclaw/workspace/skills/${name}/SKILL.md 2>/dev/null || echo ''"`,
+          `docker exec ${safeId} bash -c "
+            head -30 /usr/local/lib/node_modules/openclaw/skills/${name}/SKILL.md 2>/dev/null || \
+            head -30 /home/claw/.openclaw/skills/${name}/SKILL.md 2>/dev/null || \
+            head -30 /home/claw/.openclaw/workspace/skills/${name}/SKILL.md 2>/dev/null || \
+            find /usr -path '*/openclaw/skills/${name}/SKILL.md' -exec head -30 {} \\; 2>/dev/null || \
+            echo ''
+          "`,
           { timeout: 5000 },
         );
 
