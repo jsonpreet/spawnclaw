@@ -818,6 +818,9 @@ export async function getActiveOpenRouterKeys() {
     .select({
       id: openrouterKeys.id,
       key_hash: openrouterKeys.key_hash,
+      user_id: openrouterKeys.user_id,
+      instance_id: openrouterKeys.instance_id,
+      usage_usd: openrouterKeys.usage_usd,
       status: openrouterKeys.status,
     })
     .from(openrouterKeys)
