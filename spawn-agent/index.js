@@ -1972,3 +1972,195 @@ app.listen(PORT, () => {
   console.log(`Spawn Agent API running on port ${PORT}`);
   console.log(`Protect with firewall: allow only Control Plane IP`);
 });
+
+// ===== SKILLS MANAGEMENT ENDPOINTS =====
+
+// List all available skills and their enabled/disabled status
+app.get("/instances/:id/skills", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    const safeId = sanitizeInput(id);
+
+    // Check container is running
+    try {
+      const { stdout: statusCheck } = await execAsync(
+        `docker inspect --format='{{.State.Status}}' ${safeId}`,
+      );
+      if (statusCheck.trim() !== "running") {
+        return res.status(400).json({ error: "Instance is not running" });
+      }
+    } catch (err) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    // Get list of available skill directories
+    const { stdout: skillDirs } = await execAsync(
+      `docker exec ${safeId} bash -c "ls -d /home/claw/.openclaw/skills/*/SKILL.md 2>/dev/null | xargs -I{} dirname {} | xargs -I{} basename {}" || echo ""`,
+      { timeout: 10000 },
+    );
+
+    // Also check workspace skills
+    const { stdout: workspaceSkillDirs } = await execAsync(
+      `docker exec ${safeId} bash -c "ls -d /home/claw/.openclaw/workspace/skills/*/SKILL.md 2>/dev/null | xargs -I{} dirname {} | xargs -I{} basename {}" || echo ""`,
+      { timeout: 10000 },
+    );
+
+    const skillNames = [
+      ...new Set([
+        ...skillDirs.trim().split("\n").filter(Boolean),
+        ...workspaceSkillDirs.trim().split("\n").filter(Boolean),
+      ]),
+    ].sort();
+
+    // Read config to get enabled/disabled status
+    const configPath = "/home/claw/.openclaw/openclaw.json";
+    const { stdout: configContent } = await execAsync(
+      `docker exec ${safeId} cat ${configPath} 2>&1 || echo "{}"`,
+      { timeout: 10000 },
+    );
+
+    let config = {};
+    try {
+      config = JSON.parse(configContent);
+    } catch (e) {
+      // ignore parse errors
+    }
+
+    const skillEntries = config?.skills?.entries || {};
+
+    // Parse each skill's SKILL.md frontmatter for metadata
+    const skills = [];
+    for (const name of skillNames) {
+      // Try reading frontmatter from skill
+      let description = "";
+      let emoji = "";
+      try {
+        const { stdout: skillContent } = await execAsync(
+          `docker exec ${safeId} bash -c "head -30 /home/claw/.openclaw/skills/${name}/SKILL.md 2>/dev/null || head -30 /home/claw/.openclaw/workspace/skills/${name}/SKILL.md 2>/dev/null || echo ''"`,
+          { timeout: 5000 },
+        );
+
+        // Parse description from frontmatter
+        const descMatch = skillContent.match(
+          /description:\s*["']?(.+?)["']?\s*$/m,
+        );
+        if (descMatch) description = descMatch[1].trim();
+
+        // Parse emoji from metadata
+        const emojiMatch = skillContent.match(/"emoji":\s*"(.+?)"/);
+        if (emojiMatch) emoji = emojiMatch[1];
+      } catch (e) {
+        // skip
+      }
+
+      const entry = skillEntries[name] || {};
+      // enabled is true by default unless explicitly set to false
+      const enabled = entry.enabled !== false;
+
+      skills.push({
+        name,
+        description,
+        emoji,
+        enabled,
+        hasApiKey: !!entry.apiKey,
+        hasConfig: !!entry.config || !!entry.env,
+      });
+    }
+
+    res.json({
+      instanceId: safeId,
+      skills,
+      totalSkills: skills.length,
+      enabledCount: skills.filter((s) => s.enabled).length,
+    });
+  } catch (error) {
+    console.error("Skills list error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Toggle a skill enabled/disabled
+app.post("/instances/:id/skills/toggle", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { skillName, enabled } = req.body;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    if (!skillName || typeof enabled !== "boolean") {
+      return res
+        .status(400)
+        .json({ error: "skillName and enabled (boolean) are required" });
+    }
+
+    const safeId = sanitizeInput(id);
+
+    // Check container is running
+    try {
+      const { stdout: statusCheck } = await execAsync(
+        `docker inspect --format='{{.State.Status}}' ${safeId}`,
+      );
+      if (statusCheck.trim() !== "running") {
+        return res.status(400).json({ error: "Instance is not running" });
+      }
+    } catch (err) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    // Read current config
+    const configPath = "/home/claw/.openclaw/openclaw.json";
+    const { stdout: configContent } = await execAsync(
+      `docker exec ${safeId} cat ${configPath} 2>&1 || echo "{}"`,
+      { timeout: 10000 },
+    );
+
+    let config = {};
+    try {
+      config = JSON.parse(configContent);
+    } catch (e) {
+      return res.status(500).json({ error: "Invalid config file format" });
+    }
+
+    // Ensure skills.entries exists
+    if (!config.skills) config.skills = {};
+    if (!config.skills.entries) config.skills.entries = {};
+
+    // Update skill entry
+    if (!config.skills.entries[skillName]) {
+      config.skills.entries[skillName] = {};
+    }
+    config.skills.entries[skillName].enabled = enabled;
+
+    // Write updated config
+    const updatedConfigStr = JSON.stringify(config, null, 2);
+    const base64Content = Buffer.from(updatedConfigStr).toString("base64");
+
+    await execAsync(
+      `docker exec ${safeId} bash -c "echo '${base64Content}' | base64 -d > ${configPath}"`,
+      { timeout: 10000 },
+    );
+
+    console.log(
+      `Skill ${skillName} ${enabled ? "enabled" : "disabled"} for instance ${safeId}`,
+    );
+
+    res.json({
+      success: true,
+      instanceId: safeId,
+      skillName,
+      enabled,
+      message: `Skill "${skillName}" has been ${enabled ? "enabled" : "disabled"}. Restart the instance to apply changes.`,
+      restartRequired: true,
+    });
+  } catch (error) {
+    console.error("Skill toggle error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});

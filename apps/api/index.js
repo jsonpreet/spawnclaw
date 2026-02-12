@@ -1407,6 +1407,58 @@ app.get("/api/instances/:id/whatsapp/status", async (req, res) => {
   }
 });
 
+// Get all skills for an instance
+app.get("/api/instances/:id/skills", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const data = await provider.getSkills(instance.id);
+    res.json(data);
+  } catch (error) {
+    console.error("Get skills error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Toggle a skill enabled/disabled
+app.post("/api/instances/:id/skills/toggle", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  const { skillName, enabled } = req.body;
+
+  if (!skillName || typeof enabled !== "boolean") {
+    return res
+      .status(400)
+      .json({ error: "skillName and enabled (boolean) are required" });
+  }
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const data = await provider.toggleSkill(instance.id, skillName, enabled);
+    res.json(data);
+  } catch (error) {
+    console.error("Toggle skill error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // =============================================
 // Compute Pool public endpoints
 // =============================================

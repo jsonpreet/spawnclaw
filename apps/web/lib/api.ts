@@ -753,6 +753,72 @@ export class APIClient {
       restartRequired: boolean;
     }>(response, "Failed to reconfigure Telegram");
   }
+
+  // ===== SKILLS MANAGEMENT =====
+
+  async getSkills(instanceId: string): Promise<{
+    instanceId: string;
+    skills: Array<{
+      name: string;
+      description: string;
+      emoji: string;
+      enabled: boolean;
+      hasApiKey: boolean;
+      hasConfig: boolean;
+    }>;
+    totalSkills: number;
+    enabledCount: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/skills`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      skills: Array<{
+        name: string;
+        description: string;
+        emoji: string;
+        enabled: boolean;
+        hasApiKey: boolean;
+        hasConfig: boolean;
+      }>;
+      totalSkills: number;
+      enabledCount: number;
+    }>(response, "Failed to fetch skills");
+  }
+
+  async toggleSkill(
+    instanceId: string,
+    skillName: string,
+    enabled: boolean,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    skillName: string;
+    enabled: boolean;
+    message: string;
+    restartRequired: boolean;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/skills/toggle`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ skillName, enabled }),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      skillName: string;
+      enabled: boolean;
+      message: string;
+      restartRequired: boolean;
+    }>(response, "Failed to toggle skill");
+  }
 }
 
 export const apiClient = new APIClient();

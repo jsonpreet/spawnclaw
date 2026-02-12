@@ -11,6 +11,7 @@ import UsageActivity from "@/components/UsageActivity";
 import ConfigEditor from "@/components/ConfigEditor";
 import ModelSelector from "@/components/ModelSelector";
 import TelegramConfig from "@/components/TelegramConfig";
+import SkillsManager from "@/components/SkillsManager";
 
 export default function InstanceDetails() {
   const params = useParams();
@@ -829,7 +830,80 @@ export default function InstanceDetails() {
           </div>
         </div>
 
-        {/* Row 4: Config File Editor */}
+        {/* Row 4: Skills Manager */}
+        <div id="skills" className="grid lg:grid-cols-3 gap-5">
+          {/* Column 1: Skills */}
+          <div className="lg:col-span-1">
+            <SkillsManager
+              instanceId={instance.id}
+              instanceStatus={instance.status}
+            />
+          </div>
+
+          {/* Column 2: Skills Info */}
+          <div className="lg:col-span-2">
+            <div className="card h-full">
+              <h2 className="font-display font-bold text-base text-dark mb-4">
+                About Skills
+              </h2>
+              <div className="space-y-4 text-sm text-muted">
+                <div className="bg-light-gray rounded-xl p-4">
+                  <h3 className="font-bold text-dark mb-2">What are Skills?</h3>
+                  <p className="text-xs">
+                    Skills extend your AI agent with new capabilities. Each
+                    skill adds specialized knowledge, tools, and integrations to
+                    help your agent accomplish specific tasks.
+                  </p>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="bg-light-gray rounded-xl p-4">
+                    <h3 className="font-bold text-dark mb-2">Popular Skills</h3>
+                    <ul className="text-xs space-y-1">
+                      <li>
+                        • <strong>github</strong> - GitHub CLI integration
+                      </li>
+                      <li>
+                        • <strong>weather</strong> - Weather forecasts
+                      </li>
+                      <li>
+                        • <strong>notion</strong> - Notion workspace
+                      </li>
+                      <li>
+                        • <strong>slack</strong> - Slack messaging
+                      </li>
+                      <li>
+                        • <strong>coding-agent</strong> - Code assistance
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="bg-light-gray rounded-xl p-4">
+                    <h3 className="font-bold text-dark mb-2">Configuration</h3>
+                    <ul className="text-xs space-y-1">
+                      <li>• Some skills require API keys</li>
+                      <li>• Configure via config editor</li>
+                      <li>• Restart after enabling skills</li>
+                      <li>• Skills are per-instance</li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                  <h3 className="font-medium text-amber-800 mb-1">
+                    Restart Required
+                  </h3>
+                  <p className="text-xs text-amber-700">
+                    After enabling or disabling skills, you must restart the
+                    instance for changes to take effect.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 5: Config File Editor */}
         <div id="config" className="grid lg:grid-cols-3 gap-5">
           {/* Column 1: Config Info */}
           <div className="lg:col-span-2">

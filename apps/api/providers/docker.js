@@ -453,6 +453,23 @@ export class DockerProvider extends ComputeProviderInterface {
   async getWhatsAppStatus(instanceId) {
     return this.apiCall("GET", `/instances/${instanceId}/whatsapp/status`);
   }
+
+  /**
+   * Get all skills for an instance
+   */
+  async getSkills(instanceId) {
+    return this.apiCall("GET", `/instances/${instanceId}/skills`);
+  }
+
+  /**
+   * Toggle a skill enabled/disabled
+   */
+  async toggleSkill(instanceId, skillName, enabled) {
+    return this.apiCall("POST", `/instances/${instanceId}/skills/toggle`, {
+      skillName,
+      enabled,
+    });
+  }
 }
 
 export default DockerProvider;
