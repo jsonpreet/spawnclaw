@@ -56,8 +56,8 @@ export default function UsageActivity({
   useEffect(() => {
     if (isRunning) {
       loadUsage();
-      // Refresh every 30 seconds
-      const interval = setInterval(loadUsage, 30000);
+      // Refresh every 10 seconds for live updates
+      const interval = setInterval(loadUsage, 10000);
       return () => clearInterval(interval);
     }
   }, [instanceId, instanceStatus]);

@@ -30,6 +30,9 @@ export default function BillingPage() {
     if (isConnected && address) {
       apiClient.setToken(address);
       loadBilling();
+      // Refresh every 10 seconds
+      const interval = setInterval(loadBilling, 10000);
+      return () => clearInterval(interval);
     }
   }, [isConnected, address]);
 
@@ -81,6 +84,8 @@ export default function BillingPage() {
       return "bg-amber-50 text-amber-600 border-amber-200";
     if (tx.type === "ai_usage")
       return "bg-gray-50 text-gray-600 border-gray-200";
+    if (tx.type === "allocate")
+      return "bg-cyan-50 text-cyan-600 border-cyan-200";
     return "bg-gray-50 text-muted border-border";
   };
 
@@ -98,6 +103,8 @@ export default function BillingPage() {
         return "Admin Grant";
       case "ai_usage":
         return "AI Usage";
+      case "allocate":
+        return "Instance Allocation";
       default:
         return tx.type;
     }

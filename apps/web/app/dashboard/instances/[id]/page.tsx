@@ -7,8 +7,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import ChannelSettings from "@/components/ChannelSettings";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import FileBrowser from "@/components/FileBrowser";
-import FileEditor from "@/components/FileEditor";
 import UsageActivity from "@/components/UsageActivity";
 import ConfigEditor from "@/components/ConfigEditor";
 import ModelSelector from "@/components/ModelSelector";
@@ -26,11 +24,6 @@ export default function InstanceDetails() {
   const [refreshInterval, setRefreshInterval] = useState<number | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const logsEndRef = useRef<HTMLDivElement>(null);
-  const [selectedFile, setSelectedFile] = useState<{
-    name: string;
-    path: string;
-    fullPath: string;
-  } | null>(null);
 
   const [confirmDialog, setConfirmDialog] = useState<{
     open: boolean;
@@ -908,29 +901,6 @@ export default function InstanceDetails() {
                 </div>
               </div>
             </div>
-          </div>
-
-        </div>
-
-        {/* Row 5: Workspace File Editor */}
-        <div id="workspace" className="grid lg:grid-cols-3 gap-5">
-          {/* Column 1: File Browser */}
-          <div className="lg:col-span-1">
-            <FileBrowser
-              instanceId={instance.id}
-              instanceStatus={instance.status}
-              selectedFile={selectedFile}
-              onSelectFile={setSelectedFile}
-            />
-          </div>
-
-          {/* Column 2: File Editor */}
-          <div className="lg:col-span-2">
-            <FileEditor
-              instanceId={instance.id}
-              instanceStatus={instance.status}
-              selectedFile={selectedFile}
-            />
           </div>
         </div>
       </div>
