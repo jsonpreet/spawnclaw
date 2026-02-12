@@ -418,33 +418,104 @@ app.post("/whatsapp/qr/:id", authenticate, async (req, res) => {
       return res.status(404).json({ error: "Instance not found" });
     }
 
-    // Start WhatsApp QR login via openclaw whatsapp_login tool
-    // We'll use the gateway's built-in method
-    const forceFlag = force ? "--force" : "";
-    const { stdout } = await execAsync(
-      `docker exec ${safeId} node -e "
-        const { startWebLoginWithQr } = require('/home/claw/.npm-global/lib/node_modules/openclaw/dist/web/login-qr.js');
-        startWebLoginWithQr({ force: ${Boolean(force)}, verbose: true })
-          .then(result => console.log(JSON.stringify(result)))
-          .catch(err => console.error(JSON.stringify({ error: String(err) })));
-      "`,
-      { timeout: 35000 },
-    );
-
-    const result = JSON.parse(stdout.trim());
-
-    if (result.error) {
-      return res.status(500).json({ error: result.error });
+    // Check if openclaw is installed
+    try {
+      await execAsync(`docker exec ${safeId} which openclaw`, {
+        timeout: 5000,
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error:
+          "OpenClaw CLI not found in container. WhatsApp login requires OpenClaw to be installed.",
+        details: "Please ensure the container was provisioned correctly.",
+      });
     }
 
-    res.json({
-      qrDataUrl: result.qrDataUrl || null,
-      message: result.message,
-      hasQr: Boolean(result.qrDataUrl),
-    });
+    // Start WhatsApp QR login via openclaw CLI command
+    // This uses the built-in whatsapp_login tool which is more reliable
+    try {
+      const forceFlag = force ? "--force" : "";
+      const { stdout, stderr } = await execAsync(
+        `docker exec ${safeId} timeout 30 openclaw whatsapp login --qr ${forceFlag} 2>&1 || echo "WHATSAPP_LOGIN_EXIT_CODE:$?"`,
+        { timeout: 35000 },
+      );
+
+      // Check if WhatsApp is already connected
+      if (
+        stdout.includes("already linked") ||
+        stdout.includes("already connected")
+      ) {
+        // Extract phone number if available
+        const phoneMatch = stdout.match(/\+?[\d\s-]{10,}/);
+        const phone = phoneMatch ? phoneMatch[0].trim() : "unknown";
+        return res.json({
+          qrDataUrl: null,
+          message: `WhatsApp is already connected (${phone}). Use "Force Reconnect" if you want to link a different device.`,
+          hasQr: false,
+          alreadyConnected: true,
+        });
+      }
+
+      // Check for QR code in output (base64 image data)
+      const qrMatch = stdout.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/);
+      if (qrMatch) {
+        return res.json({
+          qrDataUrl: qrMatch[0],
+          message:
+            "Scan this QR code in WhatsApp → Settings → Linked Devices → Link a Device",
+          hasQr: true,
+        });
+      }
+
+      // Check for common errors
+      if (stderr && stderr.includes("error")) {
+        console.error("WhatsApp login stderr:", stderr);
+      }
+
+      // If we get here, something went wrong but we didn't get a clear error
+      console.log("WhatsApp login output:", stdout);
+      return res.status(500).json({
+        error: "Failed to generate QR code",
+        details:
+          "The WhatsApp login process did not return a QR code. Please try again or check the container logs.",
+        output: stdout.slice(0, 500), // First 500 chars for debugging
+      });
+    } catch (execError) {
+      // Handle timeout or execution errors
+      if (execError.message.includes("timeout") || execError.killed) {
+        return res.status(504).json({
+          error: "WhatsApp QR generation timed out",
+          details:
+            "The QR code generation took too long. WhatsApp servers might be slow. Please try again.",
+        });
+      }
+
+      // Handle specific error cases
+      const errorMsg = execError.message || String(execError);
+
+      if (
+        errorMsg.includes("Cannot find module") ||
+        errorMsg.includes("ENOENT")
+      ) {
+        return res.status(500).json({
+          error: "OpenClaw modules not found",
+          details:
+            "The WhatsApp login module is missing. Please reinstall OpenClaw in the container.",
+        });
+      }
+
+      console.error("WhatsApp QR execution error:", execError);
+      return res.status(500).json({
+        error: "Failed to generate WhatsApp QR code",
+        details: errorMsg,
+      });
+    }
   } catch (error) {
     console.error("WhatsApp QR generation error:", error.message);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({
+      error: "WhatsApp QR generation failed",
+      details: error.message,
+    });
   }
 });
 
@@ -1140,6 +1211,182 @@ app.post("/admin/docker-images/prune", authenticate, async (req, res) => {
       success: false,
       error: `Failed to prune images: ${error.message}`,
     });
+  }
+});
+
+// Reconfigure Telegram bot
+app.post(
+  "/instances/:id/telegram/reconfigure",
+  authenticate,
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { botToken, dmPolicy, groupPolicy, allowFrom } = req.body;
+
+      if (!isValidInstanceId(id)) {
+        return res.status(400).json({ error: "Invalid instanceId format" });
+      }
+
+      const safeId = sanitizeInput(id);
+
+      // Check if container exists and is running
+      try {
+        const { stdout: statusCheck } = await execAsync(
+          `docker inspect --format='{{.State.Status}}' ${safeId}`,
+        );
+        if (statusCheck.trim() !== "running") {
+          return res.status(400).json({ error: "Instance is not running" });
+        }
+      } catch (err) {
+        return res.status(404).json({ error: "Instance not found" });
+      }
+
+      // Read current config
+      const configPath = "/home/claw/.openclaw/openclaw.json";
+      const { stdout: configContent } = await execAsync(
+        `docker exec ${safeId} cat ${configPath} 2>&1 || echo "__FILE_NOT_FOUND__"`,
+        { timeout: 10000 },
+      );
+
+      if (configContent.trim() === "__FILE_NOT_FOUND__") {
+        return res.status(404).json({ error: "Config file not found" });
+      }
+
+      let config;
+      try {
+        config = JSON.parse(configContent);
+      } catch (e) {
+        return res.status(500).json({ error: "Invalid config file format" });
+      }
+
+      // Ensure channels.telegram exists
+      if (!config.channels) config.channels = {};
+      if (!config.channels.telegram) config.channels.telegram = {};
+
+      // Update Telegram configuration
+      const updates = [];
+
+      if (botToken !== undefined) {
+        const prevToken = config.channels.telegram.botToken;
+        config.channels.telegram.botToken = botToken;
+        updates.push("botToken");
+
+        // Also update the credential file if token changed
+        if (botToken && botToken !== prevToken) {
+          try {
+            const credDir = "/home/claw/.openclaw/credentials/telegram";
+            await execAsync(`docker exec ${safeId} mkdir -p ${credDir}`, {
+              timeout: 5000,
+            });
+            await execAsync(
+              `docker exec ${safeId} bash -c "echo '${Buffer.from(botToken).toString("base64")}' | base64 -d > ${credDir}/bot-token"`,
+              { timeout: 5000 },
+            );
+            updates.push("credentials");
+          } catch (credErr) {
+            console.error("Failed to update credentials:", credErr.message);
+          }
+        }
+      }
+
+      if (dmPolicy !== undefined) {
+        config.channels.telegram.dmPolicy = dmPolicy;
+        updates.push("dmPolicy");
+      }
+
+      if (groupPolicy !== undefined) {
+        config.channels.telegram.groupPolicy = groupPolicy;
+        updates.push("groupPolicy");
+      }
+
+      if (allowFrom !== undefined) {
+        config.channels.telegram.allowFrom = allowFrom;
+        updates.push("allowFrom");
+      }
+
+      // Write updated config
+      const updatedConfigStr = JSON.stringify(config, null, 2);
+      const base64Content = Buffer.from(updatedConfigStr).toString("base64");
+
+      await execAsync(
+        `docker exec ${safeId} bash -c "echo '${base64Content}' | base64 -d > ${configPath}"`,
+        { timeout: 10000 },
+      );
+
+      console.log(
+        `Telegram reconfigured for instance ${safeId}: ${updates.join(", ")}`,
+      );
+
+      res.json({
+        success: true,
+        instanceId: safeId,
+        updates,
+        message: `Telegram configuration updated successfully. Fields updated: ${updates.join(", ")}. Please restart the instance to apply changes.`,
+        restartRequired: true,
+      });
+    } catch (error) {
+      console.error("Telegram reconfigure error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  },
+);
+
+// Get Telegram configuration
+app.get("/instances/:id/telegram/config", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    const safeId = sanitizeInput(id);
+
+    // Check if container exists and is running
+    try {
+      const { stdout: statusCheck } = await execAsync(
+        `docker inspect --format='{{.State.Status}}' ${safeId}`,
+      );
+      if (statusCheck.trim() !== "running") {
+        return res.status(400).json({ error: "Instance is not running" });
+      }
+    } catch (err) {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    // Read current config
+    const configPath = "/home/claw/.openclaw/openclaw.json";
+    const { stdout: configContent } = await execAsync(
+      `docker exec ${safeId} cat ${configPath} 2>&1 || echo "__FILE_NOT_FOUND__"`,
+      { timeout: 10000 },
+    );
+
+    if (configContent.trim() === "__FILE_NOT_FOUND__") {
+      return res.status(404).json({ error: "Config file not found" });
+    }
+
+    let config;
+    try {
+      config = JSON.parse(configContent);
+    } catch (e) {
+      return res.status(500).json({ error: "Invalid config file format" });
+    }
+
+    const telegramConfig = config.channels?.telegram || {};
+
+    res.json({
+      instanceId: safeId,
+      enabled: telegramConfig.enabled ?? false,
+      botToken: telegramConfig.botToken ? "***REDACTED***" : null,
+      hasBotToken: !!telegramConfig.botToken,
+      dmPolicy: telegramConfig.dmPolicy || "pairing",
+      groupPolicy: telegramConfig.groupPolicy || "allowlist",
+      allowFrom: telegramConfig.allowFrom || [],
+      streamMode: telegramConfig.streamMode || "partial",
+    });
+  } catch (error) {
+    console.error("Get Telegram config error:", error.message);
+    res.status(500).json({ error: error.message });
   }
 });
 

@@ -1162,6 +1162,59 @@ app.post("/api/instances/:id/model", async (req, res) => {
   }
 });
 
+// ===== TELEGRAM RECONFIGURATION ENDPOINTS =====
+
+// Get Telegram configuration
+app.get("/api/instances/:id/telegram/config", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const data = await provider.getTelegramConfig(instance.id);
+    res.json(data);
+  } catch (error) {
+    console.error("Get Telegram config error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Reconfigure Telegram bot
+app.post("/api/instances/:id/telegram/reconfigure", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  const { botToken, dmPolicy, groupPolicy, allowFrom } = req.body;
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const data = await provider.reconfigureTelegram(instance.id, {
+      botToken,
+      dmPolicy,
+      groupPolicy,
+      allowFrom,
+    });
+    res.json(data);
+  } catch (error) {
+    console.error("Telegram reconfigure error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ===== CONFIG FILE MANAGEMENT ENDPOINTS =====
 // Allow users to view and edit OpenClaw configuration files
 

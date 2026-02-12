@@ -12,6 +12,7 @@ import FileEditor from "@/components/FileEditor";
 import UsageActivity from "@/components/UsageActivity";
 import ConfigEditor from "@/components/ConfigEditor";
 import ModelSelector from "@/components/ModelSelector";
+import TelegramConfig from "@/components/TelegramConfig";
 
 export default function InstanceDetails() {
   const params = useParams();
@@ -767,6 +768,60 @@ export default function InstanceDetails() {
                       <li>Gemini 1.5 Pro - Long context</li>
                     </ul>
                   </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 3.5: Channels Configuration */}
+        <div id="channels" className="grid lg:grid-cols-3 gap-5">
+          {/* Column 1: Telegram Configuration */}
+          <div className="lg:col-span-1">
+            <TelegramConfig
+              instanceId={instance.id}
+              instanceStatus={instance.status}
+              onConfigChanged={() => {
+                // Refresh data when config changes
+              }}
+            />
+          </div>
+
+          {/* Column 2: Channel Info */}
+          <div className="lg:col-span-2">
+            <div className="card h-full">
+              <h2 className="font-display font-bold text-base text-dark mb-4">
+                Channel Management Guide
+              </h2>
+              <div className="space-y-4 text-sm text-muted">
+                <div className="bg-light-gray rounded-xl p-4">
+                  <h3 className="font-bold text-dark mb-2">Telegram</h3>
+                  <ul className="space-y-1">
+                    <li>• Bot Token: Get from @BotFather</li>
+                    <li>• DM Policy: "Pairing" requires user approval</li>
+                    <li>• Group Policy: Control who can add bot</li>
+                    <li>• Restart after changing bot token</li>
+                  </ul>
+                </div>
+
+                <div className="bg-light-gray rounded-xl p-4">
+                  <h3 className="font-bold text-dark mb-2">WhatsApp</h3>
+                  <ul className="space-y-1">
+                    <li>• Click "Generate QR Code" to link</li>
+                    <li>• Scan with WhatsApp (Settings → Linked Devices)</li>
+                    <li>• Already linked? Use "Force Reconnect"</li>
+                    <li>• Connection persists across restarts</li>
+                  </ul>
+                </div>
+
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                  <h3 className="font-medium text-emerald-800 mb-1">
+                    💡 Important
+                  </h3>
+                  <p className="text-xs text-emerald-700">
+                    After changing Telegram bot token or WhatsApp settings, you
+                    must restart the instance for changes to take effect.
+                  </p>
                 </div>
               </div>
             </div>

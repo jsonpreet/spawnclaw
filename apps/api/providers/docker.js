@@ -419,6 +419,40 @@ export class DockerProvider extends ComputeProviderInterface {
       model,
     });
   }
+
+  /**
+   * Get Telegram configuration
+   */
+  async getTelegramConfig(instanceId) {
+    return this.apiCall("GET", `/instances/${instanceId}/telegram/config`);
+  }
+
+  /**
+   * Reconfigure Telegram bot
+   */
+  async reconfigureTelegram(instanceId, config) {
+    return this.apiCall(
+      "POST",
+      `/instances/${instanceId}/telegram/reconfigure`,
+      config,
+    );
+  }
+
+  /**
+   * Generate WhatsApp QR code
+   */
+  async generateWhatsAppQR(instanceId, force = false) {
+    return this.apiCall("POST", `/instances/${instanceId}/whatsapp/qr`, {
+      force,
+    });
+  }
+
+  /**
+   * Get WhatsApp connection status
+   */
+  async getWhatsAppStatus(instanceId) {
+    return this.apiCall("GET", `/instances/${instanceId}/whatsapp/status`);
+  }
 }
 
 export default DockerProvider;

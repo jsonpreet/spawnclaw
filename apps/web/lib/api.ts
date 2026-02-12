@@ -691,6 +691,68 @@ export class APIClient {
       restartRequired: boolean;
     }>(response, "Failed to change model");
   }
+
+  // ===== TELEGRAM RECONFIGURATION =====
+
+  async getTelegramConfig(instanceId: string): Promise<{
+    instanceId: string;
+    enabled: boolean;
+    botToken: string | null;
+    hasBotToken: boolean;
+    dmPolicy: string;
+    groupPolicy: string;
+    allowFrom: string[];
+    streamMode: string;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/telegram/config`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      enabled: boolean;
+      botToken: string | null;
+      hasBotToken: boolean;
+      dmPolicy: string;
+      groupPolicy: string;
+      allowFrom: string[];
+      streamMode: string;
+    }>(response, "Failed to fetch Telegram config");
+  }
+
+  async reconfigureTelegram(
+    instanceId: string,
+    config: {
+      botToken?: string;
+      dmPolicy?: "open" | "pairing";
+      groupPolicy?: "open" | "allowlist";
+      allowFrom?: string[];
+    },
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    updates: string[];
+    message: string;
+    restartRequired: boolean;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/telegram/reconfigure`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify(config),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      updates: string[];
+      message: string;
+      restartRequired: boolean;
+    }>(response, "Failed to reconfigure Telegram");
+  }
 }
 
 export const apiClient = new APIClient();
