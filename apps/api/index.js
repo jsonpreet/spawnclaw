@@ -121,12 +121,28 @@ import * as provisioner from "./provisioner.js";
 import { ComputePool, SchedulerStrategy } from "./providers/compute-pool.js";
 import { DockerProvider } from "./providers/docker.js";
 import { resolveAuthWallet, verifyDynamicJwt } from "./auth.js";
+import { initX402, getX402Config } from "./x402.js";
+import { paymentMiddleware } from "@x402/express";
 
 const app = express();
 // Force restart
 const PORT = process.env.PORT || 6702;
 const SPAWN_AGENT_URL = process.env.SPAWN_AGENT_URL || "http://localhost:4000";
 const SPAWN_AGENT_SECRET = process.env.SPAWN_AGENT_SECRET;
+
+// Initialize x402 if enabled
+let x402Server = null;
+let x402Routes = null;
+if (process.env.X402_ENABLED === "true") {
+  try {
+    const x402 = await initX402();
+    x402Server = x402.server;
+    x402Routes = x402.routes;
+    console.log("[x402] Payment middleware initialized");
+  } catch (err) {
+    console.error("[x402] Failed to initialize:", err.message);
+  }
+}
 
 // Admin wallets (comma-separated wallet addresses)
 const ADMIN_WALLETS = (process.env.ADMIN_WALLETS || "")
@@ -209,6 +225,15 @@ app.use(
     skip: () => process.env.NODE_ENV === "test",
   }),
 );
+
+// x402 payment middleware - must be applied after auth middleware
+if (x402Server && x402Routes) {
+  app.use(paymentMiddleware(x402Routes, x402Server));
+  console.log(
+    "[x402] Payment middleware applied to routes:",
+    Object.keys(x402Routes),
+  );
+}
 
 function getRawToken(req) {
   return req.headers.authorization?.replace("Bearer ", "");
@@ -325,6 +350,28 @@ app.get("/api/treasury", (_req, res) => {
   });
 });
 
+app.get("/api/x402/status", async (_req, res) => {
+  const config = await getX402Config();
+  if (!config.enabled) {
+    return res.json({
+      enabled: false,
+      message: "x402 payments are currently disabled",
+    });
+  }
+
+  res.json({
+    enabled: true,
+    facilitator: config.facilitatorUrl,
+    network: config.network,
+    prices: {
+      instanceCreate: config.createPrice,
+      creditPurchase: config.creditPrice,
+    },
+    currency: "USDC",
+    chains: ["base", "solana"],
+  });
+});
+
 app.get("/api/pricing", async (_req, res) => {
   try {
     const tokenAddressBase = settingsCache.get("TOKEN_ADDRESS_BASE");
@@ -353,6 +400,8 @@ app.get("/api/pricing", async (_req, res) => {
       }
     }
 
+    const x402Config = await getX402Config();
+
     res.json({
       instanceCostUsd,
       token: "SPAWNCLAW",
@@ -374,6 +423,17 @@ app.get("/api/pricing", async (_req, res) => {
             }
           : null,
       },
+      x402: x402Config.enabled
+        ? {
+            enabled: true,
+            currency: "USDC",
+            network: x402Config.network,
+            prices: {
+              instanceCreate: x402Config.createPrice,
+              creditPurchase: x402Config.creditPrice,
+            },
+          }
+        : { enabled: false },
     });
   } catch (error) {
     console.error("Pricing fetch failed:", error.message);
@@ -3776,6 +3836,10 @@ app.get("/api/admin/billing", requireAdminWallet, async (_req, res) => {
         amount: -Number(p.amount),
         currency: p.currency,
         status: p.status,
+        chain: p.network,
+        txHash: p.external_id,
+        x402PaymentId: p.x402_payment_id,
+        facilitator: p.facilitator,
         createdAt: p.created_at,
       });
     }
@@ -3804,6 +3868,48 @@ app.get("/api/admin/billing", requireAdminWallet, async (_req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+// x402 Transactions endpoint
+app.get(
+  "/api/admin/x402/transactions",
+  requireAdminWallet,
+  async (_req, res) => {
+    try {
+      const allPayments = await getAllPayments();
+
+      const x402Transactions = allPayments
+        .filter((p) => p.x402_payment_id || p.facilitator)
+        .map((p) => ({
+          id: p.id,
+          userId: p.user_id,
+          wallet: p.wallet_address,
+          type: "x402_payment",
+          category:
+            p.package_type === "instance_create" ? "instance" : "credits",
+          description:
+            p.package_type === "instance_create"
+              ? "Instance creation via x402"
+              : "Credit purchase via x402",
+          amount: Number(p.amount),
+          currency: p.currency || "USDC",
+          status: p.status,
+          chain: p.network,
+          txHash: p.external_id,
+          x402PaymentId: p.x402_payment_id,
+          facilitator: p.facilitator,
+          createdAt: p.created_at,
+        }))
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        );
+
+      res.json(x402Transactions);
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  },
+);
 
 // =============================================
 // Health check

@@ -96,6 +96,10 @@ export const payments = pgTable(
     status: text("status").notNull(),
     external_id: text("external_id"),
     package_type: text("package_type"),
+    // x402 payment tracking
+    x402_payment_id: text("x402_payment_id"),
+    facilitator: text("facilitator"),
+    network: text("network"),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow(),
   },
   (table) => [

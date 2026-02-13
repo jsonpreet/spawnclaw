@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:6702';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
 
 class AdminAPI {
   private token: string | null = null;
@@ -12,17 +12,17 @@ class AdminAPI {
   }
 
   private headers(): HeadersInit {
-    const h: HeadersInit = { 'Content-Type': 'application/json' };
+    const h: HeadersInit = { "Content-Type": "application/json" };
     // Prefer Dynamic JWT over manually set token
     let token = this.token;
     try {
-      const { getAuthToken } = require('@dynamic-labs/sdk-react-core');
+      const { getAuthToken } = require("@dynamic-labs/sdk-react-core");
       const dynamicToken = getAuthToken();
       if (dynamicToken) token = dynamicToken;
     } catch {
       // Not in Dynamic context
     }
-    if (token) h['Authorization'] = `Bearer ${token}`;
+    if (token) h["Authorization"] = `Bearer ${token}`;
     return h;
   }
 
@@ -33,7 +33,11 @@ class AdminAPI {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      const message = err?.error || (res.status === 404 ? 'Not found (404)' : `Request failed: ${res.status}`);
+      const message =
+        err?.error ||
+        (res.status === 404
+          ? "Not found (404)"
+          : `Request failed: ${res.status}`);
       throw new Error(message);
     }
     return res.json();
@@ -41,7 +45,7 @@ class AdminAPI {
 
   // Auth
   async checkAuth(): Promise<{ isAdmin: boolean; wallet: string }> {
-    return this.request('/api/admin/auth/check');
+    return this.request("/api/admin/auth/check");
   }
 
   // Stats
@@ -54,24 +58,24 @@ class AdminAPI {
     adminAdjustmentsUsd: number;
     totalProviders?: number;
   }> {
-    return this.request('/api/admin/stats');
+    return this.request("/api/admin/stats");
   }
 
   // Users
   async getUsers(): Promise<any[]> {
-    return this.request('/api/admin/users');
+    return this.request("/api/admin/users");
   }
 
   async blockUser(id: string, blocked: boolean, reason?: string): Promise<any> {
     return this.request(`/api/admin/users/${id}/block`, {
-      method: 'PATCH',
+      method: "PATCH",
       body: JSON.stringify({ blocked, reason }),
     });
   }
 
   // Instances
   async getInstances(): Promise<any[]> {
-    return this.request('/api/admin/instances');
+    return this.request("/api/admin/instances");
   }
 
   async getInstance(id: string): Promise<any> {
@@ -83,11 +87,13 @@ class AdminAPI {
   }
 
   async stopInstance(id: string): Promise<any> {
-    return this.request(`/api/admin/instances/${id}/stop`, { method: 'POST' });
+    return this.request(`/api/admin/instances/${id}/stop`, { method: "POST" });
   }
 
-  async deleteInstance(id: string): Promise<{ deleted: boolean; instanceId: string }> {
-    return this.request(`/api/admin/instances/${id}`, { method: 'DELETE' });
+  async deleteInstance(
+    id: string,
+  ): Promise<{ deleted: boolean; instanceId: string }> {
+    return this.request(`/api/admin/instances/${id}`, { method: "DELETE" });
   }
 
   async createInstanceForUser(data: {
@@ -100,62 +106,71 @@ class AdminAPI {
     selectedModels?: string[];
     model?: string;
   }): Promise<any> {
-    return this.request('/api/admin/instances', {
-      method: 'POST',
+    return this.request("/api/admin/instances", {
+      method: "POST",
       body: JSON.stringify(data),
     });
   }
 
   // Providers
   async getProviders(): Promise<any[]> {
-    return this.request('/api/admin/providers');
+    return this.request("/api/admin/providers");
   }
 
   async createProvider(data: any): Promise<any> {
-    return this.request('/api/admin/providers', {
-      method: 'POST',
+    return this.request("/api/admin/providers", {
+      method: "POST",
       body: JSON.stringify(data),
     });
   }
 
   async updateProvider(id: string, data: any): Promise<any> {
     return this.request(`/api/admin/providers/${id}`, {
-      method: 'PUT',
+      method: "PUT",
       body: JSON.stringify(data),
     });
   }
 
   async deleteProvider(id: string): Promise<any> {
-    return this.request(`/api/admin/providers/${id}`, { method: 'DELETE' });
+    return this.request(`/api/admin/providers/${id}`, { method: "DELETE" });
   }
 
   async toggleProvider(id: string, enabled: boolean): Promise<any> {
     return this.request(`/api/admin/providers/${id}/enable`, {
-      method: 'PATCH',
+      method: "PATCH",
       body: JSON.stringify({ enabled }),
     });
   }
 
   // Settings
   async getSettings(): Promise<Record<string, string>> {
-    return this.request('/api/admin/settings');
+    return this.request("/api/admin/settings");
   }
 
-  async updateSettings(entries: { key: string; value: string }[]): Promise<any> {
-    return this.request('/api/admin/settings', {
-      method: 'PUT',
+  async updateSettings(
+    entries: { key: string; value: string }[],
+  ): Promise<any> {
+    return this.request("/api/admin/settings", {
+      method: "PUT",
       body: JSON.stringify({ settings: entries }),
     });
   }
 
   // Provisioning
-  async provisionProvider(id: string, sshConfig: {
-    host: string; port?: number; username?: string;
-    password?: string; privateKey?: string; repoUrl?: string;
-    githubToken?: string;
-  }): Promise<{ status: string }> {
+  async provisionProvider(
+    id: string,
+    sshConfig: {
+      host: string;
+      port?: number;
+      username?: string;
+      password?: string;
+      privateKey?: string;
+      repoUrl?: string;
+      githubToken?: string;
+    },
+  ): Promise<{ status: string }> {
     return this.request(`/api/admin/providers/${id}/provision`, {
-      method: 'POST',
+      method: "POST",
       body: JSON.stringify(sshConfig),
     });
   }
@@ -165,7 +180,9 @@ class AdminAPI {
   }
 
   async cancelProvisioning(id: string): Promise<any> {
-    return this.request(`/api/admin/providers/${id}/provision/cancel`, { method: 'POST' });
+    return this.request(`/api/admin/providers/${id}/provision/cancel`, {
+      method: "POST",
+    });
   }
 
   getProvisioningStreamUrl(id: string): string {
@@ -174,114 +191,198 @@ class AdminAPI {
 
   // AI Providers
   async getAiProviders(): Promise<any[]> {
-    return this.request('/api/admin/ai-providers');
+    return this.request("/api/admin/ai-providers");
   }
 
   async createAiProvider(data: any): Promise<any> {
-    return this.request('/api/admin/ai-providers', { method: 'POST', body: JSON.stringify(data) });
+    return this.request("/api/admin/ai-providers", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   }
 
   async updateAiProvider(id: string, data: any): Promise<any> {
-    return this.request(`/api/admin/ai-providers/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+    return this.request(`/api/admin/ai-providers/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   }
 
   async deleteAiProvider(id: string): Promise<any> {
-    return this.request(`/api/admin/ai-providers/${id}`, { method: 'DELETE' });
+    return this.request(`/api/admin/ai-providers/${id}`, { method: "DELETE" });
   }
 
   async toggleAiProvider(id: string, enabled: boolean): Promise<any> {
-    return this.request(`/api/admin/ai-providers/${id}/enable`, { method: 'PATCH', body: JSON.stringify({ enabled }) });
+    return this.request(`/api/admin/ai-providers/${id}/enable`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled }),
+    });
   }
 
-  async fetchAiModels(type: string, apiKey: string): Promise<{ models: { id: string; name: string; context?: number; pricing?: any }[]; count: number }> {
-    return this.request('/api/admin/ai-providers/fetch-models', { method: 'POST', body: JSON.stringify({ type, api_key: apiKey }) });
+  async fetchAiModels(
+    type: string,
+    apiKey: string,
+  ): Promise<{
+    models: { id: string; name: string; context?: number; pricing?: any }[];
+    count: number;
+  }> {
+    return this.request("/api/admin/ai-providers/fetch-models", {
+      method: "POST",
+      body: JSON.stringify({ type, api_key: apiKey }),
+    });
   }
 
   // Channels
   async getChannels(): Promise<any[]> {
-    return this.request('/api/admin/channels');
+    return this.request("/api/admin/channels");
   }
 
   async createChannel(data: any): Promise<any> {
-    return this.request('/api/admin/channels', { method: 'POST', body: JSON.stringify(data) });
+    return this.request("/api/admin/channels", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   }
 
   async updateChannel(id: string, data: any): Promise<any> {
-    return this.request(`/api/admin/channels/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+    return this.request(`/api/admin/channels/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   }
 
   async deleteChannel(id: string): Promise<any> {
-    return this.request(`/api/admin/channels/${id}`, { method: 'DELETE' });
+    return this.request(`/api/admin/channels/${id}`, { method: "DELETE" });
   }
 
   async toggleChannel(id: string, enabled: boolean): Promise<any> {
-    return this.request(`/api/admin/channels/${id}/enable`, { method: 'PATCH', body: JSON.stringify({ enabled }) });
+    return this.request(`/api/admin/channels/${id}/enable`, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled }),
+    });
   }
 
   // Credit Packages
   async getCreditPackages(): Promise<any[]> {
-    return this.request('/api/admin/credit-packages');
+    return this.request("/api/admin/credit-packages");
   }
 
   async createCreditPackage(data: any): Promise<any> {
-    return this.request('/api/admin/credit-packages', { method: 'POST', body: JSON.stringify(data) });
+    return this.request("/api/admin/credit-packages", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   }
 
   async updateCreditPackage(id: string, data: any): Promise<any> {
-    return this.request(`/api/admin/credit-packages/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+    return this.request(`/api/admin/credit-packages/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   }
 
   async deleteCreditPackage(id: string): Promise<any> {
-    return this.request(`/api/admin/credit-packages/${id}`, { method: 'DELETE' });
+    return this.request(`/api/admin/credit-packages/${id}`, {
+      method: "DELETE",
+    });
   }
 
   // Coupons
   async getCoupons(): Promise<any[]> {
-    return this.request('/api/admin/coupons');
+    return this.request("/api/admin/coupons");
   }
 
   async createCoupon(data: any): Promise<any> {
-    return this.request('/api/admin/coupons', { method: 'POST', body: JSON.stringify(data) });
+    return this.request("/api/admin/coupons", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   }
 
   async updateCoupon(id: string, data: any): Promise<any> {
-    return this.request(`/api/admin/coupons/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+    return this.request(`/api/admin/coupons/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   }
 
   async deleteCoupon(id: string): Promise<any> {
-    return this.request(`/api/admin/coupons/${id}`, { method: 'DELETE' });
+    return this.request(`/api/admin/coupons/${id}`, { method: "DELETE" });
   }
 
   // Credits
-  async grantCredits(data: { userId?: string; walletAddress?: string; amount: number; description?: string }): Promise<any> {
-    return this.request('/api/admin/credits/grant', { method: 'POST', body: JSON.stringify(data) });
+  async grantCredits(data: {
+    userId?: string;
+    walletAddress?: string;
+    amount: number;
+    description?: string;
+  }): Promise<any> {
+    return this.request("/api/admin/credits/grant", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   }
 
   // Platform balance (USD) adjustments
-  async grantBalance(data: { userId?: string; walletAddress?: string; amount: number; description?: string }): Promise<any> {
-    return this.request('/api/admin/balance/grant', { method: 'POST', body: JSON.stringify(data) });
+  async grantBalance(data: {
+    userId?: string;
+    walletAddress?: string;
+    amount: number;
+    description?: string;
+  }): Promise<any> {
+    return this.request("/api/admin/balance/grant", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   }
 
   // Instance Packages
   async getInstancePackages(): Promise<any[]> {
-    return this.request('/api/admin/instance-packages');
+    return this.request("/api/admin/instance-packages");
   }
 
   async createInstancePackage(data: any): Promise<any> {
-    return this.request('/api/admin/instance-packages', { method: 'POST', body: JSON.stringify(data) });
+    return this.request("/api/admin/instance-packages", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   }
 
   async updateInstancePackage(id: string, data: any): Promise<any> {
-    return this.request(`/api/admin/instance-packages/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+    return this.request(`/api/admin/instance-packages/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
   }
 
   async deleteInstancePackage(id: string): Promise<any> {
-    return this.request(`/api/admin/instance-packages/${id}`, { method: 'DELETE' });
+    return this.request(`/api/admin/instance-packages/${id}`, {
+      method: "DELETE",
+    });
   }
 
   // Billing
   async getBilling(): Promise<any[]> {
-    return this.request('/api/admin/billing');
+    return this.request("/api/admin/billing");
+  }
+
+  // x402 Payments
+  async getX402Status(): Promise<{
+    enabled: boolean;
+    facilitator?: string;
+    network?: string;
+    prices?: {
+      instanceCreate: string;
+      creditPurchase: string;
+    };
+    currency?: string;
+    message?: string;
+  }> {
+    return this.request("/api/x402/status");
+  }
+
+  async getX402Transactions(): Promise<any[]> {
+    return this.request("/api/admin/x402/transactions");
   }
 
   // Provider Metrics
@@ -291,24 +392,34 @@ class AdminAPI {
 
   // Provider Restart / Reinstall
   async restartProvider(id: string): Promise<any> {
-    return this.request(`/api/admin/providers/${id}/restart`, { method: 'POST' });
+    return this.request(`/api/admin/providers/${id}/restart`, {
+      method: "POST",
+    });
   }
 
   async reinstallProvider(id: string): Promise<any> {
-    return this.request(`/api/admin/providers/${id}/reinstall`, { method: 'POST' });
+    return this.request(`/api/admin/providers/${id}/reinstall`, {
+      method: "POST",
+    });
   }
 
   async updateServer(id: string): Promise<any> {
-    return this.request(`/api/admin/providers/${id}/update`, { method: 'POST' });
+    return this.request(`/api/admin/providers/${id}/update`, {
+      method: "POST",
+    });
   }
 
   // Docker cleanup
   async clearDockerCache(id: string): Promise<any> {
-    return this.request(`/api/admin/providers/${id}/docker-cache/clear`, { method: 'POST' });
+    return this.request(`/api/admin/providers/${id}/docker-cache/clear`, {
+      method: "POST",
+    });
   }
 
   async pruneDockerImages(id: string): Promise<any> {
-    return this.request(`/api/admin/providers/${id}/docker-images/prune`, { method: 'POST' });
+    return this.request(`/api/admin/providers/${id}/docker-images/prune`, {
+      method: "POST",
+    });
   }
 }
 

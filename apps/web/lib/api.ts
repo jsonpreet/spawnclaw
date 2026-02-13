@@ -1,5 +1,32 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
 
+let x402Client: any = null;
+
+function getX402Client() {
+  if (x402Client) return x402Client;
+
+  try {
+    const { createX402Client } = require("./x402-client");
+
+    const getWallet = async () => {
+      if (typeof window === "undefined") return null;
+      try {
+        const { useUserWallet } = require("@dynamic-labs/sdk-react-core");
+        const { wallet } = useUserWallet();
+        return wallet;
+      } catch {
+        return null;
+      }
+    };
+
+    x402Client = createX402Client(getWallet);
+  } catch (e) {
+    console.warn("[x402] Client not available:", e);
+  }
+
+  return x402Client;
+}
+
 export interface Instance {
   id: string;
   activator: string;
@@ -125,11 +152,26 @@ export class APIClient {
   async createInstance(
     data: CreateInstanceRequest,
   ): Promise<CreateInstanceResponse> {
-    const response = await fetch(`${API_URL}/api/instances/create`, {
+    let response = await fetch(`${API_URL}/api/instances/create`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: {
+        ...this.getHeaders(),
+        "x-original-method": "POST",
+      },
       body: JSON.stringify(data),
     });
+
+    if (response.status === 402) {
+      const x402 = getX402Client();
+      if (x402) {
+        response = await x402.handlePaymentRequired(response);
+      } else {
+        const paymentReq = await response.json();
+        throw new Error(
+          `Payment required: ${paymentReq.price} USDC. Please connect your wallet to pay.`,
+        );
+      }
+    }
 
     return this.handleResponse<CreateInstanceResponse>(
       response,
