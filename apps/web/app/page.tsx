@@ -267,10 +267,10 @@ export default function Home() {
                     How do I get a Package?
                   </h3>
                   <p className="text-muted leading-relaxed">
-                    Each package costs $15 worth of $SPAWNCLAW, calculated at
-                    live market price. Just deposit tokens to your SpawnClaw
-                    balance. Once credited, you can immediately spawn your AI
-                    instance—no approvals, no waiting.
+                    Each package costs $15 worth of USDC, calculated at live
+                    market price. Just deposit tokens to your SpawnClaw balance.
+                    Once credited, you can immediately spawn your AI instance—no
+                    approvals, no waiting.
                   </p>
                 </div>
                 <div className="flex gap-4">
@@ -331,7 +331,7 @@ export default function Home() {
                         Unlocked with
                       </div>
                       <div className="text-highlight font-bold text-lg">
-                        $SPAWNCLAW Token
+                        USDC Token
                       </div>
                     </div>
                   </div>
@@ -382,8 +382,8 @@ export default function Home() {
                 Unlock a Deployable Instance
               </p>
               <p className="text-muted text-sm leading-relaxed">
-                Deposit $SPAWNCLAW to activate your package. Each package
-                unlocks one dedicated AI agent instance.
+                Deposit USDC to activate your package. Each package unlocks one
+                dedicated AI agent instance.
               </p>
             </div>
 
@@ -525,7 +525,7 @@ export default function Home() {
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <span className="text-brand-green">&#10003;</span> Pay with
-                    $SPAWNCLAW
+                    USDC
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <span className="text-brand-green">&#10003;</span> Telegram
@@ -610,8 +610,8 @@ export default function Home() {
                 a: "No. SpawnClaw provides and manages the AI models for you. You don't need to connect OpenAI, Claude, or any third-party API keys.",
               },
               {
-                q: "What is $SPAWNCLAW?",
-                a: "$SPAWNCLAW is the utility token used to access SpawnClaw infrastructure. It is required to purchase packages, spawn instances, and access platform resources.",
+                q: "What is USDC?",
+                a: "USDC is the utility token used to access SpawnClaw infrastructure. It is required to purchase packages, spawn instances, and access platform resources.",
               },
               {
                 q: "Do you store or read my chat conversations?",

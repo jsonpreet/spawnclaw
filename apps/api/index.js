@@ -882,7 +882,37 @@ app.get("/api/instances", async (req, res) => {
     if (user.blocked_at)
       return res.status(403).json({ error: "Account is blocked" });
 
-    const instances = await getInstancesByUserId(user.id);
+    let instances = await getInstancesByUserId(user.id);
+
+    // Verify status with spawn-agent for running instances and sync
+    for (const instance of instances) {
+      if (instance.status === "running") {
+        try {
+          const provider = computePool.getProvider(instance.provider_id);
+          if (provider) {
+            const statusData = await provider.status(instance.id);
+            if (statusData.status !== instance.status) {
+              await updateInstanceStatus(instance.id, statusData.status);
+              instance.status = statusData.status;
+            }
+          }
+        } catch (err) {
+          console.error(
+            `Failed to verify status for instance ${instance.id}:`,
+            err.message,
+          );
+          // Mark as stopped if we can't verify it's running
+          if (
+            err.message?.includes("not running") ||
+            err.message?.includes("not found")
+          ) {
+            await updateInstanceStatus(instance.id, "stopped");
+            instance.status = "stopped";
+          }
+        }
+      }
+    }
+
     res.json(instances);
   } catch (error) {
     console.error("List instances failed:", error.message);
@@ -1448,6 +1478,59 @@ app.delete("/api/instances/:id/workspace/file", async (req, res) => {
   }
 });
 
+// Download workspace directory as zip
+app.get("/api/instances/:id/workspace/zip", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const dirPath = req.query.path || "workspace";
+
+    // Call spawn-agent to get zip
+    const baseUrl = provider.getBaseUrl();
+    const apiKey = process.env.SPAWN_AGENT_API_KEY;
+
+    const response = await fetch(
+      `${baseUrl}/workspace/${instance.id}/zip?path=${encodeURIComponent(dirPath)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+        },
+      },
+    );
+
+    if (!response.ok) {
+      const err = await response
+        .json()
+        .catch(() => ({ error: "Download failed" }));
+      return res.status(response.status).json(err);
+    }
+
+    // Forward the zip file
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${dirPath.split("/").pop()}.zip"`,
+    );
+
+    const buffer = await response.arrayBuffer();
+    res.send(Buffer.from(buffer));
+  } catch (error) {
+    console.error("Download workspace zip error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ===== AI MODEL MANAGEMENT =====
 // Allow users to change the AI model for an instance
 
@@ -1938,7 +2021,19 @@ app.get("/api/admin/instances", requireAdminWallet, async (_req, res) => {
             await updateInstanceStatus(inst.id, live);
           }
           return { ...inst, live_status: live };
-        } catch {
+        } catch (err) {
+          // If Docker container not found or not running, mark as stopped
+          const errMsg = err.message?.toLowerCase() || "";
+          if (
+            errMsg.includes("not running") ||
+            errMsg.includes("not found") ||
+            errMsg.includes("no such")
+          ) {
+            if (inst.status !== "stopped") {
+              await updateInstanceStatus(inst.id, "stopped");
+              return { ...inst, live_status: "stopped" };
+            }
+          }
           return { ...inst, live_status: inst.status };
         }
       }),

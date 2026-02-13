@@ -84,7 +84,7 @@ export function Navbar() {
             {tokenPrice && (
               <div className="hidden lg:flex items-center gap-2 px-4 py-2 rounded-full bg-light-gray border border-border">
                 <span className="w-2 h-2 rounded-full bg-brand-green animate-pulse" />
-                <span className="text-sm font-bold text-muted">$SPAWNCLAW</span>
+                <span className="text-sm font-bold text-muted">USDC</span>
                 <span className="text-sm font-bold text-highlight">
                   {tokenPrice}
                 </span>

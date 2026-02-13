@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { apiClient } from "@/lib/api";
 
 interface ConfigFile {
@@ -35,6 +35,10 @@ export default function ConfigEditor({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"browse" | "edit">("browse");
+  const [showUploadForm, setShowUploadForm] = useState(false);
+  const [newFileName, setNewFileName] = useState("");
+  const [newFileContent, setNewFileContent] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isRunning = instanceStatus === "running";
 
@@ -140,6 +144,88 @@ export default function ConfigEditor({
     setViewMode("browse");
   };
 
+  const handleDownload = async (file: ConfigFile) => {
+    try {
+      setLoading(true);
+      const data = await apiClient.readConfigFile(instanceId, file.path);
+      const content =
+        typeof data.content === "object"
+          ? JSON.stringify(data.content, null, 2)
+          : String(data.content);
+
+      const blob = new Blob([content], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setSuccess(`Downloaded ${file.name}`);
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      console.error("Failed to download file:", err);
+      setError("Failed to download file");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!newFileName.trim()) {
+      setError("Please enter a file name");
+      return;
+    }
+
+    const fullPath =
+      currentPath === ".openclaw"
+        ? newFileName
+        : `${currentPath}/${newFileName}`;
+
+    try {
+      setLoading(true);
+      setError(null);
+
+      let contentToSave: any = newFileContent;
+      if (newFileName.endsWith(".json")) {
+        try {
+          contentToSave = JSON.parse(newFileContent);
+        } catch {
+          setError("Invalid JSON format");
+          setLoading(false);
+          return;
+        }
+      }
+
+      await apiClient.writeConfigFile(instanceId, fullPath, contentToSave);
+      setSuccess(`File ${newFileName} uploaded successfully`);
+      setNewFileName("");
+      setNewFileContent("");
+      setShowUploadForm(false);
+      loadDirectory();
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      console.error("Failed to upload file:", err);
+      setError("Failed to upload file");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      setNewFileName(file.name);
+      setNewFileContent((event.target?.result as string) || "");
+    };
+    reader.readAsText(file);
+  };
+
   const formatFileSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -150,10 +236,10 @@ export default function ConfigEditor({
     return (
       <div className="card h-full">
         <h2 className="font-display font-bold text-base text-dark mb-4">
-          Configuration Files
+          Files Manager
         </h2>
         <div className="text-sm text-muted text-center py-12">
-          Instance must be running to view configuration files
+          Instance must be running to manage files
         </div>
       </div>
     );
@@ -163,9 +249,27 @@ export default function ConfigEditor({
     <div className="card h-full flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-display font-bold text-base text-dark">
-          Configuration Files
+          Files Manager
         </h2>
         <div className="flex items-center gap-2">
+          {viewMode === "browse" && (
+            <button
+              onClick={() => setShowUploadForm(!showUploadForm)}
+              className="text-xs px-3 py-1.5 bg-highlight text-white rounded-full hover:bg-highlight-hover transition-colors"
+            >
+              {showUploadForm ? "Cancel" : "+ Upload"}
+            </button>
+          )}
+          {viewMode === "edit" && (
+            <button
+              onClick={() => {
+                if (selectedFile) handleDownload(selectedFile);
+              }}
+              className="text-xs px-3 py-1.5 bg-green-500 text-white rounded-full hover:bg-green-600 transition-colors"
+            >
+              Download
+            </button>
+          )}
           {viewMode === "edit" && (
             <button
               onClick={() => {
@@ -197,6 +301,63 @@ export default function ConfigEditor({
       {success && (
         <div className="mb-4 p-3 bg-emerald-50 border border-emerald-100 rounded-lg text-xs text-emerald-600">
           {success}
+        </div>
+      )}
+
+      {showUploadForm && (
+        <div className="mb-4 p-4 bg-light-gray rounded-lg space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-dark">Upload File</h3>
+            <button
+              onClick={() => setShowUploadForm(false)}
+              className="text-xs text-muted hover:text-dark"
+            >
+              ✕
+            </button>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-dark mb-1">
+              File Name
+            </label>
+            <input
+              type="text"
+              value={newFileName}
+              onChange={(e) => setNewFileName(e.target.value)}
+              placeholder="my-file.json"
+              className="w-full px-3 py-2 bg-white border border-border rounded-lg text-sm focus:border-highlight focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-dark mb-1">
+              Or upload from computer
+            </label>
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileUpload}
+              className="w-full text-xs text-muted"
+              accept=".json,.md,.txt"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-dark mb-1">
+              Content
+            </label>
+            <textarea
+              value={newFileContent}
+              onChange={(e) => setNewFileContent(e.target.value)}
+              placeholder='{"key": "value"}'
+              rows={6}
+              className="w-full px-3 py-2 bg-white border border-border rounded-lg text-sm focus:border-highlight focus:outline-none font-mono"
+            />
+          </div>
+          <button
+            onClick={handleUpload}
+            disabled={loading || !newFileName.trim()}
+            className="w-full btn-primary text-sm py-2 disabled:opacity-50"
+          >
+            {loading ? "Uploading..." : "Upload File"}
+          </button>
         </div>
       )}
 
@@ -318,19 +479,30 @@ export default function ConfigEditor({
                         {file.name}
                       </span>
                     </div>
-                    <svg
-                      className="w-4 h-4 text-gray-300 opacity-0 group-hover:opacity-100"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 5l7 7-7 7"
-                      />
-                    </svg>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDownload(file);
+                        }}
+                        className="p-1.5 text-green-500 hover:bg-green-50 rounded opacity-0 group-hover:opacity-100"
+                        title="Download"
+                      >
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                          />
+                        </svg>
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>

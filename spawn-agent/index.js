@@ -174,8 +174,9 @@ app.post("/spawn", authenticate, async (req, res) => {
       );
     }
 
-    // Model selection (default: openrouter/auto for cheapest)
-    baseEnvVars.push(`-e OPENROUTER_MODEL=${escapeShellArg(model)}`);
+    // Model is read from config file, not passed as env var
+    // This allows model changes via API to take effect on restart
+    // baseEnvVars.push(`-e OPENROUTER_MODEL=${escapeShellArg(model)}`);
     if (whatsappPhone)
       baseEnvVars.push(`-e WHATSAPP_PHONE=${escapeShellArg(whatsappPhone)}`);
     baseEnvVars.push(`-e INSTALL_DAEMON=${escapeShellArg(installDaemon)}`);
@@ -223,6 +224,48 @@ app.post("/spawn", authenticate, async (req, res) => {
 
         const containerId = stdout.trim();
         console.log(`Instance ${safeInstanceId} -> port ${assignedPort}`);
+
+        // Wait for OpenClaw to initialize and set the model in config
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+
+        try {
+          // Read current config or create default
+          const configPath = "/home/claw/.openclaw/openclaw.json";
+          const { stdout: configCheck } = await execAsync(
+            `docker exec ${safeInstanceId} test -f ${configPath} && echo "EXISTS" || echo "NOT_EXISTS"`,
+          );
+
+          if (
+            configCheck.trim() === "NOT_EXISTS" &&
+            model &&
+            model !== "openrouter/auto"
+          ) {
+            // Create initial config with the specified model
+            const initialConfig = {
+              agents: {
+                defaults: {
+                  model: {
+                    primary: model,
+                  },
+                },
+              },
+            };
+            const base64Content = Buffer.from(
+              JSON.stringify(initialConfig, null, 2),
+            ).toString("base64");
+            await execAsync(
+              `docker exec ${safeInstanceId} bash -c "mkdir -p /home/claw/.openclaw && echo '${base64Content}' | base64 -d > ${configPath}"`,
+              { timeout: 10000 },
+            );
+            console.log(
+              `Initial model set to ${model} for instance ${safeInstanceId}`,
+            );
+          }
+        } catch (configError) {
+          console.warn(
+            `Could not set initial model config: ${configError.message}`,
+          );
+        }
 
         return res.json({
           status: "running",
@@ -1964,6 +2007,69 @@ app.delete("/workspace/:id/file", authenticate, async (req, res) => {
     });
   } catch (error) {
     console.error("Workspace file delete error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Download directory as zip
+app.get("/workspace/:id/zip", authenticate, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { path: dirPath } = req.query;
+
+    if (!isValidInstanceId(id)) {
+      return res.status(400).json({ error: "Invalid instanceId format" });
+    }
+
+    const safeId = sanitizeInput(id);
+    const safePath = String(dirPath || "workspace").replace(
+      /[^a-zA-Z0-9_./-]/g,
+      "",
+    );
+    const fullPath = `/home/claw/.openclaw/${safePath}`;
+
+    // Check if container is running
+    try {
+      const { stdout: statusCheck } = await execAsync(
+        `docker inspect --format='{{.State.Status}}' ${safeId}`,
+      );
+      if (statusCheck.trim() !== "running") {
+        return res.status(400).json({ error: "Instance is not running" });
+      }
+    } catch {
+      return res.status(404).json({ error: "Instance not found" });
+    }
+
+    // Check if directory exists
+    const { stdout: checkDir } = await execAsync(
+      `docker exec ${safeId} test -d ${fullPath} && echo "EXISTS" || echo "NOT_EXISTS"`,
+    );
+    if (checkDir.trim() !== "EXISTS") {
+      return res.status(404).json({ error: "Directory not found" });
+    }
+
+    // Create zip file
+    const zipName = `${safePath.split("/").pop() || "directory"}.zip`;
+    const zipPath = `/tmp/${zipName}`;
+
+    await execAsync(
+      `docker exec ${safeId} bash -c "cd ${fullPath}/.. && zip -r ${zipPath} ${safePath.split("/").pop()} -q"`,
+      { timeout: 30000 },
+    );
+
+    // Read zip file and send to client
+    const { stdout: zipContent } = await execAsync(
+      `docker exec ${safeId} cat ${zipPath}`,
+    );
+
+    // Clean up
+    await execAsync(`docker exec ${safeId} rm -f ${zipPath}`);
+
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename="${zipName}"`);
+    res.send(Buffer.from(zipContent, "base64"));
+  } catch (error) {
+    console.error("Workspace zip download error:", error.message);
     res.status(500).json({ error: error.message });
   }
 });

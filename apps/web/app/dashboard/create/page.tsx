@@ -346,8 +346,7 @@ export default function CreateInstanceWizard() {
                 Deposit Required
               </h3>
               <p className="text-amber-700 text-sm mb-3">
-                You need at least 1 instance package. Deposit $SPAWNCLAW tokens
-                first.
+                You need at least 1 instance package. Deposit USDC tokens first.
               </p>
               <Link
                 href="/dashboard/deposit"
@@ -770,7 +769,8 @@ export default function CreateInstanceWizard() {
                           </span>
                         </div>
                         <p className="text-xs text-muted leading-relaxed">
-                          Unknown users get a pairing code that you must approve in the dashboard. Best for personal use.
+                          Unknown users get a pairing code that you must approve
+                          in the dashboard. Best for personal use.
                         </p>
                       </div>
                     </div>

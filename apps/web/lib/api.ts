@@ -650,6 +650,22 @@ export class APIClient {
     }>(response, "Failed to delete workspace file");
   }
 
+  async downloadWorkspaceZip(instanceId: string, path: string): Promise<Blob> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/workspace/zip?path=${encodeURIComponent(path)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    if (!response.ok) {
+      const error = await response
+        .json()
+        .catch(() => ({ error: "Download failed" }));
+      throw new Error(error.error || "Failed to download zip");
+    }
+    return response.blob();
+  }
+
   // ===== CREDIT ALLOCATION & USAGE TRACKING =====
 
   async getInstanceUsage(instanceId: string): Promise<{

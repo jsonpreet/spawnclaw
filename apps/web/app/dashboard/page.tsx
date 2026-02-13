@@ -464,7 +464,7 @@ export default function HubPage() {
           <div className="bg-white border border-border rounded-xl p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display font-semibold text-base text-dark">
-                $SPAWNCLAW Token
+                USDC Token
               </h2>
               {tokenPriceUsd && (
                 <span className="text-xs text-muted bg-light-gray px-2 py-1 rounded-md">
@@ -511,7 +511,7 @@ export default function HubPage() {
                 rel="noopener noreferrer"
                 className="flex-1 py-2 px-4 border-2 border-highlight text-highlight rounded-full text-sm font-bold text-center hover:bg-highlight hover:text-white transition-colors"
               >
-                Buy $SPAWNCLAW
+                Buy USDC
               </a>
             </div>
           </div>

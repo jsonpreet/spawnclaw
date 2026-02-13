@@ -138,9 +138,7 @@ export default function TermsPage() {
                   <ul className="space-y-3 text-muted text-base">
                     <li className="flex items-start gap-2">
                       <span className="text-brand-green mt-1">•</span>
-                      <span>
-                        Packages are purchased using the $SPAWNCLAW token.
-                      </span>
+                      <span>Packages are purchased using the USDC token.</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="text-brand-green mt-1">•</span>

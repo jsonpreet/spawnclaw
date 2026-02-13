@@ -56,8 +56,8 @@ export default function UsageActivity({
   useEffect(() => {
     if (isRunning) {
       loadUsage();
-      // Refresh every 10 seconds for live updates
-      const interval = setInterval(loadUsage, 10000);
+      // Refresh every 1 hour for usage updates (OpenRouter API calls are expensive)
+      const interval = setInterval(loadUsage, 3600000);
       return () => clearInterval(interval);
     }
   }, [instanceId, instanceStatus]);

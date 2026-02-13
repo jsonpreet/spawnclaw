@@ -13,8 +13,8 @@ export default function FaqPage() {
       a: "No. SpawnClaw provides and manages the AI models for you. You don't need to connect OpenAI, Claude, or any third-party API keys. Your package already includes AI usage credits, and all model access is handled securely by SpawnClaw.",
     },
     {
-      q: "What is $SPAWNCLAW?",
-      a: "$SPAWNCLAW is the utility token used to access SpawnClaw infrastructure. It is required to: purchase packages, spawn AI agent instances, access platform resources. It is not an investment product or governance token.",
+      q: "What is USDC?",
+      a: "USDC is the utility token used to access SpawnClaw infrastructure. It is required to: purchase packages, spawn AI agent instances, access platform resources. It is not an investment product or governance token.",
     },
     {
       q: "Do you store or read my chat conversations?",
@@ -41,16 +41,16 @@ export default function FaqPage() {
       a: "SpawnClaw is crypto-native and designed for on-chain access. Using a token allows: wallet-based access, pay-as-you-go usage, no subscriptions or credit cards, transparent, permissionless payments.",
     },
     {
-      q: "What can I use $SPAWNCLAW for?",
-      a: "You can use $SPAWNCLAW to: activate an AI agent package, deploy a new instance, access included AI usage credits, upgrade or refill packages (when available). Nothing else.",
+      q: "What can I use USDC for?",
+      a: "You can use USDC to: activate an AI agent package, deploy a new instance, access included AI usage credits, upgrade or refill packages (when available). Nothing else.",
     },
     {
       q: "Is the token tied to AI usage?",
-      a: "Yes. Packages purchased with $SPAWNCLAW include a defined amount of AI usage (shown in USD value). AI usage is deducted at real cost.",
+      a: "Yes. Packages purchased with USDC include a defined amount of AI usage (shown in USD value). AI usage is deducted at real cost.",
     },
     {
       q: "Which tokens can I use to buy packages?",
-      a: "We exclusively accept $SPAWNCLAW token. Each instance costs $15 worth of $SPAWNCLAW at current market price. Simply deposit to our treasury address and your balance will be credited automatically.",
+      a: "We exclusively accept USDC token. Each instance costs $15 worth of USDC at current market price. Simply deposit to our treasury address and your balance will be credited automatically.",
     },
     {
       q: "Can I get a refund if I don't use my tokens?",

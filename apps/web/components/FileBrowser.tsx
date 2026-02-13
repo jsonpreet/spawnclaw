@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { apiClient } from "@/lib/api";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -8,6 +8,8 @@ interface WorkspaceFile {
   name: string;
   path: string;
   fullPath: string;
+  isDirectory?: boolean;
+  children?: WorkspaceFile[];
 }
 
 interface FileBrowserProps {
@@ -26,10 +28,17 @@ export default function FileBrowser({
   const [files, setFiles] = useState<WorkspaceFile[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{
     open: boolean;
     file: WorkspaceFile | null;
   }>({ open: false, file: null });
+  const [expandedDirs, setExpandedDirs] = useState<Set<string>>(new Set());
+  const [newFileName, setNewFileName] = useState("");
+  const [newFileContent, setNewFileContent] = useState("");
+  const [showUploadForm, setShowUploadForm] = useState(false);
+  const [selectedFileContent, setSelectedFileContent] = useState("");
+  const [viewingFile, setViewingFile] = useState<WorkspaceFile | null>(null);
 
   const isRunning = instanceStatus === "running";
 
@@ -37,7 +46,7 @@ export default function FileBrowser({
     if (isRunning) {
       loadFiles();
     }
-  }, [instanceId, instanceStatus]);
+  }, [instanceId, isRunning]);
 
   const loadFiles = async () => {
     if (!isRunning) return;
@@ -50,6 +59,85 @@ export default function FileBrowser({
     } catch (err) {
       console.error("Failed to load workspace files:", err);
       setError(err instanceof Error ? err.message : "Failed to load files");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleDir = (path: string) => {
+    setExpandedDirs((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) {
+        next.delete(path);
+      } else {
+        next.add(path);
+      }
+      return next;
+    });
+  };
+
+  const handleDownload = async (file: WorkspaceFile) => {
+    try {
+      const data = await apiClient.readWorkspaceFile(instanceId, file.path);
+      const content = data.content || "";
+
+      const blob = new Blob([content], { type: "text/markdown" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setSuccess(`Downloaded ${file.name}`);
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      console.error("Failed to download file:", err);
+      setError("Failed to download file");
+    }
+  };
+
+  const handleView = async (file: WorkspaceFile) => {
+    try {
+      const data = await apiClient.readWorkspaceFile(instanceId, file.path);
+      setSelectedFileContent(data.content || "");
+      setViewingFile(file);
+    } catch (err) {
+      console.error("Failed to read file:", err);
+      setError("Failed to read file content");
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!newFileName.trim() || !newFileContent.trim()) {
+      setError("Please enter a file name and content");
+      return;
+    }
+
+    if (!newFileName.endsWith(".md")) {
+      setError("Only .md files are allowed");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      await apiClient.writeWorkspaceFile(
+        instanceId,
+        newFileName,
+        newFileContent,
+      );
+      setSuccess(`File ${newFileName} uploaded successfully`);
+      setNewFileName("");
+      setNewFileContent("");
+      setShowUploadForm(false);
+      loadFiles();
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      console.error("Failed to upload file:", err);
+      setError("Failed to upload file");
     } finally {
       setLoading(false);
     }
@@ -70,6 +158,8 @@ export default function FileBrowser({
       if (selectedFile?.path === confirmDialog.file.path) {
         onSelectFile({ name: "", path: "", fullPath: "" });
       }
+      setSuccess(`Deleted ${confirmDialog.file.name}`);
+      setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       console.error("Failed to delete file:", err);
       setError(err instanceof Error ? err.message : "Failed to delete file");
@@ -78,12 +168,24 @@ export default function FileBrowser({
     }
   };
 
-  const formatFileName = (name: string) => {
-    // Remove .md extension for display
-    return name.replace(/\.md$/i, "");
-  };
-
-  const getFileIcon = (name: string) => {
+  const getFileIcon = (name: string, isDir = false) => {
+    if (isDir) {
+      return (
+        <svg
+          className="w-4 h-4 text-amber-500"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
+          />
+        </svg>
+      );
+    }
     if (name.toLowerCase().includes("skill")) {
       return (
         <svg
@@ -156,14 +258,189 @@ export default function FileBrowser({
     );
   };
 
+  const formatFileName = (name: string) => {
+    return name.replace(/\.md$/i, "");
+  };
+
+  const renderFileTree = (items: WorkspaceFile[], depth = 0) => {
+    return items.map((file) => {
+      const isDir = file.isDirectory;
+      const isExpanded = expandedDirs.has(file.path);
+      const isSelected = selectedFile?.path === file.path;
+
+      return (
+        <div key={file.path}>
+          <div
+            className={`group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-colors ${
+              isSelected
+                ? "bg-highlight/10 border border-highlight/30"
+                : "hover:bg-light-gray border border-transparent"
+            }`}
+            style={{ paddingLeft: `${depth * 16 + 8}px` }}
+            onClick={() => {
+              if (isDir) {
+                toggleDir(file.path);
+              } else {
+                onSelectFile(file);
+              }
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {isDir && (
+                <svg
+                  className={`w-3 h-3 text-muted transition-transform ${isExpanded ? "rotate-90" : ""}`}
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 5l7 7-7 7"
+                  />
+                </svg>
+              )}
+              {getFileIcon(file.name, isDir)}
+              <span
+                className={`text-sm font-medium truncate ${isSelected ? "text-highlight" : "text-dark"}`}
+              >
+                {isDir ? file.name : formatFileName(file.name)}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100">
+              {!isDir && (
+                <>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleView(file);
+                    }}
+                    className="p-1.5 text-blue-500 hover:bg-blue-50 rounded transition-all"
+                    title="View/Download"
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                      />
+                    </svg>
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDownload(file);
+                    }}
+                    className="p-1.5 text-green-500 hover:bg-green-50 rounded transition-all"
+                    title="Download"
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                      />
+                    </svg>
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDelete(file);
+                    }}
+                    className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded transition-all"
+                    title="Delete"
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                      />
+                    </svg>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          {isDir &&
+            isExpanded &&
+            file.children &&
+            renderFileTree(file.children, depth + 1)}
+        </div>
+      );
+    });
+  };
+
+  const fileTree = useMemo(() => {
+    const tree: WorkspaceFile[] = [];
+    const dirMap = new Map<string, WorkspaceFile>();
+
+    files.forEach((file) => {
+      const parts = file.path.split("/").filter(Boolean);
+
+      if (parts.length === 1) {
+        tree.push(file);
+      } else {
+        let currentPath = "";
+        for (let i = 0; i < parts.length - 1; i++) {
+          currentPath += (currentPath ? "/" : "") + parts[i];
+          if (!dirMap.has(currentPath)) {
+            const dir: WorkspaceFile = {
+              name: parts[i],
+              path: currentPath,
+              fullPath: currentPath,
+              isDirectory: true,
+              children: [],
+            };
+            dirMap.set(currentPath, dir);
+            if (i === 0) tree.push(dir);
+            else {
+              const parentPath = currentPath.substring(
+                0,
+                currentPath.lastIndexOf("/"),
+              );
+              const parent = dirMap.get(parentPath);
+              if (parent?.children) parent.children.push(dir);
+            }
+          }
+        }
+        const parentPath = file.path.substring(0, file.path.lastIndexOf("/"));
+        const parent = dirMap.get(parentPath);
+        if (parent?.children) parent.children.push(file);
+        else tree.push(file);
+      }
+    });
+
+    return tree;
+  }, [files]);
+
   if (!isRunning) {
     return (
       <div className="card">
         <h2 className="font-display font-bold text-base text-dark mb-4">
-          Workspace Files
+          Files & Memory
         </h2>
         <div className="text-sm text-muted text-center py-8">
-          Instance must be running to view workspace files
+          Instance must be running to view files
         </div>
       </div>
     );
@@ -173,40 +450,23 @@ export default function FileBrowser({
     <div className="card">
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-display font-bold text-base text-dark">
-          Workspace Files
+          Files & Memory
         </h2>
-        <button
-          onClick={loadFiles}
-          disabled={loading}
-          className="text-xs text-highlight hover:underline disabled:opacity-50 uppercase tracking-wider font-bold"
-        >
-          {loading ? (
-            <span className="flex items-center gap-1">
-              <svg
-                className="w-3 h-3 animate-spin"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                />
-              </svg>
-              Loading...
-            </span>
-          ) : (
-            "Refresh"
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowUploadForm(!showUploadForm)}
+            className="text-xs px-3 py-1.5 bg-highlight text-white rounded-full hover:bg-highlight-hover transition-colors"
+          >
+            {showUploadForm ? "Cancel" : "+ New File"}
+          </button>
+          <button
+            onClick={loadFiles}
+            disabled={loading}
+            className="text-xs text-highlight hover:underline disabled:opacity-50"
+          >
+            {loading ? "..." : "Refresh"}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -215,7 +475,49 @@ export default function FileBrowser({
         </div>
       )}
 
-      <div className="space-y-1 max-h-[300px] overflow-y-auto custom-scrollbar">
+      {success && (
+        <div className="mb-4 p-3 bg-emerald-50 border border-emerald-100 rounded-lg text-xs text-emerald-600">
+          {success}
+        </div>
+      )}
+
+      {showUploadForm && (
+        <div className="mb-4 p-4 bg-light-gray rounded-lg space-y-3">
+          <div>
+            <label className="block text-xs font-medium text-dark mb-1">
+              File Name
+            </label>
+            <input
+              type="text"
+              value={newFileName}
+              onChange={(e) => setNewFileName(e.target.value)}
+              placeholder="my-notes.md"
+              className="w-full px-3 py-2 bg-white border border-border rounded-lg text-sm focus:border-highlight focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-dark mb-1">
+              Content
+            </label>
+            <textarea
+              value={newFileContent}
+              onChange={(e) => setNewFileContent(e.target.value)}
+              placeholder="Enter file content..."
+              rows={6}
+              className="w-full px-3 py-2 bg-white border border-border rounded-lg text-sm focus:border-highlight focus:outline-none font-mono"
+            />
+          </div>
+          <button
+            onClick={handleUpload}
+            disabled={loading}
+            className="w-full btn-primary text-sm py-2 disabled:opacity-50"
+          >
+            {loading ? "Creating..." : "Create File"}
+          </button>
+        </div>
+      )}
+
+      <div className="border border-border rounded-lg max-h-[500px] overflow-y-auto custom-scrollbar">
         {loading && files.length === 0 ? (
           <div className="text-center py-8 text-muted text-sm">
             <div className="w-6 h-6 border-2 border-highlight border-t-transparent rounded-full animate-spin mx-auto mb-2" />
@@ -236,72 +538,78 @@ export default function FileBrowser({
                 d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"
               />
             </svg>
-            <p>No .md files found in workspace</p>
+            <p>No files in workspace</p>
             <p className="text-xs mt-1 text-gray-400">
-              Files will appear here once created
+              Click "New File" to create one
             </p>
           </div>
         ) : (
-          files.map((file) => (
-            <div
-              key={file.path}
-              className={`group flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-colors ${
-                selectedFile?.path === file.path
-                  ? "bg-highlight/10 border border-highlight/30"
-                  : "hover:bg-light-gray border border-transparent"
-              }`}
-              onClick={() => onSelectFile(file)}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                {getFileIcon(file.name)}
-                <span
-                  className={`text-sm font-medium truncate ${
-                    selectedFile?.path === file.path
-                      ? "text-highlight"
-                      : "text-dark"
-                  }`}
-                >
-                  {formatFileName(file.name)}
-                </span>
-              </div>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDelete(file);
-                }}
-                className="opacity-0 group-hover:opacity-100 p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded transition-all"
-                title="Delete file"
-              >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                  />
-                </svg>
-              </button>
-            </div>
-          ))
+          renderFileTree(fileTree)
         )}
       </div>
 
       <div className="mt-4 pt-4 border-t border-border">
-        <div className="text-xs text-muted">
-          {files.length} file{files.length !== 1 ? "s" : ""} in workspace
+        <div className="flex items-center justify-between text-xs text-muted">
+          <span>
+            {files.length} file{files.length !== 1 ? "s" : ""}
+          </span>
+          <span>Workspace: ~/.openclaw/workspace/</span>
         </div>
       </div>
+
+      {viewingFile && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-3xl w-full max-h-[80vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b">
+              <div>
+                <h3 className="font-bold text-dark">{viewingFile.name}</h3>
+                <p className="text-xs text-muted">{viewingFile.path}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleDownload(viewingFile)}
+                  className="text-xs px-3 py-1.5 bg-green-500 text-white rounded-full hover:bg-green-600 transition-colors flex items-center gap-1"
+                >
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                    />
+                  </svg>
+                  Download
+                </button>
+                <button
+                  onClick={() => {
+                    setViewingFile(null);
+                    setSelectedFileContent("");
+                  }}
+                  className="text-xs px-3 py-1.5 bg-gray-100 text-dark rounded-full hover:bg-gray-200 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="p-4 overflow-auto flex-1">
+              <pre className="text-sm text-dark whitespace-pre-wrap font-mono bg-light-gray p-4 rounded-lg">
+                {selectedFileContent}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmDialog.open}
         onClose={() => setConfirmDialog({ open: false, file: null })}
         title="Delete File"
-        message={`Are you sure you want to delete "${confirmDialog.file?.name}"? This action cannot be undone.`}
+        message={`Are you sure you want to delete "${confirmDialog.file?.name}"? This cannot be undone.`}
         onConfirm={confirmDelete}
         variant="danger"
         confirmLabel="Delete"

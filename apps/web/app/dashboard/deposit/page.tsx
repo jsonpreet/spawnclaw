@@ -353,7 +353,7 @@ export default function DepositPage() {
           Deposit Tokens
         </h1>
         <p className="text-muted text-sm">
-          Send $SPAWNCLAW tokens to a treasury address to fund your account.
+          Send USDC tokens to a treasury address to fund your account.
         </p>
       </div>
 
@@ -361,7 +361,7 @@ export default function DepositPage() {
       <div className="bg-white border border-border rounded-xl p-5 mb-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-display font-semibold text-base text-dark">
-            Your $SPAWNCLAW Balance
+            Your USDC Balance
           </h2>
           <button
             onClick={loadTokenBalance}
