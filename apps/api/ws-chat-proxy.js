@@ -362,3 +362,96 @@ export async function handleChatConnection(clientWs, instanceId, token) {
     }
   }
 }
+
+/**
+ * Make an RPC request to a gateway via WebSocket
+ * @param {string} gatewayEndpoint - WebSocket endpoint URL
+ * @param {string} gatewayToken - Authentication token for the gateway
+ * @param {string} method - RPC method name
+ * @param {object} params - Method parameters
+ * @returns {Promise<object>} - RPC response
+ */
+export async function callGatewayRpc(
+  gatewayEndpoint,
+  gatewayToken,
+  method,
+  params = {},
+) {
+  return new Promise((resolve, reject) => {
+    let gatewayUrl = gatewayEndpoint.replace(/^http/, "ws");
+    if (gatewayUrl.includes("0.0.0.0")) {
+      gatewayUrl = gatewayUrl.replace("0.0.0.0", "127.0.0.1");
+    }
+
+    const ws = new WebSocket(gatewayUrl);
+    const requestId = uuidv4();
+    const timeout = setTimeout(() => {
+      ws.close();
+      reject(new Error("Gateway RPC timeout"));
+    }, 10000);
+
+    ws.on("open", () => {
+      // Send connect first
+      const connectReq = {
+        type: "req",
+        id: uuidv4(),
+        method: "connect",
+        params: {
+          minProtocol: 3,
+          maxProtocol: 3,
+          client: {
+            id: "spawnclaw-api",
+            displayName: "SpawnClaw API",
+            version: "1.0.0",
+            platform: "server",
+          },
+          caps: [],
+          auth: gatewayToken ? { token: gatewayToken } : null,
+        },
+      };
+      ws.send(JSON.stringify(connectReq));
+    });
+
+    ws.on("message", (data) => {
+      try {
+        const msg = JSON.parse(data.toString());
+
+        if (msg.type === "event" && msg.event === "connect.challenge") {
+          // Handle challenge - for token auth, we should be good
+          return;
+        }
+
+        if (msg.type === "event" && msg.event === "connect.ok") {
+          // Now send the actual request
+          const req = {
+            type: "req",
+            id: requestId,
+            method,
+            params,
+          };
+          ws.send(JSON.stringify(req));
+          return;
+        }
+
+        if (msg.id === requestId) {
+          clearTimeout(timeout);
+          ws.close();
+          if (msg.error) {
+            reject(new Error(msg.error.message || msg.error));
+          } else {
+            resolve(msg.result);
+          }
+        }
+      } catch (err) {
+        clearTimeout(timeout);
+        ws.close();
+        reject(err);
+      }
+    });
+
+    ws.on("error", (err) => {
+      clearTimeout(timeout);
+      reject(err);
+    });
+  });
+}

@@ -107,6 +107,20 @@ export async function getInstanceByIdAndUser(id, userId) {
   return rows[0] ?? null;
 }
 
+export async function getInstanceGatewayInfo(id, userId) {
+  const rows = await db
+    .select({
+      id: instances.id,
+      gatewayEndpoint: instances.gateway_endpoint,
+      gatewayToken: instances.gateway_token,
+      status: instances.status,
+    })
+    .from(instances)
+    .where(and(eq(instances.id, id), eq(instances.user_id, userId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 export async function getChannelsByInstanceId(instanceId) {
   const rows = await db
     .select({

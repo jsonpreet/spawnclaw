@@ -247,6 +247,100 @@ export class APIClient {
     return this.handleResponse<any>(response, "Failed to fetch instance logs");
   }
 
+  // Cron jobs
+  async getCronJobs(instanceId: string): Promise<any[]> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+
+    return this.handleResponse<any[]>(response, "Failed to fetch cron jobs");
+  }
+
+  async getCronStatus(instanceId: string): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/status`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+
+    return this.handleResponse<any>(response, "Failed to fetch cron status");
+  }
+
+  async addCronJob(instanceId: string, job: any): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs`,
+      {
+        method: "POST",
+        headers: {
+          ...this.getHeaders(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(job),
+      },
+    );
+
+    return this.handleResponse<any>(response, "Failed to add cron job");
+  }
+
+  async updateCronJob(
+    instanceId: string,
+    jobId: string,
+    patch: any,
+  ): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs/${jobId}`,
+      {
+        method: "PATCH",
+        headers: {
+          ...this.getHeaders(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(patch),
+      },
+    );
+
+    return this.handleResponse<any>(response, "Failed to update cron job");
+  }
+
+  async deleteCronJob(instanceId: string, jobId: string): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs/${jobId}`,
+      {
+        method: "DELETE",
+        headers: this.getHeaders(),
+      },
+    );
+
+    return this.handleResponse<any>(response, "Failed to delete cron job");
+  }
+
+  async runCronJob(instanceId: string, jobId: string): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs/${jobId}/run`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+      },
+    );
+
+    return this.handleResponse<any>(response, "Failed to run cron job");
+  }
+
+  async getCronRuns(instanceId: string, jobId: string): Promise<any[]> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs/${jobId}/runs`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+
+    return this.handleResponse<any[]>(response, "Failed to fetch cron runs");
+  }
+
   async getHealth(): Promise<any> {
     const response = await fetch(`${API_URL}/health`);
     return response.json();

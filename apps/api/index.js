@@ -5,6 +5,7 @@ import crypto from "crypto";
 import { createServer } from "http";
 import { WebSocketServer } from "ws";
 import { handleChatConnection } from "./ws-chat-proxy.js";
+import { callGatewayRpc } from "./ws-chat-proxy.js";
 import { verifyBaseDeposit, verifySolanaDeposit } from "./verify-deposit.js";
 import {
   getTokenPrice,
@@ -16,6 +17,7 @@ import {
   getUserByWalletOrId,
   getInstancesByUserId,
   getInstanceByIdAndUser,
+  getInstanceGatewayInfo,
   getChannelsByInstanceId,
   insertInstance,
   insertInstanceChannels,
@@ -1077,6 +1079,260 @@ app.get("/api/instances/:id/logs", async (req, res) => {
     const logs = await provider.logs(instance.id);
     res.json(logs);
   } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ===== CRON JOB MANAGEMENT ENDPOINTS =====
+
+// List cron jobs for an instance
+app.get("/api/instances/:id/cron/jobs", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceGatewayInfo(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    if (!instance.gatewayendpoint) {
+      return res
+        .status(400)
+        .json({ error: "Instance has no gateway endpoint" });
+    }
+
+    if (!instance.gatewaytoken) {
+      return res.status(400).json({ error: "Instance has no gateway token" });
+    }
+
+    const result = await callGatewayRpc(
+      instance.gatewayendpoint,
+      instance.gatewaytoken,
+      "cron.list",
+      { includeDisabled: true },
+    );
+
+    res.json(result.jobs || []);
+  } catch (error) {
+    console.error("List cron jobs failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get cron job status
+app.get("/api/instances/:id/cron/status", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceGatewayInfo(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    if (!instance.gatewayendpoint) {
+      return res
+        .status(400)
+        .json({ error: "Instance has no gateway endpoint" });
+    }
+
+    if (!instance.gatewaytoken) {
+      return res.status(400).json({ error: "Instance has no gateway token" });
+    }
+
+    const result = await callGatewayRpc(
+      instance.gatewayendpoint,
+      instance.gatewaytoken,
+      "cron.status",
+      {},
+    );
+
+    res.json(result);
+  } catch (error) {
+    console.error("Get cron status failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Add a cron job
+app.post("/api/instances/:id/cron/jobs", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceGatewayInfo(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    if (!instance.gatewayendpoint) {
+      return res
+        .status(400)
+        .json({ error: "Instance has no gateway endpoint" });
+    }
+
+    if (!instance.gatewaytoken) {
+      return res.status(400).json({ error: "Instance has no gateway token" });
+    }
+
+    const result = await callGatewayRpc(
+      instance.gatewayendpoint,
+      instance.gatewaytoken,
+      "cron.add",
+      req.body,
+    );
+
+    res.json(result);
+  } catch (error) {
+    console.error("Add cron job failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update a cron job
+app.patch("/api/instances/:id/cron/jobs/:jobId", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceGatewayInfo(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    if (!instance.gatewayendpoint) {
+      return res
+        .status(400)
+        .json({ error: "Instance has no gateway endpoint" });
+    }
+
+    if (!instance.gatewaytoken) {
+      return res.status(400).json({ error: "Instance has no gateway token" });
+    }
+
+    const result = await callGatewayRpc(
+      instance.gatewayendpoint,
+      instance.gatewaytoken,
+      "cron.update",
+      { id: req.params.jobId, patch: req.body },
+    );
+
+    res.json(result);
+  } catch (error) {
+    console.error("Update cron job failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Delete a cron job
+app.delete("/api/instances/:id/cron/jobs/:jobId", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceGatewayInfo(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    if (!instance.gatewayendpoint) {
+      return res
+        .status(400)
+        .json({ error: "Instance has no gateway endpoint" });
+    }
+
+    if (!instance.gatewaytoken) {
+      return res.status(400).json({ error: "Instance has no gateway token" });
+    }
+
+    const result = await callGatewayRpc(
+      instance.gatewayendpoint,
+      instance.gatewaytoken,
+      "cron.remove",
+      { id: req.params.jobId },
+    );
+
+    res.json(result);
+  } catch (error) {
+    console.error("Delete cron job failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Run a cron job
+app.post("/api/instances/:id/cron/jobs/:jobId/run", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceGatewayInfo(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    if (!instance.gatewayendpoint) {
+      return res
+        .status(400)
+        .json({ error: "Instance has no gateway endpoint" });
+    }
+
+    if (!instance.gatewaytoken) {
+      return res.status(400).json({ error: "Instance has no gateway token" });
+    }
+
+    const result = await callGatewayRpc(
+      instance.gatewayendpoint,
+      instance.gatewaytoken,
+      "cron.run",
+      { id: req.params.jobId, mode: "force" },
+    );
+
+    res.json(result);
+  } catch (error) {
+    console.error("Run cron job failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get cron job run history
+app.get("/api/instances/:id/cron/jobs/:jobId/runs", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceGatewayInfo(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    if (!instance.gatewayendpoint) {
+      return res
+        .status(400)
+        .json({ error: "Instance has no gateway endpoint" });
+    }
+
+    if (!instance.gatewaytoken) {
+      return res.status(400).json({ error: "Instance has no gateway token" });
+    }
+
+    const result = await callGatewayRpc(
+      instance.gatewayendpoint,
+      instance.gatewaytoken,
+      "cron.runs",
+      { id: req.params.jobId, limit: 50 },
+    );
+
+    res.json(result.entries || []);
+  } catch (error) {
+    console.error("Get cron runs failed:", error.message);
     res.status(500).json({ error: error.message });
   }
 });
