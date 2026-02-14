@@ -374,6 +374,23 @@ app.get("/api/balance", async (req, res) => {
   }
 });
 
+// List user's instances
+app.get("/api/instances", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instances = await getInstancesByUserId(user.id);
+    res.json(instances);
+  } catch (error) {
+    console.error("List instances error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Get single instance
 app.get("/api/instances/:id", async (req, res) => {
   const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
