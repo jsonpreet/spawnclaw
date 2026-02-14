@@ -374,17 +374,8 @@ app.get("/api/balance", async (req, res) => {
   }
 });
 
-// Get pricing info
-app.get("/api/pricing", (_req, res) => {
-  const instanceCostUsd = settingsCache.getNumber("INSTANCE_COST_USD") || 15;
-  res.json({
-    instanceCostUsd,
-    chains: {},
-  });
-});
-
-// List user's instances
-app.get("/api/instances", async (req, res) => {
+// Get single instance
+app.get("/api/instances/:id", async (req, res) => {
   const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
@@ -392,10 +383,12 @@ app.get("/api/instances", async (req, res) => {
     const user = await getUserByWalletOrId(wallet);
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    const instances = await getInstancesByUserId(user.id);
-    res.json(instances);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    res.json(instance);
   } catch (error) {
-    console.error("List instances error:", error.message);
+    console.error("Get instance error:", error.message);
     res.status(500).json({ error: error.message });
   }
 });
@@ -1505,6 +1498,96 @@ app.delete("/api/admin/instances/:id", requireAdminWallet, async (req, res) => {
     res.json({ deleted: true, instanceId: id });
   } catch (error) {
     console.error("Admin delete instance failed:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Create new instance (user-facing)
+app.post("/api/instances/create", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  const {
+    activator = "general",
+    name,
+    channel,
+    channelConfig,
+    selectedModels = [],
+    model,
+  } = req.body;
+
+  if (!activator || !channel || !channelConfig) {
+    return res.status(400).json({
+      error: "Missing required fields: activator, channel, channelConfig",
+    });
+  }
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+    if (user.blocked_at)
+      return res.status(403).json({ error: "Account is blocked" });
+
+    const effectiveUserId = user.id;
+    const instanceCostUsd =
+      settingsCache.getNumber("INSTANCE_COST_USD") || DEFAULT_INSTANCE_COST;
+
+    const balanceUsd = await getUserBalance(effectiveUserId);
+    if (balanceUsd < instanceCostUsd) {
+      return res.status(403).json({
+        error: `Insufficient balance ($${balanceUsd.toFixed(2)}). Deposit more to create an instance.`,
+        balanceUsd,
+        instances: Math.floor(balanceUsd / instanceCostUsd),
+        instanceCostUsd,
+      });
+    }
+
+    await deductUserBalance(effectiveUserId, instanceCostUsd);
+    const instanceId = uuidv4();
+    const ch = channel;
+    const cc = normalizeChannelConfig(channelConfig);
+    const sm = Array.isArray(selectedModels) ? selectedModels : [];
+    const requestedModel = resolveRequestedModel({ model, selectedModels: sm });
+
+    // Get provider
+    const providers = await getAllProviders();
+    const provider = providers[0];
+    if (!provider) {
+      return res.status(500).json({ error: "No provider available" });
+    }
+
+    const dockerProvider = new DockerProvider(provider.url);
+    const spawnResult = await dockerProvider.spawn({
+      instanceId,
+      channel: ch,
+      config: cc,
+      model: requestedModel,
+    });
+
+    await insertInstance({
+      id: instanceId,
+      user_id: effectiveUserId,
+      activator,
+      name,
+      channel: ch,
+      channel_config: JSON.stringify(cc),
+      selected_models: JSON.stringify(sm),
+      gateway_endpoint: spawnResult.gatewayEndpoint,
+      container_id: spawnResult.containerId,
+      status: spawnResult.status || "running",
+      provider_id: provider.id,
+    });
+
+    res.json({
+      instanceId,
+      status: spawnResult.status || "running",
+      gatewayEndpoint: spawnResult.gatewayEndpoint,
+      activator,
+      channel: ch,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("Create instance error:", error.message);
     res.status(500).json({ error: error.message });
   }
 });
