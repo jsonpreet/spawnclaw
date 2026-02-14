@@ -153,7 +153,8 @@ export default function AdminDashboard() {
                   </div>
                 </div>
                 <div className="flex items-center gap-4 text-xs text-muted">
-                  <span>Priority: {p.priority}</span>
+                  <span>Total: {p.total_instances ?? 0}</span>
+                  <span>Running: {p.running_instances ?? 0}</span>
                   <span>{p.enabled ? "Enabled" : "Disabled"}</span>
                 </div>
               </div>

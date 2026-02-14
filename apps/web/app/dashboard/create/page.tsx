@@ -6,47 +6,14 @@ import { apiClient } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import {
+  FEATURED_MODELS,
+  AUTO_MODEL_ID,
+  getModelNameById,
+  getProviderLabel,
+} from "@/constants/models";
 
 type Step = 1 | 2 | 3;
-const AUTO_MODEL_ID = "openrouter/auto";
-
-// Clean display name: remove provider prefix, replace hyphens with dots for versions
-function getModelName(modelId: string) {
-  // Known friendly names
-  const names: Record<string, string> = {
-    [AUTO_MODEL_ID]: "Auto",
-    "google/gemini-2.0-flash": "Gemini 2.0 Flash",
-    "google/gemini-2.5-flash-preview": "Gemini 2.5 Flash",
-    "google/gemini-3-flash-preview": "Gemini 3 Flash",
-    "openai/gpt-4o": "GPT 4o",
-    "openai/gpt-4o-mini": "GPT 4o Mini",
-    "openai/gpt-5.2": "GPT 5.2",
-    "anthropic/claude-sonnet-4-5": "Claude Sonnet 4.5",
-    "anthropic/claude-opus-4-5": "Claude Opus 4.5",
-    "anthropic/claude-haiku-3-5": "Claude Haiku 3.5",
-  };
-  if (names[modelId]) return names[modelId];
-
-  // Fallback: take part after /, capitalize words, replace version hyphens with dots
-  const raw = modelId.split("/").pop() || modelId;
-  return raw
-    .replace(/-preview$/, "")
-    .replace(/(\d+)-(\d+)/g, "$1.$2")
-    .split("-")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
-
-function getProviderLabel(modelId: string) {
-  const provider = modelId.split("/")[0];
-  const labels: Record<string, string> = {
-    google: "Google",
-    openai: "OpenAI",
-    anthropic: "Anthropic",
-    openrouter: "OpenRouter",
-  };
-  return labels[provider] || provider;
-}
 
 function ModelIcon({
   modelId,
@@ -126,7 +93,6 @@ export default function CreateInstanceWizard() {
   const [packages, setPackages] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [aiProviders, setAiProviders] = useState<any[]>([]);
   const [channels, setChannels] = useState<any[]>([]);
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>(
     {},
@@ -140,10 +106,8 @@ export default function CreateInstanceWizard() {
         .then((d) => setPackages(d.packages))
         .catch(() => setPackages(0));
     }
-    apiClient
-      .getAiProviders()
-      .then(setAiProviders)
-      .catch(() => {});
+    // Use featured models instead of fetching all from API
+    // Featured models are the latest/best models for quick selection
     apiClient
       .getChannels()
       .then(setChannels)
@@ -154,51 +118,15 @@ export default function CreateInstanceWizard() {
     name: "",
     channel: "",
     channelConfig: {} as Record<string, string>,
-    selectedModel: "",
+    selectedModel: FEATURED_MODELS[0].id,
     // Track which provider the selected model belongs to
-    aiProvider: "",
+    aiProvider: FEATURED_MODELS[0].provider,
     // Telegram DM policy: "pairing" (default) or "open"
     telegramDmPolicy: "pairing" as "pairing" | "open",
   });
 
-  // Collect all available models from all providers into a flat list
-  const allModels: { id: string; providerId: string }[] = [];
-  const seenModelIds = new Set<string>();
-  for (const provider of aiProviders) {
-    const models: string[] = Array.isArray(provider.models)
-      ? provider.models
-      : typeof provider.models === "string"
-        ? (() => {
-            try {
-              return JSON.parse(provider.models);
-            } catch {
-              return provider.models
-                .split(",")
-                .map((s: string) => s.trim())
-                .filter(Boolean);
-            }
-          })()
-        : [];
-    for (const m of models) {
-      if (!m || seenModelIds.has(m)) continue;
-      seenModelIds.add(m);
-      allModels.push({ id: m, providerId: provider.id });
-    }
-  }
-  if (!seenModelIds.has(AUTO_MODEL_ID)) {
-    allModels.push({ id: AUTO_MODEL_ID, providerId: "openrouter" });
-  }
-
-  // Set defaults when data loads
-  useEffect(() => {
-    if (allModels.length > 0 && !formData.selectedModel) {
-      setFormData((prev) => ({
-        ...prev,
-        selectedModel: allModels[0].id,
-        aiProvider: allModels[0].providerId,
-      }));
-    }
-  }, [aiProviders]);
+  // Use featured models (latest/best models) for quick selection
+  const featuredModels = FEATURED_MODELS;
 
   useEffect(() => {
     if (channels.length > 0 && !formData.channel) {
@@ -462,64 +390,55 @@ export default function CreateInstanceWizard() {
                 Select the AI model that will power your agent
               </p>
 
-              {allModels.length === 0 ? (
-                <div className="text-center py-8">
-                  <div className="w-8 h-8 border-2 border-highlight border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                  <p className="text-muted text-sm">
-                    Loading available models...
-                  </p>
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-3">
-                  {allModels.map(({ id, providerId }) => {
-                    const isSelected = formData.selectedModel === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => {
-                          setFormData((prev) => ({
-                            ...prev,
-                            selectedModel: id,
-                            aiProvider: providerId,
-                          }));
-                          setError("");
-                        }}
-                        className={`flex items-center gap-2.5 px-4 py-3 rounded-xl border-2 transition-all text-left ${
-                          isSelected
-                            ? "border-highlight bg-highlight/5 shadow-sm"
-                            : "border-border hover:border-muted bg-white"
-                        }`}
+              <div className="flex flex-wrap gap-3">
+                {featuredModels.map((model) => {
+                  const isSelected = formData.selectedModel === model.id;
+                  return (
+                    <button
+                      key={model.id}
+                      type="button"
+                      onClick={() => {
+                        setFormData((prev) => ({
+                          ...prev,
+                          selectedModel: model.id,
+                          aiProvider: model.provider,
+                        }));
+                        setError("");
+                      }}
+                      className={`flex items-center gap-2.5 px-4 py-3 rounded-xl border-2 transition-all text-left ${
+                        isSelected
+                          ? "border-highlight bg-highlight/5 shadow-sm"
+                          : "border-border hover:border-muted bg-white"
+                      }`}
+                    >
+                      <ModelIcon
+                        modelId={model.id}
+                        className={`w-5 h-5 shrink-0 ${isSelected ? "text-highlight" : "text-muted"}`}
+                      />
+                      <span
+                        className={`text-sm font-medium whitespace-nowrap ${isSelected ? "text-dark" : "text-dark"}`}
                       >
-                        <ModelIcon
-                          modelId={id}
-                          className={`w-5 h-5 shrink-0 ${isSelected ? "text-highlight" : "text-muted"}`}
-                        />
-                        <span
-                          className={`text-sm font-medium whitespace-nowrap ${isSelected ? "text-dark" : "text-dark"}`}
+                        {model.name}
+                      </span>
+                      {isSelected && (
+                        <svg
+                          className="w-4 h-4 text-highlight shrink-0"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth={3}
                         >
-                          {getModelName(id)}
-                        </span>
-                        {isSelected && (
-                          <svg
-                            className="w-4 h-4 text-highlight shrink-0"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                            strokeWidth={3}
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              d="M4.5 12.75l6 6 9-13.5"
-                            />
-                          </svg>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M4.5 12.75l6 6 9-13.5"
+                          />
+                        </svg>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -814,7 +733,7 @@ export default function CreateInstanceWizard() {
                     <div className="flex items-center justify-between">
                       <span className="text-muted">AI Model</span>
                       <span className="font-medium text-dark">
-                        {getModelName(formData.selectedModel)}
+                        {getModelNameById(formData.selectedModel)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">

@@ -49,6 +49,7 @@ import {
   getInstanceById,
   getAdminStats,
   getRunningInstanceCountByProvider,
+  getTotalInstanceCountByProvider,
   // AI Providers
   getAllAiProviders,
   getAiProviderById,
@@ -874,12 +875,22 @@ app.post("/api/instances/:id/status", async (req, res) => {
     if (!provider)
       return res.status(400).json({ error: "Provider not available" });
 
-    const statusData = await provider.status(instance.id);
-    res.json({
-      instanceId: instance.id,
-      status: statusData.status,
-      lastChecked: new Date().toISOString(),
-    });
+    try {
+      const statusData = await provider.status(instance.id);
+      res.json({
+        instanceId: instance.id,
+        status: statusData.status || "error",
+        lastChecked: new Date().toISOString(),
+      });
+    } catch (providerError) {
+      // If provider check fails, return the stored status or error
+      console.error("Provider status error:", providerError.message);
+      res.json({
+        instanceId: instance.id,
+        status: instance.status || "error",
+        lastChecked: new Date().toISOString(),
+      });
+    }
   } catch (error) {
     console.error("Instance status error:", error.message);
     res.status(500).json({ error: error.message });
@@ -961,8 +972,19 @@ app.get("/api/instances/:id/telegram/config", async (req, res) => {
     if (!provider)
       return res.status(400).json({ error: "Provider not available" });
 
-    const data = await provider.getTelegramConfig(instance.id);
-    res.json(data);
+    try {
+      const data = await provider.getTelegramConfig(instance.id);
+      res.json(data);
+    } catch (providerError) {
+      // Instance not running or other provider error
+      console.error("Provider error:", providerError.message);
+      res.json({
+        dmPolicy: "pairing",
+        groupPolicy: "allowlist",
+        allowFrom: [],
+        error: "Instance is not running",
+      });
+    }
   } catch (error) {
     console.error("Get Telegram config error:", error.message);
     res.status(500).json({ error: error.message });
@@ -1939,7 +1961,7 @@ app.get("/api/admin/providers", requireAdminWallet, async (_req, res) => {
   try {
     const dbRows = await getDbProviders();
     const runningCounts = await getRunningInstanceCountByProvider();
-    // Enrich with live health from ComputePool (check each provider in parallel)
+    const totalCounts = await getTotalInstanceCountByProvider();
     const providers = await Promise.all(
       dbRows.map(async (p) => {
         const liveProvider = computePool.getProvider(p.id);
@@ -1967,6 +1989,7 @@ app.get("/api/admin/providers", requireAdminWallet, async (_req, res) => {
           liveStatus,
           enabled: !!p.enabled,
           running_instances: runningCounts[p.id] || 0,
+          total_instances: totalCounts[p.id] || 0,
         };
       }),
     );
@@ -3801,6 +3824,34 @@ app.get("/api/admin/billing", requireAdminWallet, async (_req, res) => {
     res.json(transactions);
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// x402 Status endpoint
+app.get("/api/x402/status", async (_req, res) => {
+  try {
+    const enabled = settingsCache.get("X402_ENABLED") === "true";
+    const payTo = settingsCache.get("X402_PAY_TO");
+    const network = settingsCache.get("X402_NETWORK") || "eip155:84532";
+    const facilitator =
+      settingsCache.get("X402_FACILITATOR_URL") ||
+      "https://x402.org/facilitator";
+
+    const { createPrice, creditPrice } = await getX402Config();
+
+    res.json({
+      enabled,
+      facilitator,
+      network,
+      prices: {
+        instanceCreate: createPrice,
+        creditPurchase: creditPrice,
+      },
+      currency: "USDC",
+      message: enabled ? undefined : "x402 payments are disabled",
+    });
+  } catch (error) {
+    res.status(500).json({ enabled: false, message: error.message });
   }
 });
 

@@ -202,7 +202,7 @@ export default function HubPage() {
                         />
                         <div className="min-w-0">
                           <div className="text-sm font-medium text-dark capitalize truncate">
-                            {instance.activator}
+                            {instance.name || instance.activator}
                           </div>
                           <div className="text-xs text-muted capitalize">
                             {instance.channel}

@@ -238,6 +238,29 @@ export default function DashboardLayout({
           ))}
         </nav>
 
+        {/* New Instance Button */}
+        <div className="px-4 pb-2">
+          <Link
+            href="/dashboard/create"
+            className="flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-highlight hover:bg-highlight-hover text-white rounded-lg text-sm font-bold transition-colors"
+          >
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 4.5v15m7.5-7.5h-15"
+              />
+            </svg>
+            New Instance
+          </Link>
+        </div>
+
         {/* Token balance */}
         {tokenBalance !== null && (
           <div className="px-4 pb-2">

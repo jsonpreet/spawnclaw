@@ -422,6 +422,7 @@ export async function getAllInstances() {
       user_id: instances.user_id,
       wallet_address: users.wallet_address,
       activator: instances.activator,
+      name: instances.name,
       channel: instances.channel,
       channel_config: instances.channel_config,
       selected_models: instances.selected_models,
@@ -494,6 +495,22 @@ export async function getRunningInstanceCountByProvider() {
     })
     .from(instances)
     .where(eq(instances.status, "running"))
+    .groupBy(instances.provider_id);
+  const map = {};
+  for (const row of rows) {
+    map[row.provider_id] = Number(row.count);
+  }
+  return map;
+}
+
+// Total instance count per provider
+export async function getTotalInstanceCountByProvider() {
+  const rows = await db
+    .select({
+      provider_id: instances.provider_id,
+      count: count(),
+    })
+    .from(instances)
     .groupBy(instances.provider_id);
   const map = {};
   for (const row of rows) {
