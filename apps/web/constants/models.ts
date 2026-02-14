@@ -301,6 +301,22 @@ export const AUTO_MODEL_ID = "openrouter/auto";
 // These are the latest/best models for quick selection
 export const FEATURED_MODELS: ModelInfo[] = [
   {
+    id: "minimax/minimax-m2.5",
+    name: "Minimax M2.5",
+    provider: "Minimax",
+    description: "Best for coding, cheaper than Opus",
+    isNew: true,
+    isPopular: false,
+  },
+  {
+    id: "z-ai/glm-5",
+    name: "GLM-5",
+    provider: "Z-AI",
+    description: "Latest GLM model",
+    isNew: true,
+    isPopular: false,
+  },
+  {
     id: "openrouter/openai/gpt-4o",
     name: "GPT 4o",
     provider: "OpenAI",
@@ -323,6 +339,30 @@ export const FEATURED_MODELS: ModelInfo[] = [
     description: "Latest flash preview",
     isNew: true,
     isPopular: true,
+  },
+  {
+    id: "stepfun/step-3.5-flash:free",
+    name: "Step 3.5 Flash",
+    provider: "StepFun",
+    description: "Free tier available",
+    isNew: true,
+    isPopular: false,
+  },
+  {
+    id: "moonshotai/kimi-k2.5",
+    name: "Kimi K2.5",
+    provider: "Moonshot",
+    description: "Latest Kimi model",
+    isNew: true,
+    isPopular: true,
+  },
+  {
+    id: "minimax/minimax-m2-her",
+    name: "Minimax M2 HER",
+    provider: "Minimax",
+    description: "Human-like reasoning",
+    isNew: true,
+    isPopular: false,
   },
   {
     id: AUTO_MODEL_ID,

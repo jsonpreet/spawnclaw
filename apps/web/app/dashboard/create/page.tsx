@@ -118,9 +118,9 @@ export default function CreateInstanceWizard() {
     name: "",
     channel: "",
     channelConfig: {} as Record<string, string>,
-    selectedModel: FEATURED_MODELS[0].id,
+    selectedModel: FEATURED_MODELS[8].id,
     // Track which provider the selected model belongs to
-    aiProvider: FEATURED_MODELS[0].provider,
+    aiProvider: FEATURED_MODELS[8].provider,
     // Telegram DM policy: "pairing" (default) or "open"
     telegramDmPolicy: "pairing" as "pairing" | "open",
   });
@@ -411,10 +411,10 @@ export default function CreateInstanceWizard() {
                           : "border-border hover:border-muted bg-white"
                       }`}
                     >
-                      <ModelIcon
+                      {/* <ModelIcon
                         modelId={model.id}
                         className={`w-5 h-5 shrink-0 ${isSelected ? "text-highlight" : "text-muted"}`}
-                      />
+                      /> */}
                       <span
                         className={`text-sm font-medium whitespace-nowrap ${isSelected ? "text-dark" : "text-dark"}`}
                       >
