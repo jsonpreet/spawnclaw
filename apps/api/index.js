@@ -247,7 +247,7 @@ function getRawToken(req) {
 async function resolveWallet(req) {
   const token = getRawToken(req);
   if (!token) return null;
-  return resolveAuthWallet(token);
+  return resolveAuthWallet(token.toLowerCase());
 }
 
 const DEFAULT_OPENROUTER_MODEL = "openrouter/auto";
@@ -356,7 +356,7 @@ app.get("/api/treasury", (_req, res) => {
 
 // Get user's balance
 app.get("/api/balance", async (req, res) => {
-  const wallet = req.headers["authorization"]?.split(" ")[1];
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
@@ -385,7 +385,7 @@ app.get("/api/pricing", (_req, res) => {
 
 // List user's instances
 app.get("/api/instances", async (req, res) => {
-  const wallet = req.headers["authorization"]?.split(" ")[1];
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
