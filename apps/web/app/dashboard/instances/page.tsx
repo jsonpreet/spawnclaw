@@ -418,11 +418,15 @@ export default function InstancesPage() {
                   />
                   <div className="min-w-0">
                     <div className="text-sm font-medium text-dark capitalize truncate">
-                      {instance.activator}
+                      {instance.name || instance.id.slice(0, 8)}
                     </div>
                     <div className="text-xs text-muted flex items-center gap-1.5">
-                      <span className="capitalize">{instance.channel}</span>
-                      <span>·</span>
+                      {!instance.name && (
+                        <>
+                          <span className="capitalize">{instance.channel}</span>
+                          <span>·</span>
+                        </>
+                      )}
                       <span className={getStatusLabel(instance.status)}>
                         {instance.status}
                       </span>

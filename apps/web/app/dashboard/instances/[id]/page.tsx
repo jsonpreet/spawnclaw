@@ -47,6 +47,10 @@ export default function InstanceDetails() {
     onConfirm: () => {},
   });
 
+  const [editingName, setEditingName] = useState(false);
+  const [nameValue, setNameValue] = useState("");
+  const [savingName, setSavingName] = useState(false);
+
   // Auto-refresh logs every 5 seconds
   useEffect(() => {
     if (!isConnected || !address || !params.id || !autoRefresh) return;
@@ -101,6 +105,22 @@ export default function InstanceDetails() {
       // silently fail
     } finally {
       setLoading(false);
+    }
+  };
+
+  const saveName = async () => {
+    if (!nameValue.trim() || !instance) return;
+    setSavingName(true);
+    try {
+      await apiClient.updateInstanceName(instance.id, nameValue.trim());
+      setInstance((prev) =>
+        prev ? { ...prev, name: nameValue.trim() } : null,
+      );
+      setEditingName(false);
+    } catch (err) {
+      console.error("Failed to save name:", err);
+    } finally {
+      setSavingName(false);
     }
   };
 
@@ -341,9 +361,57 @@ export default function InstanceDetails() {
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
         <div>
-          <h1 className="font-display font-bold text-2xl text-dark capitalize mb-2">
-            {instance.activator} Instance
-          </h1>
+          {editingName ? (
+            <div className="flex items-center gap-2 mb-2">
+              <input
+                type="text"
+                value={nameValue}
+                onChange={(e) => setNameValue(e.target.value)}
+                className="text-2xl font-bold border border-border rounded-lg px-3 py-1"
+                autoFocus
+              />
+              <button
+                onClick={saveName}
+                disabled={savingName}
+                className="px-3 py-1 bg-highlight text-white rounded-lg text-sm"
+              >
+                {savingName ? "..." : "Save"}
+              </button>
+              <button
+                onClick={() => setEditingName(false)}
+                className="px-3 py-1 border border-border rounded-lg text-sm"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 mb-2">
+              <h1 className="font-display font-bold text-2xl text-dark capitalize">
+                {instance.name || instance.activator} Instance
+              </h1>
+              <button
+                onClick={() => {
+                  setNameValue(instance.name || "");
+                  setEditingName(true);
+                }}
+                className="p-1 text-muted hover:text-highlight"
+              >
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                  />
+                </svg>
+              </button>
+            </div>
+          )}
           <div className="flex items-center gap-3">
             <span
               className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${getStatusBadge(instance.status)}`}
@@ -546,7 +614,6 @@ export default function InstanceDetails() {
                 </div>
               </div>
             </div>
-
           </div>
         </div>
 
@@ -789,9 +856,7 @@ export default function InstanceDetails() {
         <div id="usage" className="grid lg:grid-cols-2 gap-5">
           {/* Column 1: Usage Stats */}
           <div className="lg:col-span-1">
-            <UsageActivity
-              instance={instance}
-            />
+            <UsageActivity instance={instance} />
           </div>
 
           {/* Column 2: AI Model Selector */}

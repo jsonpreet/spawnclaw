@@ -184,6 +184,13 @@ export async function updateInstanceProvider(
   await db.update(instances).set(updates).where(eq(instances.id, id));
 }
 
+export async function updateInstanceName(id, name) {
+  await db
+    .update(instances)
+    .set({ name, updated_at: new Date() })
+    .where(eq(instances.id, id));
+}
+
 export async function insertPayment(row) {
   await db.insert(payments).values(row);
 }

@@ -31,6 +31,7 @@ export const instances = pgTable(
       .notNull()
       .references(() => users.id),
     activator: text("activator").default("general"),
+    name: text("name"),
     channel: text("channel").notNull(),
     channel_config: text("channel_config"),
     selected_models: text("selected_models").default("[]"),

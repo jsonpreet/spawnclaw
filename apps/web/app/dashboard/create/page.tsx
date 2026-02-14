@@ -151,6 +151,7 @@ export default function CreateInstanceWizard() {
   }, [isConnected, address]);
 
   const [formData, setFormData] = useState({
+    name: "",
     channel: "",
     channelConfig: {} as Record<string, string>,
     selectedModel: "",
@@ -281,6 +282,7 @@ export default function CreateInstanceWizard() {
       }
 
       const response = await apiClient.createInstance({
+        name: formData.name || undefined,
         activator: "general",
         channel: formData.channel,
         channelConfig: finalChannelConfig,
@@ -434,6 +436,22 @@ export default function CreateInstanceWizard() {
 
         {/* Step content */}
         <div className="min-h-[300px]">
+          {/* Instance Name */}
+          <div className="mb-6">
+            <label className="text-xs text-muted uppercase tracking-wider mb-2 block">
+              Instance Name (optional)
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, name: e.target.value }))
+              }
+              placeholder="My AI Agent"
+              className="w-full bg-light-gray border border-border rounded-xl px-4 py-3 text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
+            />
+          </div>
+
           {/* Step 1: AI Model */}
           {step === 1 && (
             <div>

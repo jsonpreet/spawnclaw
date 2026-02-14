@@ -30,6 +30,7 @@ function getX402Client() {
 export interface Instance {
   id: string;
   activator: string;
+  name?: string;
   channel: string;
   selectedModels: string[];
   status: string;
@@ -41,6 +42,7 @@ export interface Instance {
 }
 
 export interface CreateInstanceRequest {
+  name?: string;
   activator: string;
   channel: string;
   channelConfig: {
@@ -224,6 +226,24 @@ export class APIClient {
       status: string;
       message: string;
     }>(response, "Failed to restart OpenClaw");
+  }
+
+  async updateInstanceName(
+    id: string,
+    name: string,
+  ): Promise<{ success: boolean; name: string }> {
+    const response = await fetch(`${API_URL}/api/instances/${id}/name`, {
+      method: "PATCH",
+      headers: {
+        ...this.getHeaders(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name }),
+    });
+    return this.handleResponse<{ success: boolean; name: string }>(
+      response,
+      "Failed to update instance name",
+    );
   }
 
   async deleteInstance(
