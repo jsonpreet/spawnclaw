@@ -1574,7 +1574,12 @@ app.post("/api/instances/:id/model", async (req, res) => {
     if (!provider)
       return res.status(400).json({ error: "Provider not available" });
 
-    const data = await provider.changeModel(instance.id, model);
+    // Add openrouter/ prefix if not present (OpenRouter format)
+    const modelId = model.startsWith("openrouter/")
+      ? model
+      : `openrouter/${model}`;
+
+    const data = await provider.changeModel(instance.id, modelId);
     res.json(data);
   } catch (error) {
     console.error("Model change error:", error.message);
@@ -1820,7 +1825,19 @@ app.get("/api/instances/:id/whatsapp/status", async (req, res) => {
     if (!instance) return res.status(404).json({ error: "Instance not found" });
 
     const provider = computePool.getProvider(instance.provider_id);
-    const data = await provider.getWhatsAppStatus(instance.id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    console.log("[Model Change] Received model:", model);
+
+    // Add openrouter/ prefix if not present (OpenRouter format)
+    const modelId = model.startsWith("openrouter/")
+      ? model
+      : `openrouter/${model}`;
+    console.log("[Model Change] Sending model to provider:", modelId);
+
+    const data = await provider.changeModel(instance.id, modelId);
+    console.log("[Model Change] Provider response:", data);
     res.json(data);
   } catch (error) {
     res.status(500).json({ error: error.message });

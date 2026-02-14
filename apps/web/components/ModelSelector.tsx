@@ -20,92 +20,6 @@ interface ModelSelectorProps {
   onModelChanged?: () => void;
 }
 
-const POPULAR_MODELS = [
-  {
-    id: "minimax/minimax-m2.5",
-    name: "Minimax M2.5",
-    provider: "Minimax",
-    description: "Best for coding, cheaper than Opus",
-  },
-  {
-    id: "z-ai/glm-5",
-    name: "GLM-5",
-    provider: "Z-AI",
-    description: "Latest GLM model",
-  },
-  {
-    id: "qwen/qwen3-max-thinking",
-    name: "Qwen3 Max Thinking",
-    provider: "Qwen",
-    description: "Advanced reasoning",
-  },
-  {
-    id: "anthropic/claude-opus-4.6",
-    name: "Claude Opus 4.6",
-    provider: "Anthropic",
-    description: "Best for coding, premium",
-  },
-  {
-    id: "stepfun/step-3.5-flash:free",
-    name: "Step 3.5 Flash",
-    provider: "StepFun",
-    description: "Free tier available",
-  },
-  {
-    id: "moonshotai/kimi-k2.5",
-    name: "Kimi K2.5",
-    provider: "Moonshot",
-    description: "Latest Kimi model",
-  },
-  {
-    id: "minimax/minimax-m2-her",
-    name: "Minimax M2 HER",
-    provider: "Minimax",
-    description: "Human-like reasoning",
-  },
-  {
-    id: "z-ai/glm-4.7-flash",
-    name: "GLM-4.7 Flash",
-    provider: "Z-AI",
-    description: "Fast and efficient",
-  },
-  {
-    id: "openai/gpt-5.2-codex",
-    name: "GPT-5.2 Codex",
-    provider: "OpenAI",
-    description: "Programming focused",
-  },
-  {
-    id: "minimax/minimax-m2.1",
-    name: "Minimax M2.1",
-    provider: "Minimax",
-    description: "Programming optimized",
-  },
-  {
-    id: "z-ai/glm-4.7",
-    name: "GLM-4.7",
-    provider: "Z-AI",
-    description: "Programming optimized",
-  },
-  {
-    id: "google/gemini-3-flash-preview",
-    name: "Gemini 3 Flash Preview",
-    provider: "Google",
-    description: "Latest flash preview",
-  },
-  {
-    id: "openai/gpt-5.2-chat",
-    name: "GPT-5.2 Chat",
-    provider: "OpenAI",
-    description: "Chat optimized",
-  },
-  {
-    id: "openai/gpt-5.2",
-    name: "GPT-5.2",
-    provider: "OpenAI",
-    description: "Latest GPT model",
-  },
-];
 
 const AVAILABLE_MODELS: ModelInfo[] = [
   // Newest models
@@ -214,7 +128,7 @@ const AVAILABLE_MODELS: ModelInfo[] = [
     isPopular: false,
   },
   {
-    id: "openai/gpt-5.2",
+    id: "openrouter/openai/gpt-5.2",
     name: "GPT-5.2",
     provider: "OpenAI",
     description: "Latest GPT model",
@@ -223,7 +137,7 @@ const AVAILABLE_MODELS: ModelInfo[] = [
   },
   // Popular models
   {
-    id: "deepseek/deepseek-v3.2",
+    id: "openrouter/deepseek/deepseek-v3.2",
     name: "DeepSeek V3.2",
     provider: "DeepSeek",
     description: "Popular choice",
@@ -231,7 +145,7 @@ const AVAILABLE_MODELS: ModelInfo[] = [
     isPopular: true,
   },
   {
-    id: "anthropic/claude-sonnet-4.5",
+    id: "openrouter/anthropic/claude-sonnet-4.5",
     name: "Claude Sonnet 4.5",
     provider: "Anthropic",
     description: "Balanced performance",
@@ -263,7 +177,7 @@ const AVAILABLE_MODELS: ModelInfo[] = [
     isPopular: true,
   },
   {
-    id: "anthropic/claude-haiku-4.5",
+    id: "openrouter/anthropic/claude-haiku-4.5",
     name: "Claude Haiku 4.5",
     provider: "Anthropic",
     description: "Fast and affordable",
@@ -271,7 +185,7 @@ const AVAILABLE_MODELS: ModelInfo[] = [
     isPopular: true,
   },
   {
-    id: "openai/gpt-4o-mini",
+    id: "openrouter/openai/gpt-4o-mini",
     name: "GPT-4o Mini",
     provider: "OpenAI",
     description: "Mini but powerful",
