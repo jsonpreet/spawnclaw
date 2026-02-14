@@ -708,7 +708,8 @@ app.post("/api/instances/create", async (req, res) => {
     // Provision a per-user OpenRouter key with monthly spending limit
     let provisionedKeyData = null;
     const provisioningKey = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
-    let openrouterApiKeyForInstance = process.env.OPENROUTER_API_KEY;
+    let openrouterApiKeyForInstance =
+      settingsCache.get("OPENROUTER_API_KEY") || process.env.OPENROUTER_API_KEY;
 
     if (provisioningKey) {
       try {
@@ -2161,7 +2162,8 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
 
     let provisionedKeyData = null;
     const provisioningKey = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
-    let openrouterApiKeyForInstance = process.env.OPENROUTER_API_KEY;
+    let openrouterApiKeyForInstance =
+      settingsCache.get("OPENROUTER_API_KEY") || process.env.OPENROUTER_API_KEY;
 
     if (provisioningKey) {
       try {

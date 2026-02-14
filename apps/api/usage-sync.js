@@ -17,7 +17,16 @@ let syncInterval = null;
  */
 export async function syncUsage() {
   const provisioningKey = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
-  if (!provisioningKey) return;
+  const apiKey = settingsCache.get("OPENROUTER_API_KEY");
+
+  if (!provisioningKey) {
+    if (apiKey) {
+      console.log(
+        "[UsageSync] OPENROUTER_PROVISIONING_KEY not set. Usage sync disabled. Set it to enable per-instance usage tracking.",
+      );
+    }
+    return;
+  }
 
   try {
     const activeKeys = await getActiveOpenRouterKeys();
