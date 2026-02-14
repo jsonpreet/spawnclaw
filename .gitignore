@@ -81,3 +81,4 @@ apps/**/pnpm-lock.yaml
 /frontend/node_modules
 /spawn-agent/node_modules
 openclaw-check
+openclaw-check
