@@ -45,9 +45,11 @@ export default function UsageActivity({
       setUsage(data);
     } catch (err) {
       console.error("Failed to load usage:", err);
-      setError(
-        err instanceof Error ? err.message : "Failed to load usage data",
-      );
+      // Don't show error for new instances without API key yet
+      const errMsg = err instanceof Error ? err.message : "";
+      if (!errMsg.includes("No API key")) {
+        setError("Failed to load usage data");
+      }
     } finally {
       setLoading(false);
     }
