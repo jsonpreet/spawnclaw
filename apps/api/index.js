@@ -151,7 +151,7 @@ if (process.env.X402_ENABLED === "true") {
 // Admin wallets (comma-separated wallet addresses)
 const ADMIN_WALLETS = (process.env.ADMIN_WALLETS || "")
   .split(",")
-  .map((s) => s.trim())
+  .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
 
 // Legacy admin secret fallback
