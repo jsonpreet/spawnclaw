@@ -205,6 +205,7 @@ app.post("/spawn", authenticate, async (req, res) => {
       // Add DNS servers to fix network connectivity issues on some VPS providers
       // Enable unlimited swap to prevent OOM kills on tight memory (1GB VPS)
       const dockerCmd = `docker run -d --name ${safeInstanceId} \
+        --restart unless-stopped \
         --memory=${safeMemory} --memory-swap=-1 --cpus=${safeCpus} \
         --dns 8.8.8.8 --dns 8.8.4.4 \
         -p ${assignedPort}:${assignedPort} \
