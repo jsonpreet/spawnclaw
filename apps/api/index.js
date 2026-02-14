@@ -2416,17 +2416,18 @@ app.post(
         );
       }
       await updateInstanceStatus(id, "stopped");
-res.json({
-      instanceId: id,
-      status: "running",
-      restartedAt: new Date().toISOString(),
-      message: "Instance restarted successfully.",
-    });
-  } catch (error) {
-    console.error("Instance restart error:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
+      res.json({
+        instanceId: id,
+        status: "running",
+        restartedAt: new Date().toISOString(),
+        message: "Instance restarted successfully.",
+      });
+    } catch (error) {
+      console.error("Instance restart error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  },
+);
 
 // Restart OpenClaw inside container (not the container itself)
 app.post("/api/instances/:id/restart-openclaw", async (req, res) => {
@@ -2456,12 +2457,6 @@ app.post("/api/instances/:id/restart-openclaw", async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-    } catch (error) {
-      console.error("Admin stop instance failed:", error.message);
-      res.status(500).json({ error: error.message });
-    }
-  },
-);
 
 // --- Admin: Providers ---
 
