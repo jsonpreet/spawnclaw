@@ -8,7 +8,6 @@ import { useParams } from "next/navigation";
 import ChannelSettings from "@/components/ChannelSettings";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import UsageActivity from "@/components/UsageActivity";
-import ConfigEditor from "@/components/ConfigEditor";
 import ModelSelector from "@/components/ModelSelector";
 import TelegramConfig from "@/components/TelegramConfig";
 import SkillsManager from "@/components/SkillsManager";
@@ -31,6 +30,13 @@ export default function InstanceDetails() {
   const [cronStatus, setCronStatus] = useState<any>(null);
   const [cronLoading, setCronLoading] = useState(false);
   const [cronError, setCronError] = useState<string | null>(null);
+
+  // Heartbeat state
+  const [heartbeat, setHeartbeat] = useState<{
+    alive: boolean;
+    status: string;
+  } | null>(null);
+  const [heartbeatLoading, setHeartbeatLoading] = useState(false);
 
   const [confirmDialog, setConfirmDialog] = useState<{
     open: boolean;
@@ -115,6 +121,15 @@ export default function InstanceDetails() {
       try {
         setStatusLoading(true);
         apiClient.setToken(address!);
+
+        // Check heartbeat for real-time container status
+        try {
+          const hb = await apiClient.getInstanceHeartbeat(params.id as string);
+          setHeartbeat(hb);
+        } catch {
+          setHeartbeat(null);
+        }
+
         const statusData = await apiClient.getInstanceStatus(
           params.id as string,
         );
@@ -249,6 +264,23 @@ export default function InstanceDetails() {
     }
   };
 
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case "running":
+        return "Running";
+      case "stopped":
+        return "Stopped";
+      case "pending":
+        return "Waiting for Spawnclaw installation...";
+      case "initializing":
+        return "Waiting for Spawnclaw installation...";
+      case "error":
+        return "Error";
+      default:
+        return status;
+    }
+  };
+
   if (!isConnected) return null;
 
   if (loading) {
@@ -313,7 +345,7 @@ export default function InstanceDetails() {
             <span
               className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${getStatusBadge(instance.status)}`}
             >
-              {instance.status}
+              {getStatusLabel(instance.status)}
             </span>
             {statusLoading && (
               <span className="text-xs text-muted flex items-center gap-1.5">
@@ -321,6 +353,22 @@ export default function InstanceDetails() {
                 Checking...
               </span>
             )}
+            {instance.status === "pending" ||
+            instance.status === "initializing" ? (
+              heartbeat === null ? (
+                <span className="text-xs text-amber-600">
+                  Container not ready yet
+                </span>
+              ) : heartbeat.alive ? (
+                <span className="text-xs text-emerald-600">
+                  Container responding
+                </span>
+              ) : (
+                <span className="text-xs text-amber-600">
+                  Container starting...
+                </span>
+              )
+            ) : null}
           </div>
         </div>
       </div>
@@ -926,81 +974,6 @@ export default function InstanceDetails() {
                   <p className="text-xs text-amber-700">
                     After enabling or disabling skills, you must restart the
                     instance for changes to take effect.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Row 5: Config File Editor */}
-        <div id="config" className="grid lg:grid-cols-3 gap-5">
-          {/* Column 1: Config Info */}
-          <div className="lg:col-span-2">
-            <ConfigEditor
-              instanceId={instance.id}
-              instanceStatus={instance.status}
-            />
-          </div>
-          {/* Column 2: Config Directory Browser */}
-          <div className="lg:col-span-1">
-            <div className="card h-full">
-              <h2 className="font-display font-bold text-base text-dark mb-4">
-                Configuration Guide
-              </h2>
-              <div className="space-y-4 text-sm text-muted">
-                <div className="bg-light-gray rounded-xl p-4">
-                  <h3 className="font-bold text-dark mb-2">Important Files</h3>
-                  <ul className="space-y-2">
-                    <li className="flex items-start gap-2">
-                      <code className="bg-white px-2 py-0.5 rounded text-xs shrink-0">
-                        openclaw.json
-                      </code>
-                      <span>
-                        Main configuration file. Contains model settings,
-                        channel configs, and tool options.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <code className="bg-white px-2 py-0.5 rounded text-xs shrink-0">
-                        workspace/IDENTITY.md
-                      </code>
-                      <span>
-                        Bot identity and personality. Define how your bot
-                        introduces itself.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <code className="bg-white px-2 py-0.5 rounded text-xs shrink-0">
-                        workspace/SKILL.md
-                      </code>
-                      <span>
-                        Bot skills and capabilities. Define what your bot can
-                        do.
-                      </span>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-                  <h3 className="font-bold text-amber-800 mb-2">Quick Tips</h3>
-                  <ul className="space-y-1 text-amber-700">
-                    <li>
-                      • Web search is disabled by default (prevents spam links)
-                    </li>
-                    <li>
-                      • Edit IDENTITY.md to change how your bot introduces
-                      itself
-                    </li>
-                    <li>• Changes take effect after restarting the instance</li>
-                    <li>• Always backup configs before making major changes</li>
-                  </ul>
-                </div>
-
-                <div className="text-xs text-gray-400">
-                  <p>
-                    Note: Configuration files are stored in the container at{" "}
-                    <code>~/.openclaw/</code>
                   </p>
                 </div>
               </div>

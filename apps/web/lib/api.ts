@@ -230,12 +230,25 @@ export class APIClient {
       method: "POST",
       headers: this.getHeaders(),
     });
-
     return this.handleResponse<{
       instanceId: string;
       status: string;
       lastChecked: string;
     }>(response, "Failed to fetch instance status");
+  }
+
+  async getInstanceHeartbeat(
+    id: string,
+  ): Promise<{ alive: boolean; status: string; containerId?: string }> {
+    const response = await fetch(`${API_URL}/api/instances/${id}/heartbeat`, {
+      method: "POST",
+      headers: this.getHeaders(),
+    });
+    return this.handleResponse<{
+      alive: boolean;
+      status: string;
+      containerId?: string;
+    }>(response, "Failed to fetch heartbeat");
   }
 
   // Instance logs

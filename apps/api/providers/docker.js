@@ -198,6 +198,28 @@ export class DockerProvider extends ComputeProviderInterface {
   }
 
   /**
+   * Ping/check if instance container is running
+   */
+  async ping(instanceId) {
+    try {
+      const result = await this.apiCall("GET", `/status/${instanceId}`);
+      return {
+        alive: result.status === "running",
+        status: result.status || "unknown",
+        containerId: result.containerId,
+        timestamp: new Date().toISOString(),
+      };
+    } catch (error) {
+      return {
+        alive: false,
+        status: "error",
+        error: error.message,
+        timestamp: new Date().toISOString(),
+      };
+    }
+  }
+
+  /**
    * Get available capacity
    */
   async capacity() {

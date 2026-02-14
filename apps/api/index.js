@@ -1093,6 +1093,26 @@ app.post("/api/instances/:id/status", async (req, res) => {
   }
 });
 
+app.post("/api/instances/:id/heartbeat", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1];
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(wallet);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const heartbeatData = await provider.ping(instance.id);
+    res.json(heartbeatData);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.get("/api/instances/:id/logs", async (req, res) => {
   const wallet = req.headers["authorization"]?.split(" ")[1];
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
@@ -1497,7 +1517,7 @@ app.get("/api/instances/:id/workspace/zip", async (req, res) => {
     const dirPath = req.query.path || "workspace";
 
     // Call spawn-agent to get zip
-    const baseUrl = provider.getBaseUrl();
+    const baseUrl = provider.url;
     const apiKey = process.env.SPAWN_AGENT_API_KEY;
 
     const response = await fetch(
