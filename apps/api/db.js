@@ -80,6 +80,7 @@ export async function getInstancesByUserId(userId) {
     .select({
       id: instances.id,
       activator: instances.activator,
+      name: instances.name,
       channel: instances.channel,
       selected_models: instances.selected_models,
       gateway_endpoint: instances.gateway_endpoint,

@@ -354,115 +354,19 @@ app.get("/api/treasury", (_req, res) => {
   });
 });
 
-// Update instance name
-app.patch("/api/instances/:id/name", async (req, res) => {
-  const userId = await resolveWallet(req);
-  const { id } = req.params;
-  const { name } = req.body;
-  if (!userId) return res.status(401).json({ error: "Unauthorized" });
-
-  try {
-    const user = await getUserByWalletOrId(userId);
-    if (!user) return res.status(404).json({ error: "User not found" });
-
-    const instance = await getInstanceByIdAndUser(id, user.id);
-    if (!instance) return res.status(404).json({ error: "Instance not found" });
-
-    await updateInstanceName(id, name);
-    res.json({ success: true, name });
-  } catch (error) {
-    console.error("Update name error:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.delete("/api/instances/:id", async (req, res) => {
-  const userId = await resolveWallet(req);
-  const { id } = req.params;
-  if (!userId) return res.status(401).json({ error: "Unauthorized" });
-
-  try {
-    const user = await getUserByWalletOrId(userId);
-    if (!user) return res.status(404).json({ error: "User not found" });
-
-    const instance = await getInstanceByIdAndUser(id, user.id);
-    if (!instance) return res.status(404).json({ error: "Instance not found" });
-
-    const providerId = instance.provider_id || "docker-default";
-    computePool.trackInstance(id, providerId);
-
-    // Try to stop/remove container first
-    try {
-      await computePool.stop(id);
-    } catch (stopErr) {
-      console.warn(
-        "Stop failed during delete (may already be gone):",
-        stopErr.message,
-      );
-    }
-
-    // Delete from DB
-    await deleteInstance(id);
-
-    // Revoke OpenRouter key
-    try {
-      const orKey = await getOpenRouterKeyByInstance(id);
-      if (orKey && orKey.status === "active") {
-        await openrouterKeysService.deleteKey(orKey.key_hash);
-        await updateOpenRouterKeyStatus(orKey.id, "revoked");
-      }
-    } catch (keyErr) {
-      console.warn(
-        "OpenRouter key revocation failed during delete:",
-        keyErr.message,
-      );
-    }
-
-    res.json({ deleted: true, instanceId: id });
-  } catch (error) {
-    console.error("Delete instance failed:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.post("/api/instances/:id/status", async (req, res) => {
+// List user's instances
+app.get("/api/instances", async (req, res) => {
   const wallet = req.headers["authorization"]?.split(" ")[1];
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
-    const user = await ensureUserByWallet(wallet);
-    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
-    if (!instance) return res.status(404).json({ error: "Instance not found" });
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
 
-    const provider = computePool.getProvider(instance.provider_id);
-    if (!provider)
-      return res.status(400).json({ error: "Provider not available" });
-
-    const statusData = await provider.status(instance.id);
-    await updateInstanceStatus(instance.id, statusData.status);
-
-    res.json(statusData);
+    const instances = await getInstancesByUserId(user.id);
+    res.json(instances);
   } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.post("/api/instances/:id/heartbeat", async (req, res) => {
-  const wallet = req.headers["authorization"]?.split(" ")[1];
-  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
-
-  try {
-    const user = await ensureUserByWallet(wallet);
-    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
-    if (!instance) return res.status(404).json({ error: "Instance not found" });
-
-    const provider = computePool.getProvider(instance.provider_id);
-    if (!provider)
-      return res.status(400).json({ error: "Provider not available" });
-
-    const heartbeatData = await provider.ping(instance.id);
-    res.json(heartbeatData);
-  } catch (error) {
+    console.error("List instances error:", error.message);
     res.status(500).json({ error: error.message });
   }
 });
