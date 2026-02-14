@@ -1,36 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ConnectWallet } from "./ConnectWallet";
 
 export function Navbar() {
-  const [tokenPrice, setTokenPrice] = useState<string | null>("$1000");
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
-
-  useEffect(() => {
-    async function fetchPrice() {
-      try {
-        const res = await fetch(`${API_URL}/api/pricing`);
-        if (res.ok) {
-          const data = await res.json();
-          const price =
-            data.chains.base?.tokenPriceUsd ||
-            data.chains.solana?.tokenPriceUsd;
-          if (price) {
-            setTokenPrice(`$${price.toFixed(6)}`);
-          }
-        }
-      } catch (err) {
-        console.error("Failed to fetch token price:", err);
-      }
-    }
-
-    fetchPrice();
-    const interval = setInterval(fetchPrice, 60000);
-    return () => clearInterval(interval);
-  }, [API_URL]);
-
   return (
     <nav className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -81,15 +54,6 @@ export function Navbar() {
             </Link>
           </div>
           <div className="flex items-center gap-4">
-            {tokenPrice && (
-              <div className="hidden lg:flex items-center gap-2 px-4 py-2 rounded-full bg-light-gray border border-border">
-                <span className="w-2 h-2 rounded-full bg-brand-green animate-pulse" />
-                <span className="text-sm font-bold text-muted">USDC</span>
-                <span className="text-sm font-bold text-highlight">
-                  {tokenPrice}
-                </span>
-              </div>
-            )}
             <ConnectWallet />
           </div>
         </div>

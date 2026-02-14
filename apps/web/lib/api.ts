@@ -422,11 +422,27 @@ export class APIClient {
   }
 
   async purchaseCredits(packageId: string, couponCode?: string): Promise<any> {
-    const response = await fetch(`${API_URL}/api/credits/purchase`, {
+    let response = await fetch(`${API_URL}/api/credits/purchase`, {
       method: "POST",
-      headers: this.getHeaders(),
+      headers: {
+        ...this.getHeaders(),
+        "x-original-method": "POST",
+      },
       body: JSON.stringify({ packageId, couponCode }),
     });
+
+    if (response.status === 402) {
+      const x402 = getX402Client();
+      if (x402) {
+        response = await x402.handlePaymentRequired(response);
+      } else {
+        const paymentReq = await response.json();
+        throw new Error(
+          `Payment required: ${paymentReq.price} USDC. Please connect your wallet to pay.`,
+        );
+      }
+    }
+
     return this.handleResponse<any>(response, "Purchase failed");
   }
 
@@ -451,6 +467,11 @@ export class APIClient {
   async getPricing(): Promise<any> {
     const response = await fetch(`${API_URL}/api/pricing`);
     return this.handleResponse<any>(response, "Failed to fetch pricing");
+  }
+
+  async getX402Status(): Promise<{ enabled: boolean; message?: string }> {
+    const response = await fetch(`${API_URL}/api/x402/status`);
+    return this.handleResponse<any>(response, "Failed to fetch x402 status");
   }
 
   async getBilling(): Promise<any[]> {

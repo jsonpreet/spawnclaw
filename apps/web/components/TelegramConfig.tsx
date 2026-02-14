@@ -51,9 +51,9 @@ export default function TelegramConfig({
       setLoading(true);
       setError(null);
       const data = await apiClient.getTelegramConfig(instanceId);
-      setConfig(data);
-      setDmPolicy(data.dmPolicy || "pairing");
-      setGroupPolicy(data.groupPolicy || "allowlist");
+      setConfig(data as TelegramConfigData);
+      setDmPolicy((data.dmPolicy as "open" | "pairing") || "pairing");
+      setGroupPolicy((data.groupPolicy as "open" | "allowlist") || "allowlist");
       setAllowFrom(data.allowFrom?.join(", ") || "");
     } catch (err) {
       console.error("Failed to load Telegram config:", err);

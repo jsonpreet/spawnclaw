@@ -1,23 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useWallet } from "@/components/WalletProvider";
 import { apiClient, Instance } from "@/lib/api";
 import Link from "next/link";
-import { createPublicClient, http, formatUnits, erc20Abi } from "viem";
-import { base } from "viem/chains";
-
-const TOKEN_ADDRESS = "0xE9339C6961DbaF6e9C538B77F50663908A83CB07" as const;
-const TOKEN_DECIMALS = 18;
 
 export default function HubPage() {
   const { address, isConnected } = useWallet();
   const [loading, setLoading] = useState(true);
-
-  // Token state
-  const [tokenBalance, setTokenBalance] = useState<string | null>(null);
-  const [tokenPriceUsd, setTokenPriceUsd] = useState<number | null>(null);
-  const [instanceCostUsd, setInstanceCostUsd] = useState<number>(15);
 
   // Platform state
   const [balanceUsd, setBalanceUsd] = useState<number | null>(null);
@@ -29,22 +19,6 @@ export default function HubPage() {
   } | null>(null);
   const [billing, setBilling] = useState<any[]>([]);
 
-  const loadTokenBalance = useCallback(async () => {
-    if (!address) return;
-    try {
-      const client = createPublicClient({ chain: base, transport: http() });
-      const bal = await client.readContract({
-        address: TOKEN_ADDRESS,
-        abi: erc20Abi,
-        functionName: "balanceOf",
-        args: [address as `0x${string}`],
-      });
-      setTokenBalance(formatUnits(bal, TOKEN_DECIMALS));
-    } catch {
-      setTokenBalance("0");
-    }
-  }, [address]);
-
   useEffect(() => {
     if (!isConnected || !address) return;
     apiClient.setToken(address);
@@ -52,12 +26,6 @@ export default function HubPage() {
     const loadAll = async () => {
       setLoading(true);
       await Promise.allSettled([
-        loadTokenBalance(),
-        apiClient.getPricing().then((d) => {
-          if (d.chains?.base?.tokenPriceUsd)
-            setTokenPriceUsd(d.chains.base.tokenPriceUsd);
-          if (d.instanceCostUsd) setInstanceCostUsd(d.instanceCostUsd);
-        }),
         apiClient.getBalance().then((d) => {
           setBalanceUsd(d.balance);
           setAvailableInstances(d.packages);
@@ -73,12 +41,10 @@ export default function HubPage() {
       setLoading(false);
     };
     loadAll();
-  }, [isConnected, address, loadTokenBalance]);
+  }, [isConnected, address]);
 
   if (!isConnected) return null;
 
-  const tokenBalanceNum = tokenBalance ? parseFloat(tokenBalance) : 0;
-  const tokenUsdValue = tokenPriceUsd ? tokenBalanceNum * tokenPriceUsd : 0;
   const running = instances.filter((i) => i.status === "running").length;
   const stopped = instances.filter((i) => i.status === "stopped").length;
   const pending = instances.filter(
@@ -109,20 +75,7 @@ export default function HubPage() {
       </div>
 
       {/* Top metrics row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        <div className="bg-white border border-border rounded-xl p-4">
-          <div className="text-xs text-muted uppercase tracking-wider mb-1">
-            Token Balance
-          </div>
-          <div className="text-xl font-bold text-dark">
-            {tokenBalanceNum.toLocaleString(undefined, {
-              maximumFractionDigits: 0,
-            })}
-          </div>
-          <div className="text-xs text-muted mt-0.5">
-            ~${tokenUsdValue.toFixed(2)} USD
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
         <div className="bg-white border border-border rounded-xl p-4">
           <div className="text-xs text-muted uppercase tracking-wider mb-1">
             Platform Balance
@@ -460,60 +413,20 @@ export default function HubPage() {
             )}
           </div>
 
-          {/* Token card */}
+          {/* Deposit section */}
           <div className="bg-white border border-border rounded-xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display font-semibold text-base text-dark">
-                USDC Token
-              </h2>
-              {tokenPriceUsd && (
-                <span className="text-xs text-muted bg-light-gray px-2 py-1 rounded-md">
-                  ${tokenPriceUsd.toFixed(6)}/token
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              <div className="bg-light-gray rounded-lg p-3">
-                <div className="text-xs text-muted mb-1">Wallet Balance</div>
-                <div className="text-lg font-bold text-dark">
-                  {tokenBalanceNum.toLocaleString(undefined, {
-                    maximumFractionDigits: 2,
-                  })}
-                </div>
-                <div className="text-xs text-muted">
-                  ~${tokenUsdValue.toFixed(2)} USD
-                </div>
-              </div>
-              <div className="bg-light-gray rounded-lg p-3">
-                <div className="text-xs text-muted mb-1">Instance Cost</div>
-                <div className="text-lg font-bold text-dark">
-                  ${instanceCostUsd}
-                </div>
-                <div className="text-xs text-muted">
-                  {tokenPriceUsd
-                    ? `~${(instanceCostUsd / tokenPriceUsd).toLocaleString(undefined, { maximumFractionDigits: 0 })} tokens`
-                    : ""}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex gap-2">
-              <Link
-                href="/dashboard/deposit"
-                className="flex-1 py-2 px-4 bg-highlight hover:bg-highlight-hover text-white rounded-full text-sm font-bold text-center transition-colors"
-              >
-                Deposit Tokens
-              </Link>
-              <a
-                href="https://clanker.world/clanker/0xE9339C6961DbaF6e9C538B77F50663908A83CB07"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex-1 py-2 px-4 border-2 border-highlight text-highlight rounded-full text-sm font-bold text-center hover:bg-highlight hover:text-white transition-colors"
-              >
-                Buy USDC
-              </a>
-            </div>
+            <h2 className="font-display font-semibold text-base text-dark mb-4">
+              Add Funds
+            </h2>
+            <p className="text-sm text-muted mb-4">
+              Add USDC to your account to create agent instances.
+            </p>
+            <Link
+              href="/dashboard/deposit"
+              className="block w-full py-3 px-4 bg-highlight hover:bg-highlight-hover text-white rounded-full text-sm font-bold text-center transition-colors"
+            >
+              Deposit USDC
+            </Link>
           </div>
         </div>
       </div>

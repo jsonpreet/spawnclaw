@@ -11,14 +11,7 @@ import { base } from "viem/chains";
 const TOKEN_ADDRESS = "0xE9339C6961DbaF6e9C538B77F50663908A83CB07" as const;
 const TOKEN_DECIMALS = 18;
 
-const BUY_LINKS = [
-  {
-    name: "Clanker",
-    href: "https://clanker.world/clanker/0xE9339C6961DbaF6e9C538B77F50663908A83CB07",
-  },
-  { name: "pump.fun", href: "https://pump.fun" },
-  { name: "Bags", href: "https://bags.fun" },
-];
+const BUY_LINKS: { name: string; href: string }[] = [];
 
 const navItems = [
   {
