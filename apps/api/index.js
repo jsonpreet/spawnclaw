@@ -356,7 +356,7 @@ app.get("/api/treasury", (_req, res) => {
 
 // Get user's balance
 app.get("/api/balance", async (req, res) => {
-  const wallet = req.headers["authorization"]?.split(" ")[1];
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
@@ -385,7 +385,23 @@ app.get("/api/pricing", (_req, res) => {
 
 // List user's instances
 app.get("/api/instances", async (req, res) => {
-  const wallet = req.headers["authorization"]?.split(" ")[1];
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instances = await getInstancesByUserId(user.id);
+    res.json(instances);
+  } catch (error) {
+    console.error("List instances error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get("/api/instances/:id/logs", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
@@ -834,6 +850,53 @@ app.get("/api/instances/:id/workspace/zip", async (req, res) => {
     res.send(Buffer.from(buffer));
   } catch (error) {
     console.error("Download workspace zip error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get instance status
+app.post("/api/instances/:id/status", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const statusData = await provider.status(instance.id);
+    res.json({
+      instanceId: instance.id,
+      status: statusData.status,
+      lastChecked: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("Instance status error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Heartbeat - ping container
+app.post("/api/instances/:id/heartbeat", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(wallet);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const heartbeatData = await provider.ping(instance.id);
+    res.json(heartbeatData);
+  } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });

@@ -54,6 +54,9 @@ export function toCamel(obj) {
 }
 
 export async function getUserByWalletOrId(walletOrId) {
+  // Normalize to lowercase for wallet address lookup
+  const normalizedWallet = walletOrId?.toLowerCase();
+
   // UUID format check — avoid Postgres cast error when walletOrId is a hex wallet address
   const isUuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -70,7 +73,7 @@ export async function getUserByWalletOrId(walletOrId) {
   const byWallet = await db
     .select()
     .from(users)
-    .where(eq(users.wallet_address, walletOrId))
+    .where(sql`lower(${users.wallet_address}) = ${normalizedWallet}`)
     .limit(1);
   return byWallet[0] ?? null;
 }
