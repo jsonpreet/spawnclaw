@@ -374,6 +374,15 @@ app.get("/api/balance", async (req, res) => {
   }
 });
 
+// Get pricing info
+app.get("/api/pricing", (_req, res) => {
+  const instanceCostUsd = settingsCache.getNumber("INSTANCE_COST_USD") || 15;
+  res.json({
+    instanceCostUsd,
+    chains: {},
+  });
+});
+
 // List user's instances
 app.get("/api/instances", async (req, res) => {
   const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
@@ -410,6 +419,7 @@ app.get("/api/instances/:id", async (req, res) => {
   }
 });
 
+// Get instance logs
 app.get("/api/instances/:id/logs", async (req, res) => {
   const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
@@ -418,20 +428,6 @@ app.get("/api/instances/:id/logs", async (req, res) => {
     const user = await getUserByWalletOrId(wallet);
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    const instances = await getInstancesByUserId(user.id);
-    res.json(instances);
-  } catch (error) {
-    console.error("List instances error:", error.message);
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.get("/api/instances/:id/logs", async (req, res) => {
-  const wallet = req.headers["authorization"]?.split(" ")[1];
-  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
-
-  try {
-    const user = await ensureUserByWallet(wallet);
     const instance = await getInstanceByIdAndUser(req.params.id, user.id);
     if (!instance) return res.status(404).json({ error: "Instance not found" });
 
@@ -1876,6 +1872,37 @@ app.post(
     }
   },
 );
+
+// Restart container
+app.post("/api/instances/:id/restart", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const result = await provider.restart(instance.id);
+    await updateInstanceStatus(req.params.id, "running");
+
+    res.json({
+      instanceId: req.params.id,
+      status: "running",
+      restartedAt: new Date().toISOString(),
+      result,
+    });
+  } catch (error) {
+    console.error("Instance restart error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
 
 // Restart OpenClaw inside container (not the container itself)
 app.post("/api/instances/:id/restart-openclaw", async (req, res) => {
