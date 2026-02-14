@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { apiClient } from "@/lib/api";
 import ConfirmDialog from "./ConfirmDialog";
+import { Instance } from "@spawnclaw/lib";
 
 interface UsageData {
   instanceId: string;
@@ -18,13 +19,11 @@ interface UsageData {
 }
 
 interface UsageActivityProps {
-  instanceId: string;
-  instanceStatus: string;
+  instance: Instance;
 }
 
 export default function UsageActivity({
-  instanceId,
-  instanceStatus,
+  instance,
 }: UsageActivityProps) {
   const [usage, setUsage] = useState<UsageData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -35,8 +34,12 @@ export default function UsageActivity({
   const [allocateSuccess, setAllocateSuccess] = useState<string | null>(null);
   const [allocateError, setAllocateError] = useState<string | null>(null);
 
+  const instanceId = instance.id;
+  const instanceStatus = instance.status;   
   const isRunning = instanceStatus === "running";
-
+  const model = instance.selectedModels && instance.selectedModels.length > 0
+    ? instance.selectedModels[0]
+    : undefined;
   const loadUsage = async () => {
     try {
       setLoading(true);
@@ -54,7 +57,6 @@ export default function UsageActivity({
       setLoading(false);
     }
   };
-
   useEffect(() => {
     if (isRunning) {
       loadUsage();
@@ -63,6 +65,7 @@ export default function UsageActivity({
       return () => clearInterval(interval);
     }
   }, [instanceId, instanceStatus]);
+
 
   const handleAllocate = async () => {
     const credits = parseInt(creditsToAllocate);
@@ -194,10 +197,16 @@ export default function UsageActivity({
         <div className="space-y-6">
           {/* Key Info Section */}
           <div className="bg-light-gray rounded-xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
+            {/* <div className="flex items-center justify-between">
               <span className="text-sm text-muted">Key Name</span>
               <span className="text-sm font-medium text-dark">
                 {usage.keyName}
+              </span>
+            </div> */}
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted">Model</span>
+              <span className="text-sm font-medium text-dark">
+                {model}
               </span>
             </div>
             <div className="flex items-center justify-between">

@@ -22,6 +22,7 @@ import {
   insertInstance,
   insertInstanceChannels,
   updateInstanceStatus,
+  updateInstanceModels,
   deleteInstance,
   updateInstanceProvider,
   insertPayment,
@@ -1579,6 +1580,9 @@ app.post("/api/instances/:id/model", async (req, res) => {
       ? model
       : `openrouter/${model}`;
 
+    // Save model to database so it persists across restarts
+    await updateInstanceModels(instance.id, [modelId]);
+
     const data = await provider.changeModel(instance.id, modelId);
     res.json(data);
   } catch (error) {
@@ -1685,6 +1689,42 @@ app.get("/api/instances/:id/config/read", async (req, res) => {
     res.json(data);
   } catch (error) {
     console.error("Config read error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get config file info (size, created, modified)
+app.get("/api/instances/:id/config/info", async (req, res) => {
+  const userId = await resolveWallet(req);
+  if (!userId) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await ensureUserByWallet(userId);
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const filePath = req.query.path;
+    if (!filePath) return res.status(400).json({ error: "path is required" });
+
+    try {
+      const data = await provider.getFileInfo(instance.id, filePath);
+      res.json(data);
+    } catch (err) {
+      // Fallback: try to get info from read
+      const fileData = await provider.readConfigFile(instance.id, filePath);
+      res.json({
+        path: filePath,
+        size: fileData.size || 0,
+        modified: fileData.modified || null,
+        created: fileData.created || null,
+      });
+    }
+  } catch (error) {
+    console.error("Config info error:", error.message);
     res.status(500).json({ error: error.message });
   }
 });

@@ -462,7 +462,7 @@ export default function ModelSelector({
     return (
       <div className="card">
         <h2 className="font-display font-bold text-base text-dark mb-4">
-          AI Model
+          Change AI Model
         </h2>
         <div className="text-sm text-muted text-center py-4">
           Instance must be running to change model
@@ -474,7 +474,7 @@ export default function ModelSelector({
   return (
     <div className="card">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="font-display font-bold text-base text-dark">AI Model</h2>
+        <h2 className="font-display font-bold text-base text-dark">Change AI Model</h2>
         {currentModel && (
           <span className="text-xs text-muted">
             Current:{" "}

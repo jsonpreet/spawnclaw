@@ -836,6 +836,29 @@ export class APIClient {
     }>(response, "Failed to read config file");
   }
 
+  async getFileInfo(
+    instanceId: string,
+    filePath: string,
+  ): Promise<{
+    path: string;
+    size: number;
+    modified: string | null;
+    created: string | null;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/config/info?path=${encodeURIComponent(filePath)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      path: string;
+      size: number;
+      modified: string | null;
+      created: string | null;
+    }>(response, "Failed to get file info");
+  }
+
   async writeConfigFile(
     instanceId: string,
     filePath: string,

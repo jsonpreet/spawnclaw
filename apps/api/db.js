@@ -147,6 +147,13 @@ export async function updateInstanceStatus(id, status) {
     .where(eq(instances.id, id));
 }
 
+export async function updateInstanceModels(id, models) {
+  await db
+    .update(instances)
+    .set({ selected_models: JSON.stringify(models), updated_at: new Date() })
+    .where(eq(instances.id, id));
+}
+
 /**
  * Delete an instance and its related rows (openrouter_keys, ai_usage_records).
  * instances_channels are removed by FK cascade.

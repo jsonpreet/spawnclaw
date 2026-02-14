@@ -275,7 +275,7 @@ export default function CronsPage() {
           </div>
 
           {/* Help Section */}
-          <div className="bg-light-gray rounded-xl p-5 mt-6">
+          <div className="card mt-6">
             <h3 className="font-display font-semibold text-dark mb-3">
               About Cron Jobs
             </h3>

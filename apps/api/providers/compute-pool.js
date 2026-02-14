@@ -307,7 +307,15 @@ export class ComputePool {
       throw new Error(`Provider ${currentProviderId} does not support restart`);
     }
 
-    const result = await entry.provider.restart(instanceId);
+    // Get instance from DB to check for saved model
+    const { getInstanceById } = await import("../db.js");
+    const instance = await getInstanceById(instanceId);
+    const selectedModels = instance?.selected_models
+      ? JSON.parse(instance.selected_models)
+      : [];
+    const model = selectedModels.length > 0 ? selectedModels[0] : null;
+
+    const result = await entry.provider.restart(instanceId, model);
 
     return {
       ...result,

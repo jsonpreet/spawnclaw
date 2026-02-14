@@ -234,10 +234,15 @@ export class DockerProvider extends ComputeProviderInterface {
   /**
    * Restart an instance using spawn-agent's native restart endpoint
    */
-  async restart(instanceId) {
+  async restart(instanceId, model = null) {
+    const payload = { instanceId };
+    if (model) {
+      payload.model = model;
+    }
     const result = await this.apiCall(
       "POST",
       `/restart-instance/${instanceId}`,
+      payload,
     );
     return result;
   }
@@ -437,6 +442,16 @@ export class DockerProvider extends ComputeProviderInterface {
     return this.apiCall(
       "GET",
       `/config/${instanceId}/list?path=${encodeURIComponent(subPath)}`,
+    );
+  }
+
+  /**
+   * Get file info (size, created, modified)
+   */
+  async getFileInfo(instanceId, filePath) {
+    return this.apiCall(
+      "GET",
+      `/config/${instanceId}/info?path=${encodeURIComponent(filePath)}`,
     );
   }
 

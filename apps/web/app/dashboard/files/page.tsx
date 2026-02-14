@@ -42,6 +42,19 @@ export default function FilesPage() {
   } | null>(null);
   const [loadingFile, setLoadingFile] = useState(false);
   const [loadingFilePath, setLoadingFilePath] = useState<string | null>(null);
+  const [loadingDirPath, setLoadingDirPath] = useState<string | null>(null);
+  const [showRenameModal, setShowRenameModal] = useState(false);
+  const [showInfoModal, setShowInfoModal] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<FileItem | null>(null);
+  const [renameFileName, setRenameFileName] = useState("");
+  const [fileInfo, setFileInfo] = useState<{
+    name: string;
+    path: string;
+    isDirectory: boolean;
+    size: string;
+    modified: string;
+    created: string;
+  } | null>(null);
 
   const loadInstances = async () => {
     try {
@@ -174,8 +187,10 @@ export default function FilesPage() {
       newExpanded.add(item.path);
       // Load children if not already loaded
       if (!item.children || item.children.length === 0) {
+        setLoadingDirPath(item.path);
         const children = await loadSubDirectory(item.path);
         updateTreeWithChildren(item.path, children);
+        setLoadingDirPath(null);
       }
     }
     setExpandedPaths(newExpanded);
@@ -430,15 +445,35 @@ export default function FilesPage() {
           }
           onContextMenu={(e) => {
             e.preventDefault();
-            if (item.isDirectory) {
-              setContextMenu({ x: e.clientX, y: e.clientY, item });
-            }
+            setContextMenu({ x: e.clientX, y: e.clientY, item });
           }}
           className={`flex items-center justify-between px-2 py-1.5 rounded cursor-pointer hover:bg-light-gray group ${selectedFile?.path === item.path ? "bg-highlight/10" : ""}`}
           style={{ paddingLeft: `${depth * 16 + 8}px` }}
         >
           <div className="flex items-center gap-2 min-w-0">
-            {getFileIcon(item)}
+            {loadingDirPath === item.path ? (
+              <svg
+                className="w-4 h-4 text-highlight animate-spin"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <circle
+                  className="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                />
+                <path
+                  className="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                />
+              </svg>
+            ) : (
+              getFileIcon(item)
+            )}
             <span
               className={`text-sm truncate transition-all duration-200 ${
                 selectedFile?.path === item.path
@@ -671,15 +706,140 @@ export default function FilesPage() {
                     onClick={() => setContextMenu(null)}
                   />
                   <div
-                    className="fixed z-50 bg-white border border-border rounded-lg shadow-lg py-1 min-w-[160px]"
+                    className="fixed z-50 bg-white border border-border rounded-lg shadow-lg py-1 min-w-[180px]"
                     style={{ left: contextMenu.x, top: contextMenu.y }}
                   >
+                    {!contextMenu.item.isDirectory && (
+                      <>
+                        <button
+                          onClick={() => {
+                            loadFile(contextMenu.item);
+                            setContextMenu(null);
+                          }}
+                          className="w-full px-4 py-2 text-left text-sm text-dark hover:bg-light-gray flex items-center gap-2"
+                        >
+                          <svg
+                            className="w-4 h-4 text-blue-500"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                            />
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                            />
+                          </svg>
+                          View/Edit
+                        </button>
+                        <button
+                          onClick={() => {
+                            setRenameTarget(contextMenu.item);
+                            setRenameFileName(contextMenu.item.name);
+                            setShowRenameModal(true);
+                            setContextMenu(null);
+                          }}
+                          className="w-full px-4 py-2 text-left text-sm text-dark hover:bg-light-gray flex items-center gap-2"
+                        >
+                          <svg
+                            className="w-4 h-4 text-orange-500"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                            />
+                          </svg>
+                          Rename
+                        </button>
+                        <button
+                          onClick={() => {
+                            handleDownload(contextMenu.item);
+                            setContextMenu(null);
+                          }}
+                          className="w-full px-4 py-2 text-left text-sm text-dark hover:bg-light-gray flex items-center gap-2"
+                        >
+                          <svg
+                            className="w-4 h-4 text-green-500"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                            />
+                          </svg>
+                          Download
+                        </button>
+                        <div className="border-t border-border my-1" />
+                      </>
+                    )}
+                    {contextMenu.item.isDirectory && (
+                      <>
+                        <button
+                          onClick={() => {
+                            handleDownloadDirectory(contextMenu.item);
+                            setContextMenu(null);
+                          }}
+                          className="w-full px-4 py-2 text-left text-sm text-dark hover:bg-light-gray flex items-center gap-2"
+                        >
+                          <svg
+                            className="w-4 h-4 text-green-500"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                            />
+                          </svg>
+                          Download as Zip
+                        </button>
+                        <div className="border-t border-border my-1" />
+                      </>
+                    )}
                     <button
-                      onClick={() => handleDownloadDirectory(contextMenu.item)}
+                      onClick={async () => {
+                        try {
+                          const data = await apiClient.getFileInfo(
+                            selectedInstance!.id,
+                            contextMenu.item.path,
+                          );
+                          setFileInfo({
+                            name: contextMenu.item.name,
+                            path: contextMenu.item.path,
+                            isDirectory: contextMenu.item.isDirectory,
+                            size: data.size ? `${data.size} bytes` : "Unknown",
+                            modified: data.modified || "Unknown",
+                            created: data.created || "Unknown",
+                          });
+                          setShowInfoModal(true);
+                        } catch (err) {
+                          setError("Failed to get file info");
+                        }
+                        setContextMenu(null);
+                      }}
                       className="w-full px-4 py-2 text-left text-sm text-dark hover:bg-light-gray flex items-center gap-2"
                     >
                       <svg
-                        className="w-4 h-4 text-green-500"
+                        className="w-4 h-4 text-purple-500"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -688,10 +848,10 @@ export default function FilesPage() {
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           strokeWidth={2}
-                          d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                          d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                         />
                       </svg>
-                      Download as Zip
+                      Info
                     </button>
                   </div>
                 </>
@@ -791,6 +951,115 @@ export default function FilesPage() {
                 />
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Rename Modal */}
+      {showRenameModal && renameTarget && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md">
+            <h3 className="font-display font-bold text-lg text-dark mb-4">
+              Rename File
+            </h3>
+            <input
+              type="text"
+              value={renameFileName}
+              onChange={(e) => setRenameFileName(e.target.value)}
+              className="w-full border border-border rounded-lg px-4 py-2 text-dark mb-4"
+              placeholder="New file name"
+            />
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowRenameModal(false)}
+                className="flex-1 px-4 py-2 border border-border rounded-lg text-dark hover:bg-light-gray"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  if (!renameFileName.trim() || !selectedInstance) return;
+                  try {
+                    const oldPath = renameTarget.path;
+                    const parentPath = oldPath.substring(
+                      0,
+                      oldPath.lastIndexOf("/"),
+                    );
+                    const newPath = parentPath
+                      ? `${parentPath}/${renameFileName}`
+                      : renameFileName;
+
+                    // Read old content
+                    const data = await apiClient.readConfigFile(
+                      selectedInstance.id,
+                      oldPath,
+                    );
+                    // Write to new path
+                    await apiClient.writeConfigFile(
+                      selectedInstance.id,
+                      newPath,
+                      data.content,
+                    );
+
+                    setSuccess("File renamed successfully");
+                    setShowRenameModal(false);
+                    buildFileTree();
+                  } catch (err) {
+                    setError("Failed to rename file");
+                  }
+                }}
+                className="flex-1 px-4 py-2 bg-highlight text-white rounded-lg hover:bg-highlight-hover"
+              >
+                Rename
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Info Modal */}
+      {showInfoModal && fileInfo && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl p-6 w-full max-w-md">
+            <h3 className="font-display font-bold text-lg text-dark mb-4">
+              File Info
+            </h3>
+            <div className="space-y-3 mb-4">
+              <div className="flex justify-between">
+                <span className="text-muted">Name:</span>
+                <span className="text-dark font-medium">{fileInfo.name}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted">Path:</span>
+                <span className="text-dark font-mono text-sm">
+                  {fileInfo.path}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted">Type:</span>
+                <span className="text-dark">
+                  {fileInfo.isDirectory ? "Directory" : "File"}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted">Size:</span>
+                <span className="text-dark">{fileInfo.size}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted">Created:</span>
+                <span className="text-dark">{fileInfo.created}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted">Modified:</span>
+                <span className="text-dark">{fileInfo.modified}</span>
+              </div>
+            </div>
+            <button
+              onClick={() => setShowInfoModal(false)}
+              className="w-full px-4 py-2 border border-border rounded-lg text-dark hover:bg-light-gray"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}

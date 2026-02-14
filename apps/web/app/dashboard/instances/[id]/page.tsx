@@ -427,7 +427,7 @@ export default function InstanceDetails() {
           </div>
 
           {/* Column 2: Management & Resources (2 child columns) */}
-          <div className="grid md:grid-cols-2 gap-5">
+          <div className="grid md:grid-cols-1">
             {/* Quick Management Card */}
             <div className="card">
               <h2 className="font-display font-bold text-base text-dark mb-4">
@@ -547,41 +547,6 @@ export default function InstanceDetails() {
               </div>
             </div>
 
-            <div className="card">
-              <h2 className="font-display font-bold text-base text-dark mb-4">
-                Resources
-              </h2>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between mb-1.5 text-sm">
-                    <span className="text-muted">Memory</span>
-                    <span className="text-dark font-medium">
-                      {instance.memory || "1 GB"}
-                    </span>
-                  </div>
-                  <div className="w-full bg-light-gray border border-border rounded-full h-2">
-                    <div
-                      className="bg-highlight h-2 rounded-full"
-                      style={{ width: "45%" }}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <div className="flex justify-between mb-1.5 text-sm">
-                    <span className="text-muted">CPU</span>
-                    <span className="text-dark font-medium">
-                      {instance.cpus || "1 Core"}
-                    </span>
-                  </div>
-                  <div className="w-full bg-light-gray border border-border rounded-full h-2">
-                    <div
-                      className="bg-highlight/60 h-2 rounded-full"
-                      style={{ width: "25%" }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
 
@@ -597,7 +562,7 @@ export default function InstanceDetails() {
               onUpdate={loadInstance}
             />
 
-            {/* Help Card */}
+            {/* Help Card 
             <div className="card">
               <h2 className="font-display font-bold text-base text-dark mb-3">
                 Help & Docs
@@ -646,7 +611,7 @@ export default function InstanceDetails() {
                   </svg>
                 </a>
               </div>
-            </div>
+            </div>*/}
           </div>
 
           {/* Column 2: Live Logs */}
@@ -821,18 +786,17 @@ export default function InstanceDetails() {
         </div>
 
         {/* Row 3: Usage & Credits */}
-        <div id="usage" className="grid lg:grid-cols-3 gap-5">
+        <div id="usage" className="grid lg:grid-cols-2 gap-5">
           {/* Column 1: Usage Stats */}
           <div className="lg:col-span-1">
             <UsageActivity
-              instanceId={instance.id}
-              instanceStatus={instance.status}
+              instance={instance}
             />
           </div>
 
           {/* Column 2: AI Model Selector */}
-          <div className="lg:col-span-2">
-            <div className="grid md:grid-cols-2 gap-5 h-full">
+          <div className="lg:col-span-1">
+            <div className=" h-full">
               <ModelSelector
                 instanceId={instance.id}
                 instanceStatus={instance.status}
@@ -842,41 +806,6 @@ export default function InstanceDetails() {
                     : undefined
                 }
               />
-              <div className="card">
-                <h2 className="font-display font-bold text-base text-dark mb-4">
-                  Model Info
-                </h2>
-                <div className="space-y-3 text-sm text-muted">
-                  <div className="bg-light-gray rounded-lg p-3">
-                    <h3 className="font-medium text-dark mb-1">
-                      Current Model
-                    </h3>
-                    <p>
-                      {instance.selectedModels &&
-                      instance.selectedModels.length > 0
-                        ? instance.selectedModels[0]
-                        : "Not set"}
-                    </p>
-                  </div>
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                    <h3 className="font-medium text-amber-800 mb-1">
-                      ⚠️ Important
-                    </h3>
-                    <p className="text-amber-700 text-xs">
-                      After changing the model, you must restart the instance
-                      for changes to take effect.
-                    </p>
-                  </div>
-                  <div className="text-xs">
-                    <p className="mb-1">Available models include:</p>
-                    <ul className="list-disc list-inside space-y-0.5">
-                      <li>GPT-4o - Fast and capable</li>
-                      <li>Claude 3.5 Sonnet - Best instruction following</li>
-                      <li>Gemini 1.5 Pro - Long context</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -884,7 +813,7 @@ export default function InstanceDetails() {
         {/* Row 3.5: Channels Configuration */}
         <div id="channels" className="grid lg:grid-cols-3 gap-5">
           {/* Column 1: Telegram Configuration */}
-          <div className="lg:col-span-1">
+          <div className="lg:col-span-2">
             <TelegramConfig
               instanceId={instance.id}
               instanceStatus={instance.status}
@@ -895,7 +824,7 @@ export default function InstanceDetails() {
           </div>
 
           {/* Column 2: Channel Info */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-1">
             <div className="card h-full">
               <h2 className="font-display font-bold text-base text-dark mb-4">
                 Channel Management Guide
@@ -938,7 +867,7 @@ export default function InstanceDetails() {
         {/* Row 4: Skills Manager */}
         <div id="skills" className="grid lg:grid-cols-3 gap-5">
           {/* Column 1: Skills */}
-          <div className="lg:col-span-1">
+          <div className="lg:col-span-2">
             <SkillsManager
               instanceId={instance.id}
               instanceStatus={instance.status}
@@ -946,7 +875,7 @@ export default function InstanceDetails() {
           </div>
 
           {/* Column 2: Skills Info */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-1">
             <div className="card h-full">
               <h2 className="font-display font-bold text-base text-dark mb-4">
                 About Skills
