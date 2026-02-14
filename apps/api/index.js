@@ -4031,6 +4031,34 @@ async function bootstrap() {
     startUsageSync();
   }
 
+  // 6. Container health check - auto-restart exited containers
+  const HEALTH_CHECK_INTERVAL = 60000; // 1 minute
+  setInterval(async () => {
+    try {
+      const allInstances = await getDbAllInstances();
+      for (const inst of allInstances) {
+        if (!inst.provider_id) continue;
+        const provider = computePool.getProvider(inst.provider_id);
+        if (!provider) continue;
+        try {
+          const statusData = await provider.status(inst.id);
+          if (statusData.status === "exited") {
+            console.log(`Container ${inst.id} exited, attempting restart...`);
+            await provider.restart(inst.id);
+            console.log(`Container ${inst.id} restarted`);
+          }
+        } catch (err) {
+          // Container not found or other error, skip
+        }
+      }
+    } catch (err) {
+      console.error("Container health check error:", err.message);
+    }
+  }, HEALTH_CHECK_INTERVAL);
+  console.log(
+    `Container health check started (interval: ${HEALTH_CHECK_INTERVAL}ms)`,
+  );
+
   // 6. Start server (bind to all interfaces so external clients can reach /health, etc.)
   const HOST = process.env.HOST || "0.0.0.0";
   const server = createServer(app);
