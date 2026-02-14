@@ -254,10 +254,17 @@ export class DockerProvider extends ComputeProviderInterface {
    * Execute command in container
    */
   async exec(instanceId, command) {
-    // This would need to be implemented in spawn-agent
-    throw new Error(
-      "exec() not implemented for Docker provider - add endpoint to spawn-agent",
-    );
+    const result = await this.apiCall("POST", `/exec/${instanceId}`, {
+      command,
+    });
+    return result;
+  }
+
+  /**
+   * Restart OpenClaw inside container (not the container itself)
+   */
+  async restartOpenclaw(instanceId) {
+    return this.exec(instanceId, "openclaw restart");
   }
 
   /**

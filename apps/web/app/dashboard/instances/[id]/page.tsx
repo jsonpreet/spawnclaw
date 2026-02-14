@@ -173,7 +173,7 @@ export default function InstanceDetails() {
       open: true,
       title: "Restart Instance",
       message:
-        "Are you sure you want to restart this instance? It will be unavailable for about a minute.",
+        "Are you sure you want to restart this instance? It will regenerate the config and be unavailable for about a minute.",
       onConfirm: async () => {
         try {
           await apiClient.restartInstance(params.id as string);
@@ -183,6 +183,39 @@ export default function InstanceDetails() {
             open: true,
             title: "Error",
             message: "Failed to restart: " + (error as Error).message,
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        }
+      },
+    });
+  };
+
+  const restartOpenclaw = async () => {
+    setConfirmDialog({
+      open: true,
+      title: "Restart OpenClaw",
+      message:
+        "Restart just the OpenClaw process inside the container. Your config changes will be preserved.",
+      onConfirm: async () => {
+        try {
+          await apiClient.restartOpenclaw(params.id as string);
+          loadInstance();
+          setConfirmDialog({
+            open: true,
+            title: "Success",
+            message:
+              "OpenClaw restarted successfully. Config changes preserved.",
+            onConfirm: () => {},
+            showCancel: false,
+            confirmLabel: "OK",
+          });
+        } catch (error) {
+          setConfirmDialog({
+            open: true,
+            title: "Error",
+            message: "Failed to restart OpenClaw: " + (error as Error).message,
             onConfirm: () => {},
             showCancel: false,
             confirmLabel: "OK",
@@ -415,10 +448,11 @@ export default function InstanceDetails() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-4 gap-2">
                   <button
                     onClick={restartInstance}
                     className="flex flex-col items-center justify-center p-3 border border-border rounded-xl hover:bg-light-gray transition-colors group"
+                    title="Restart container - will regenerate config"
                   >
                     <svg
                       className="w-5 h-5 text-muted group-hover:text-highlight mb-1.5 transition-colors"
@@ -434,7 +468,30 @@ export default function InstanceDetails() {
                       />
                     </svg>
                     <span className="text-[10px] font-bold text-dark uppercase tracking-tight">
-                      Restart
+                      Container
+                    </span>
+                  </button>
+                  <button
+                    onClick={restartOpenclaw}
+                    disabled={instance.status !== "running"}
+                    className="flex flex-col items-center justify-center p-3 border border-border rounded-xl hover:bg-light-gray transition-colors group disabled:opacity-30 disabled:hover:bg-white disabled:hover:border-border"
+                    title="Restart OpenClaw process - preserves config"
+                  >
+                    <svg
+                      className="w-5 h-5 text-muted group-hover:text-highlight mb-1.5 transition-colors"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                      />
+                    </svg>
+                    <span className="text-[10px] font-bold text-dark uppercase tracking-tight">
+                      OpenClaw
                     </span>
                   </button>
                   <button

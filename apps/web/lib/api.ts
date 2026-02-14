@@ -209,6 +209,23 @@ export class APIClient {
     }>(response, "Failed to restart instance");
   }
 
+  async restartOpenclaw(
+    id: string,
+  ): Promise<{ instanceId: string; status: string; message: string }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${id}/restart-openclaw`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      status: string;
+      message: string;
+    }>(response, "Failed to restart OpenClaw");
+  }
+
   async deleteInstance(
     id: string,
   ): Promise<{ deleted: boolean; instanceId: string }> {

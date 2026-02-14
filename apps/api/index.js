@@ -2376,11 +2376,46 @@ app.post(
         );
       }
       await updateInstanceStatus(id, "stopped");
-      res.json({
-        instanceId: id,
-        status: "stopped",
-        stoppedAt: new Date().toISOString(),
-      });
+res.json({
+      instanceId: id,
+      status: "running",
+      restartedAt: new Date().toISOString(),
+      message: "Instance restarted successfully.",
+    });
+  } catch (error) {
+    console.error("Instance restart error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Restart OpenClaw inside container (not the container itself)
+app.post("/api/instances/:id/restart-openclaw", async (req, res) => {
+  const wallet = await resolveWallet(req);
+  const { id } = req.params;
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceByIdAndUser(id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const provider = computePool.getProvider(instance.provider_id);
+    if (!provider)
+      return res.status(400).json({ error: "Provider not available" });
+
+    const result = await provider.restartOpenclaw(instance.id);
+    res.json({
+      instanceId: id,
+      status: "running",
+      message: "OpenClaw restarted successfully. Config changes preserved.",
+    });
+  } catch (error) {
+    console.error("OpenClaw restart error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
     } catch (error) {
       console.error("Admin stop instance failed:", error.message);
       res.status(500).json({ error: error.message });
