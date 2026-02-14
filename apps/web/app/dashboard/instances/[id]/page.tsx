@@ -25,12 +25,6 @@ export default function InstanceDetails() {
   const [isPaused, setIsPaused] = useState(false);
   const logsEndRef = useRef<HTMLDivElement>(null);
 
-  // Cron state
-  const [cronJobs, setCronJobs] = useState<any[]>([]);
-  const [cronStatus, setCronStatus] = useState<any>(null);
-  const [cronLoading, setCronLoading] = useState(false);
-  const [cronError, setCronError] = useState<string | null>(null);
-
   // Heartbeat state
   const [heartbeat, setHeartbeat] = useState<{
     alive: boolean;
@@ -97,12 +91,6 @@ export default function InstanceDetails() {
     }
   }, [isConnected, address, params.id]);
 
-  useEffect(() => {
-    if (instance?.status === "running") {
-      loadCronJobs();
-    }
-  }, [instance?.status]);
-
   const loadInstance = async () => {
     try {
       setLoading(true);
@@ -152,24 +140,6 @@ export default function InstanceDetails() {
       }
     };
     poll();
-  };
-
-  const loadCronJobs = async () => {
-    if (!params.id || instance?.status !== "running") return;
-    try {
-      setCronLoading(true);
-      setCronError(null);
-      const [jobs, status] = await Promise.all([
-        apiClient.getCronJobs(params.id as string),
-        apiClient.getCronStatus(params.id as string),
-      ]);
-      setCronJobs(jobs || []);
-      setCronStatus(status);
-    } catch (err) {
-      setCronError((err as Error).message);
-    } finally {
-      setCronLoading(false);
-    }
   };
 
   const stopInstance = async () => {
@@ -974,150 +944,6 @@ export default function InstanceDetails() {
                   <p className="text-xs text-amber-700">
                     After enabling or disabling skills, you must restart the
                     instance for changes to take effect.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Row 6: Cron Jobs */}
-        <div id="cron" className="grid lg:grid-cols-3 gap-5">
-          <div className="lg:col-span-1">
-            <div className="card h-full">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="font-display font-bold text-base text-dark">
-                  Cron Jobs
-                </h2>
-                <button
-                  onClick={loadCronJobs}
-                  disabled={cronLoading || instance?.status !== "running"}
-                  className="text-xs px-3 py-1.5 bg-light-gray border border-border rounded-lg text-muted hover:bg-gray-200 transition-colors disabled:opacity-50"
-                >
-                  {cronLoading ? "..." : "Refresh"}
-                </button>
-              </div>
-
-              {instance?.status !== "running" ? (
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                  <p className="text-xs text-amber-700">
-                    Start the instance to view and manage cron jobs.
-                  </p>
-                </div>
-              ) : cronError ? (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                  <p className="text-xs text-red-700">{cronError}</p>
-                </div>
-              ) : cronLoading ? (
-                <div className="flex items-center justify-center py-8">
-                  <div className="w-6 h-6 border-2 border-highlight border-t-transparent rounded-full animate-spin" />
-                </div>
-              ) : cronJobs.length === 0 ? (
-                <div className="text-center py-8">
-                  <p className="text-sm text-muted mb-2">
-                    No cron jobs configured
-                  </p>
-                  <p className="text-xs text-muted">
-                    Schedule automated tasks using cron expressions
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {cronJobs.map((job) => (
-                    <div
-                      key={job.id}
-                      className="p-3 border border-border rounded-lg hover:bg-light-gray transition-colors"
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm font-medium text-dark">
-                          {job.name}
-                        </span>
-                        <span
-                          className={`text-xs px-2 py-0.5 rounded-full ${
-                            job.enabled
-                              ? "bg-emerald-50 text-emerald-600"
-                              : "bg-gray-100 text-muted"
-                          }`}
-                        >
-                          {job.enabled ? "Active" : "Disabled"}
-                        </span>
-                      </div>
-                      <div className="text-xs text-muted mb-2">
-                        {job.schedule?.kind === "cron"
-                          ? job.schedule.expr
-                          : job.schedule?.kind === "every"
-                            ? `Every ${job.schedule.everyMs / 60000}min`
-                            : job.schedule?.kind === "at"
-                              ? `At ${job.schedule.at}`
-                              : "Unknown schedule"}
-                      </div>
-                      {job.state?.nextRunAtMs && (
-                        <div className="text-xs text-muted">
-                          Next:{" "}
-                          {new Date(job.state.nextRunAtMs).toLocaleString()}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="lg:col-span-2">
-            <div className="card h-full">
-              <h2 className="font-display font-bold text-base text-dark mb-4">
-                About Cron Jobs
-              </h2>
-              <div className="space-y-4 text-sm text-muted">
-                <div className="bg-light-gray rounded-xl p-4">
-                  <h3 className="font-bold text-dark mb-2">
-                    What are Cron Jobs?
-                  </h3>
-                  <p className="text-xs">
-                    Cron jobs let you schedule automated tasks to run your agent
-                    at specific times or intervals. Use them for recurring tasks
-                    like daily summaries, periodic data fetches, or scheduled
-                    updates.
-                  </p>
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div className="bg-light-gray rounded-xl p-4">
-                    <h3 className="font-bold text-dark mb-2">Schedule Types</h3>
-                    <ul className="text-xs space-y-1">
-                      <li>
-                        • <strong>Cron</strong> - Unix cron expressions (e.g.{" "}
-                        <code>0 9 * * *</code>)
-                      </li>
-                      <li>
-                        • <strong>Interval</strong> - Every X minutes/hours
-                      </li>
-                      <li>
-                        • <strong>One-time</strong> - Run once at specific time
-                      </li>
-                    </ul>
-                  </div>
-
-                  <div className="bg-light-gray rounded-xl p-4">
-                    <h3 className="font-bold text-dark mb-2">Job Types</h3>
-                    <ul className="text-xs space-y-1">
-                      <li>
-                        • <strong>System Event</strong> - Send events to agent
-                      </li>
-                      <li>
-                        • <strong>Agent Message</strong> - Send messages to
-                        agent
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-
-                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-                  <h3 className="font-medium text-amber-800 mb-1">Note</h3>
-                  <p className="text-xs text-amber-700">
-                    Cron jobs run on the gateway inside the container. Make sure
-                    your instance is running to execute scheduled tasks.
                   </p>
                 </div>
               </div>
