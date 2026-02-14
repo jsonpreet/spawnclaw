@@ -151,7 +151,7 @@ if (process.env.X402_ENABLED === "true") {
 // Admin wallets (comma-separated wallet addresses)
 const ADMIN_WALLETS = (process.env.ADMIN_WALLETS || "")
   .split(",")
-  .map((s) => s.trim().toLowerCase())
+  .map((s) => s.trim())
   .filter(Boolean);
 
 // Legacy admin secret fallback
@@ -247,7 +247,7 @@ function getRawToken(req) {
 async function resolveWallet(req) {
   const token = getRawToken(req);
   if (!token) return null;
-  return resolveAuthWallet(token.toLowerCase());
+  return resolveAuthWallet(token);
 }
 
 const DEFAULT_OPENROUTER_MODEL = "openrouter/auto";
@@ -319,12 +319,12 @@ async function requireAdminWallet(req, res, next) {
     }
   } else {
     // Legacy raw wallet
-    wallet = token.toLowerCase();
+    wallet = token;
   }
 
   // Check wallet-based admin
   if (wallet) {
-    const w = wallet.toLowerCase();
+    const w = wallet;
     // Debug logging for auth issues
     console.log(`[Auth] Checking wallet: '${w}'`);
     console.log(`[Auth] Admin list:`, ADMIN_WALLETS);
@@ -356,7 +356,7 @@ app.get("/api/treasury", (_req, res) => {
 
 // Get user's balance
 app.get("/api/balance", async (req, res) => {
-  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  const wallet = req.headers["authorization"]?.split(" ")[1];
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
@@ -385,7 +385,7 @@ app.get("/api/pricing", (_req, res) => {
 
 // List user's instances
 app.get("/api/instances", async (req, res) => {
-  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  const wallet = req.headers["authorization"]?.split(" ")[1];
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
