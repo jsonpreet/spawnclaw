@@ -354,6 +354,35 @@ app.get("/api/treasury", (_req, res) => {
   });
 });
 
+// Get user's balance
+app.get("/api/balance", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1];
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const balance = await getUserBalance(user.id);
+    const instanceCostUsd = settingsCache.getNumber("INSTANCE_COST_USD") || 15;
+    const packages = Math.floor(balance / instanceCostUsd);
+
+    res.json({ balance, packages });
+  } catch (error) {
+    console.error("Get balance error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get pricing info
+app.get("/api/pricing", (_req, res) => {
+  const instanceCostUsd = settingsCache.getNumber("INSTANCE_COST_USD") || 15;
+  res.json({
+    instanceCostUsd,
+    chains: {},
+  });
+});
+
 // List user's instances
 app.get("/api/instances", async (req, res) => {
   const wallet = req.headers["authorization"]?.split(" ")[1];
