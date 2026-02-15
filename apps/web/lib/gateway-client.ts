@@ -73,6 +73,16 @@ export class GatewayClient {
   private connect() {
     if (this.closed) return;
     this.ws = new WebSocket(this.url);
+    this.ws.withCredentials = true;
+
+    // Set origin to match gateway's expected origin
+    try {
+      const url = new URL(this.url);
+      this.ws.onopen = () => {
+        // WebSocket doesn't allow setting Origin directly, but we can log it
+        console.log("[Gateway] Connected from origin:", window.location.origin);
+      };
+    } catch {}
 
     this.ws.onopen = () => {
       console.log("[Gateway] Connected, sending connect request...");

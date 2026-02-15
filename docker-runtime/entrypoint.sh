@@ -469,6 +469,9 @@ if [ -n "$GATEWAY_TOKEN" ]; then
       config.gateway.auth = config.gateway.auth || {};
       config.gateway.auth.token = process.env.GATEWAY_TOKEN;
       config.gateway.auth.mode = 'token';
+      // Allow all origins for control UI (needed for SpawnClaw web dashboard)
+      config.gateway.controlUi = config.gateway.controlUi || {};
+      config.gateway.controlUi.allowedOrigins = ['*'];
       fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
       console.log('Gateway authentication token configured');
     "

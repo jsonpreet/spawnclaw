@@ -31,7 +31,7 @@ curl https://openrouter.ai/api/v1/keys \
   docker logs -f fdaefefe-fecc-436c-86c3-a880c60a399f
 
 
-  docker exec a30c75a4-e835-4c6e-8714-e0a0e47d0556 sh -c '
+  docker exec ffe21b6c-5f72-4947-b799-aa71e1e195e2 sh -c '
   TOKEN="8301905692:AAFqzj8jakz0wqNsuesCqTfNobspiTYdkg8"
   CONFIG="$HOME/.openclaw/openclaw.json"
   mkdir -p "$HOME/.openclaw/credentials/telegram"
