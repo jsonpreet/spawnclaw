@@ -6,6 +6,12 @@ function getProvisioningKey() {
   const key = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
   if (!key)
     throw new Error("OPENROUTER_PROVISIONING_KEY not configured in settings");
+  console.log(
+    "[getProvisioningKey] Raw key from cache:",
+    key,
+    "Length:",
+    key.length,
+  );
   return key;
 }
 
@@ -48,7 +54,12 @@ export async function createKey(name, limitUsd) {
  */
 export async function listKeys() {
   const key = getProvisioningKey();
-  console.log("[listKeys] Using key:", key.substring(0, 15) + "...");
+  console.log(
+    "[listKeys] Full key length:",
+    key.length,
+    "Starts with:",
+    key.substring(0, 20),
+  );
 
   const resp = await fetch(`${OPENROUTER_API_BASE}/keys`, {
     headers: { Authorization: `Bearer ${key}` },

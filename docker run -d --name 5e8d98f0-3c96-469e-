@@ -5,6 +5,13 @@ docker run -d --name 5e8d98f0-3c96-469e-a48b-19ca37afcb22 \
      spawnclaw-runtime
 
 
+
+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
+
+curl https://openrouter.ai/api/v1/keys \
+  -H "Authorization: Bearer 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"
+
+
     docker run -d --name a30c75a4-e835-4c6e-8714-e0a0e47d0556 \
   -e OPENROUTER_API_KEY="331c645c03a89c9b5fbcea02a11ee4bde6e5e8426a264600fd1a73a46e271ecd" \
   -e TG_BOT_TOKEN="8301905692:AAFqzj8jakz0wqNsuesCqTfNobspiTYdkg8" \
