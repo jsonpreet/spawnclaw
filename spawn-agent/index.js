@@ -721,7 +721,7 @@ app.get("/analytics/summary/all", authenticate, async (req, res) => {
     let instanceIds = [];
     try {
       const { stdout } = await execAsync(
-        `docker ps -a --format "{{.Names}}" | grep -E '^[a-z0-9]{25,}$'`,
+        `docker ps -a --format "{{.Names}}" | grep -E '^[a-z0-9-]{25,}$'`,
       );
       instanceIds = stdout
         .trim()
