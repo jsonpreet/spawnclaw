@@ -719,7 +719,7 @@ app.get("/analytics/:id", authenticate, async (req, res) => {
 app.get("/analytics/summary/all", authenticate, async (req, res) => {
   try {
     const { stdout } = await execAsync(
-      `docker ps -a --filter "label=spawnclaw=instance" --format "{{.Names}}"`,
+      `docker ps -a --format "{{.Names}}" | grep -E '^[a-z0-9]{25,}$'`,
     );
 
     const instanceIds = stdout
