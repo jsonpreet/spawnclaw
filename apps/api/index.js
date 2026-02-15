@@ -1666,26 +1666,38 @@ app.post("/api/instances/create", async (req, res) => {
 
     switch (ch) {
       case "telegram": {
-        const tgToken = cc.botToken || cc.tgToken || cc.tg_token || cc.token;
+        const tgToken = sanitizeSecret(
+          cc.telegramBotToken ||
+            cc.TELEGRAM_BOT_TOKEN ||
+            cc.botToken ||
+            cc.tgToken,
+        );
         if (!tgToken) {
           await incrementUserBalance(effectiveUserId, instanceCostUsd);
-          return res
-            .status(400)
-            .json({ error: "Telegram bot token is required in channelConfig" });
+          return res.status(400).json({
+            error: "telegramBotToken (TELEGRAM_BOT_TOKEN) is required",
+          });
         }
         spawnConfig.tgToken = tgToken;
-        if (cc.telegramAllowAll || cc.allowAll) {
+        if (
+          cc.pairingMode === "open" ||
+          cc.dmPolicy === "open" ||
+          cc.TELEGRAM_ALLOW_ALL === "true" ||
+          cc.TELEGRAM_ALLOW_ALL === true ||
+          cc.telegramAllowAll === "true" ||
+          cc.telegramAllowAll === true
+        ) {
           spawnConfig.telegramAllowAll = "true";
         }
         break;
       }
       case "whatsapp": {
-        const waPhone = cc.phone || cc.whatsappPhone || cc.phoneNumber;
+        const waPhone = sanitizeSecret(
+          cc.phoneNumber || cc.allowedPhone || cc.phone || cc.whatsappPhone,
+        );
         if (!waPhone) {
           await incrementUserBalance(effectiveUserId, instanceCostUsd);
-          return res.status(400).json({
-            error: "WhatsApp phone number is required in channelConfig",
-          });
+          return res.status(400).json({ error: "phoneNumber is required" });
         }
         spawnConfig.whatsappPhone = waPhone;
         break;
