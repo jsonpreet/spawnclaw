@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useWallet } from "@/components/WalletProvider";
 import { apiClient, Instance } from "@/lib/api";
-import { GatewayClient } from "@/lib/gateway-client";
 
 interface Message {
   id: string;
@@ -24,8 +23,6 @@ export default function ChatPage() {
   const [connected, setConnected] = useState(false);
   const [thinking, setThinking] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const gatewayClientRef = useRef<GatewayClient | null>(null);
-  const sessionKeyRef = useRef<string>("default");
 
   useEffect(() => {
     if (isConnected && address) {
@@ -50,167 +47,112 @@ export default function ChatPage() {
   useEffect(() => {
     if (!selectedInstance || !address) return;
 
-    // Clean up previous connection
-    if (gatewayClientRef.current) {
-      gatewayClientRef.current.stop();
-    }
+    const wsProtocol = window.location.protocol === "https" ? "wss" : "ws";
+    const wsHost =
+      process.env.NEXT_PUBLIC_API_URL?.replace(/^https?:\/\//, "") ||
+      "173.249.24.210:6702";
+    const wsUrl = `${wsProtocol}://${wsHost}/ws/chat/${selectedInstance.id}?token=${address}`;
 
-    // Create new gateway client
-    const endpoint =
-      selectedInstance.gatewayEndpoint?.replace(/^http/, "ws") ||
-      `ws://173.249.24.210:18790`;
-    // Use gateway token as password for authentication
-    const token = selectedInstance.gatewayToken || address;
-    const wsUrl = `${endpoint}?token=${token}`;
+    console.log("[Chat] Connecting to proxy:", wsUrl);
 
-    console.log("[Chat] Connecting to gateway:", wsUrl);
+    const socket = new WebSocket(wsUrl);
 
-    const client = new GatewayClient(
-      wsUrl,
-      undefined,
-      token, // use as password
-      selectedInstance.id,
-    );
-    gatewayClientRef.current = client;
-
-    client.connect(
-      // onEvent
-      (event, payload) => {
-        console.log("[Chat] Gateway event:", event, payload);
-
-        if (
-          event === "chat.start" ||
-          event === "chat.delta" ||
-          event === "chat.final"
-        ) {
-          const data = payload as {
-            runId?: string;
-            message?: unknown;
-            sessionKey?: string;
-          };
-
-          if (event === "chat.start") {
-            setThinking(true);
-          } else if (event === "chat.delta") {
-            setMessages((prev) => {
-              const last = prev[prev.length - 1];
-              if (last && last.sender === "agent") {
-                const text =
-                  typeof data.message === "string"
-                    ? data.message
-                    : JSON.stringify(data.message);
-                return [
-                  ...prev.slice(0, -1),
-                  { ...last, text: last.text + text },
-                ];
-              }
-              return [
-                ...prev,
-                {
-                  id: `agent-${Date.now()}`,
-                  text: "",
-                  sender: "agent" as const,
-                  timestamp: Date.now(),
-                },
-              ];
-            });
-          } else if (event === "chat.final") {
-            setThinking(false);
-            sessionKeyRef.current = data.sessionKey || "default";
-          }
-        }
-      },
-      // onClose
-      (code, reason) => {
-        console.log("[Chat] Gateway closed:", code, reason);
-        setConnected(false);
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `system-${Date.now()}`,
-            text: "Disconnected from agent",
-            sender: "agent",
-            timestamp: Date.now(),
-          },
-        ]);
-      },
-      // onHello
-      (hello) => {
-        console.log("[Chat] Gateway hello:", hello);
-        setConnected(true);
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `system-${Date.now()}`,
-            text: "Connected to agent",
-            sender: "agent",
-            timestamp: Date.now(),
-          },
-        ]);
-
-        // Load chat history
-        client
-          .request("chat.history", {
-            sessionKey: sessionKeyRef.current,
-            limit: 50,
-          })
-          .then((res: unknown) => {
-            const data = res as {
-              messages?: Array<{ role: string; content: unknown }>;
-            };
-            if (data.messages) {
-              const loaded: Message[] = data.messages.map((m, i) => ({
-                id: `history-${i}`,
-                text:
-                  typeof m.content === "string"
-                    ? m.content
-                    : JSON.stringify(m.content),
-                sender:
-                  m.role === "user" ? ("user" as const) : ("agent" as const),
-                timestamp: Date.now(),
-              }));
-              setMessages(loaded);
-            }
-          })
-          .catch(console.error);
-      },
-    );
-
-    return () => {
-      client.stop();
-    };
-  }, [selectedInstance, address]);
-
-  const sendMessage = async () => {
-    if (!inputText.trim() || !gatewayClientRef.current || !connected) return;
-
-    const text = inputText.trim();
-    setInputText("");
-
-    // Add user message
-    setMessages((prev) => [
-      ...prev,
-      { id: `user-${Date.now()}`, text, sender: "user", timestamp: Date.now() },
-    ]);
-
-    try {
-      await gatewayClientRef.current.request("chat.send", {
-        sessionKey: sessionKeyRef.current,
-        message: text,
-        deliver: false,
-      });
-    } catch (err) {
-      console.error("[Chat] Send error:", err);
+    socket.onopen = () => {
+      console.log("[Chat] Connected to proxy");
+      setConnected(true);
       setMessages((prev) => [
         ...prev,
         {
-          id: `error-${Date.now()}`,
-          text: `Error: ${err}`,
+          id: `system-${Date.now()}`,
+          text: "Connected to agent",
           sender: "agent",
           timestamp: Date.now(),
         },
       ]);
-    }
+    };
+
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === "ready") {
+          // Already handled in onopen
+        } else if (data.type === "delta") {
+          setMessages((prev) => {
+            const last = prev[prev.length - 1];
+            if (last && last.sender === "agent") {
+              const text =
+                typeof data.message === "string"
+                  ? data.message
+                  : JSON.stringify(data.message);
+              return [
+                ...prev.slice(0, -1),
+                { ...last, text: last.text + text },
+              ];
+            }
+            return [
+              ...prev,
+              {
+                id: `agent-${Date.now()}`,
+                text: "",
+                sender: "agent" as const,
+                timestamp: Date.now(),
+              },
+            ];
+          });
+          setThinking(true);
+        } else if (data.type === "final") {
+          setThinking(false);
+        } else if (data.type === "error") {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `error-${Date.now()}`,
+              text: `Error: ${data.message}`,
+              sender: "agent",
+              timestamp: Date.now(),
+            },
+          ]);
+        }
+      } catch (err) {
+        console.error("Message handling error:", err);
+      }
+    };
+
+    socket.onclose = (event) => {
+      console.log("[Chat] Disconnected:", event.code, event.reason);
+      setConnected(false);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `system-${Date.now()}`,
+          text: event.reason
+            ? `Disconnected: ${event.reason}`
+            : "Connection closed",
+          sender: "agent",
+          timestamp: Date.now(),
+        },
+      ]);
+    };
+
+    socket.onerror = (err) => {
+      console.error("[Chat] WebSocket error:", err);
+    };
+
+    return () => {
+      socket.close();
+    };
+  }, [selectedInstance, address]);
+
+  const sendMessage = () => {
+    if (!inputText.trim() || !connected) return;
+
+    const text = inputText.trim();
+    setInputText("");
+
+    setMessages((prev) => [
+      ...prev,
+      { id: `user-${Date.now()}`, text, sender: "user", timestamp: Date.now() },
+    ]);
   };
 
   if (loading) {
