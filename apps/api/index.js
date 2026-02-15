@@ -1627,6 +1627,29 @@ app.post("/api/instances/create", async (req, res) => {
     const sm = Array.isArray(selectedModels) ? selectedModels : [];
     const requestedModel = resolveRequestedModel({ model, selectedModels: sm });
 
+    let provisionedKeyData = null;
+    const provisioningKey = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
+    let openrouterApiKeyForInstance =
+      settingsCache.get("OPENROUTER_API_KEY") || process.env.OPENROUTER_API_KEY;
+
+    if (provisioningKey) {
+      try {
+        const keyLimitUsd =
+          settingsCache.getNumber("MONTHLY_KEY_LIMIT_USD") || 5;
+        const keyResult = await openrouterKeysService.createKey(
+          `spawnclaw-${instanceId}`,
+          keyLimitUsd,
+        );
+        provisionedKeyData = keyResult;
+        openrouterApiKeyForInstance = keyResult.key;
+      } catch (keyErr) {
+        console.error(
+          "OpenRouter key provisioning failed, using shared key:",
+          keyErr.message,
+        );
+      }
+    }
+
     const spawnConfig = {
       instanceId,
       channel: ch,
@@ -1635,41 +1658,139 @@ app.post("/api/instances/create", async (req, res) => {
       memory: process.env.INSTANCE_MEMORY || "1g",
       cpus: process.env.INSTANCE_CPUS || "1",
       gatewayToken: crypto.randomBytes(32).toString("hex"),
+      openrouterApiKeys: provisionedKeyData
+        ? undefined
+        : process.env.OPENROUTER_API_KEYS,
+      openrouterApiKey: openrouterApiKeyForInstance,
     };
+
+    switch (ch) {
+      case "telegram": {
+        const tgToken = cc.botToken || cc.tgToken || cc.tg_token || cc.token;
+        if (!tgToken) {
+          await incrementUserBalance(effectiveUserId, instanceCostUsd);
+          return res
+            .status(400)
+            .json({ error: "Telegram bot token is required in channelConfig" });
+        }
+        spawnConfig.tgToken = tgToken;
+        if (cc.telegramAllowAll || cc.allowAll) {
+          spawnConfig.telegramAllowAll = "true";
+        }
+        break;
+      }
+      case "whatsapp": {
+        const waPhone = cc.phone || cc.whatsappPhone || cc.phoneNumber;
+        if (!waPhone) {
+          await incrementUserBalance(effectiveUserId, instanceCostUsd);
+          return res.status(400).json({
+            error: "WhatsApp phone number is required in channelConfig",
+          });
+        }
+        spawnConfig.whatsappPhone = waPhone;
+        break;
+      }
+      default:
+        await incrementUserBalance(effectiveUserId, instanceCostUsd);
+        return res.status(400).json({ error: `Channel ${ch} not supported` });
+    }
 
     let spawnResult;
     try {
       spawnResult = await computePool.spawn(spawnConfig);
     } catch (spawnError) {
       console.error("Spawn failed:", spawnError.message);
+      await incrementUserBalance(effectiveUserId, instanceCostUsd);
       return res
         .status(500)
         .json({ error: `Failed to spawn instance: ${spawnError.message}` });
     }
 
-    await insertInstance({
-      id: instanceId,
-      user_id: effectiveUserId,
-      activator,
-      name,
-      channel: ch,
-      channel_config: JSON.stringify(cc),
-      selected_models: JSON.stringify(sm),
-      gateway_endpoint: spawnResult.gatewayEndpoint,
-      gateway_token: spawnConfig.gatewayToken,
-      container_id: spawnResult.containerId,
-      status: spawnResult.status || "running",
-      provider_id: spawnResult.providerId || "docker-default",
-    });
+    try {
+      await insertInstance({
+        id: instanceId,
+        user_id: effectiveUserId,
+        activator,
+        name,
+        channel: ch,
+        channel_config: JSON.stringify(cc),
+        selected_models: JSON.stringify(sm),
+        gateway_endpoint: spawnResult.gatewayEndpoint,
+        gateway_token: spawnConfig.gatewayToken,
+        container_id: spawnResult.containerId,
+        status: spawnResult.status || "running",
+        memory: spawnConfig.memory,
+        cpus: spawnConfig.cpus,
+        provider_id: spawnResult.providerId || "docker-default",
+        server_ip: spawnResult.serverIp || null,
+      });
 
-    res.json({
-      instanceId,
-      status: spawnResult.status || "running",
-      gatewayEndpoint: spawnResult.gatewayEndpoint,
-      activator,
-      channel: ch,
-      createdAt: new Date().toISOString(),
-    });
+      await insertInstanceChannels({
+        id: uuidv4(),
+        instance_id: instanceId,
+        channel_type: ch,
+        token:
+          ch === "telegram"
+            ? cc.botToken || cc.tgToken || cc.tg_token || cc.token
+            : null,
+        allowlist:
+          ch === "whatsapp"
+            ? cc.phone || cc.whatsappPhone || cc.phoneNumber
+            : null,
+      });
+
+      await insertPayment({
+        id: uuidv4(),
+        user_id: effectiveUserId,
+        amount: instanceCostUsd,
+        currency: "USD",
+        status: "completed",
+        external_id: null,
+        package_type: "instance_create",
+      });
+
+      if (provisionedKeyData) {
+        try {
+          await insertOpenRouterKey({
+            user_id: effectiveUserId,
+            instance_id: instanceId,
+            key_hash: provisionedKeyData.hash,
+            key_name: `spawnclaw-${instanceId}`,
+            limit_usd: String(provisionedKeyData.limit || 5),
+          });
+        } catch (keyDbErr) {
+          console.error(
+            "Failed to save provisioned key to DB:",
+            keyDbErr.message,
+          );
+        }
+      }
+
+      res.json({
+        instanceId,
+        status: spawnResult.status || "running",
+        gatewayEndpoint: spawnResult.gatewayEndpoint,
+        activator,
+        channel: ch,
+        createdAt: new Date().toISOString(),
+      });
+    } catch (dbError) {
+      console.error(
+        "DB insert failed, cleaning up container:",
+        dbError.message,
+      );
+      try {
+        computePool.trackInstance(
+          instanceId,
+          spawnResult.providerId || "docker-default",
+        );
+        await computePool.stop(instanceId);
+      } catch (stopError) {
+        console.error("Failed to stop orphaned container:", stopError.message);
+      }
+      await incrementUserBalance(effectiveUserId, instanceCostUsd);
+      throw new Error(`Failed to save instance: ${dbError.message}`);
+    }
   } catch (error) {
     console.error("Create instance error:", error.message);
     res.status(500).json({ error: error.message });
