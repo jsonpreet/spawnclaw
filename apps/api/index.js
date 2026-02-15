@@ -125,7 +125,6 @@ import * as settingsCache from "./settings-cache.js";
 import * as provisioner from "./provisioner.js";
 import { ComputePool, SchedulerStrategy } from "./providers/compute-pool.js";
 import { DockerProvider } from "./providers/docker.js";
-import { initializeComputePool } from "./providers/index.js";
 import { resolveAuthWallet, verifyDynamicJwt } from "./auth.js";
 import { initX402, getX402Config } from "./x402.js";
 import { paymentMiddleware } from "@x402/express";
@@ -166,8 +165,29 @@ const computePool = new ComputePool({
   defaultRegion: process.env.DEFAULT_REGION || "default",
 });
 
-// Register default providers from environment
-initializeComputePool();
+// Register default Docker provider from environment
+if (process.env.SPAWN_AGENT_URL && process.env.SPAWN_AGENT_SECRET) {
+  const dockerEnabled = process.env.DOCKER_PROVIDER_ENABLED !== "false";
+  computePool.registerProvider(
+    "docker-default",
+    new DockerProvider({
+      id: "docker-default",
+      name: "Default Docker Provider",
+      url: process.env.SPAWN_AGENT_URL,
+      secret: process.env.SPAWN_AGENT_SECRET,
+      region: process.env.DOCKER_PROVIDER_REGION || "default",
+      maxInstances: parseInt(process.env.DOCKER_PROVIDER_MAX_INSTANCES) || 50,
+      priority: parseInt(process.env.DOCKER_PROVIDER_PRIORITY) || 5,
+      enabled: dockerEnabled,
+    }),
+    {
+      priority: parseInt(process.env.DOCKER_PROVIDER_PRIORITY) || 5,
+      costPerHour: parseFloat(process.env.DOCKER_PROVIDER_COST) || 0.01,
+      region: process.env.DOCKER_PROVIDER_REGION || "default",
+      enabled: dockerEnabled,
+    },
+  );
+}
 
 // Helper to register a provider in ComputePool from a DB row
 function registerProviderFromDb(p) {
