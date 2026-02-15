@@ -272,7 +272,7 @@ export async function handleChatConnection(clientWs, instanceId, token) {
             }),
           );
         } else {
-          console.error(`[Chat Proxy] Handshake failed:`, error);
+          console.error(`[Chat Proxy] Handshake failed:`, error, payload);
           clientWs.send(
             JSON.stringify({
               type: "error",
