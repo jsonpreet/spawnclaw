@@ -41,14 +41,17 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (selectedInstance && address) {
-      // Connect to chat proxy instead of direct gateway
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
-      // Ensure we use ws:// or wss:// based on the API URL protocol
-      const wsProtocol = apiUrl.startsWith("https") ? "wss" : "ws";
-      const wsHost = apiUrl.replace(/^https?:\/\//, "");
-      const wsUrl = `${wsProtocol}://${wsHost}/ws/chat/${selectedInstance.id}?token=${address}`;
+      // Connect directly to the instance's OpenClaw gateway
+      const wsProtocol = window.location.protocol === "https" ? "wss" : "ws";
+      // Use the instance's gateway endpoint from the API
+      const gatewayEndpoint =
+        selectedInstance.gatewayEndpoint?.replace(/^http/, "ws") ||
+        `ws://173.249.24.210:18790`;
 
-      console.log("Connecting to chat proxy:", wsUrl);
+      // OpenClaw gateway expects token as query param
+      const wsUrl = `${gatewayEndpoint}?token=${address}`;
+
+      console.log("Connecting directly to instance gateway:", wsUrl);
 
       try {
         const socket = new WebSocket(wsUrl);
