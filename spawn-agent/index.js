@@ -718,14 +718,18 @@ app.get("/analytics/:id", authenticate, async (req, res) => {
 // Get analytics summary for all instances
 app.get("/analytics/summary/all", authenticate, async (req, res) => {
   try {
-    const { stdout } = await execAsync(
-      `docker ps -a --format "{{.Names}}" | grep -E '^[a-z0-9]{25,}$'`,
-    );
-
-    const instanceIds = stdout
-      .trim()
-      .split("\n")
-      .filter((id) => id && isValidInstanceId(id));
+    let instanceIds = [];
+    try {
+      const { stdout } = await execAsync(
+        `docker ps -a --format "{{.Names}}" | grep -E '^[a-z0-9]{25,}$'`,
+      );
+      instanceIds = stdout
+        .trim()
+        .split("\n")
+        .filter((id) => id && isValidInstanceId(id));
+    } catch (dockerErr) {
+      console.warn("Docker not accessible:", dockerErr.message);
+    }
 
     const summaries = await Promise.all(
       instanceIds.map(async (id) => {
