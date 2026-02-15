@@ -295,46 +295,6 @@ export default function ProvidersPage() {
       onConfirm: async () => {
         try {
           await adminApi.clearDockerCache(id);
-          toast.success(
-            "Docker build cache cleared successfully. Try your operation again.",
-          );
-        } catch (err) {
-          toast.error("Failed: " + (err as Error).message);
-        }
-      },
-    });
-  };
-
-  const pruneDockerImages = async (id: string, name: string) => {
-    setDialog({
-      open: true,
-      title: "Prune Docker Images",
-      message: `Remove dangling Docker images on ${name}? This frees up disk space.`,
-      confirmLabel: "Prune",
-      showCancel: true,
-      onConfirm: async () => {
-        try {
-          await adminApi.pruneDockerImages(id);
-          toast.success(
-            "Dangling images removed successfully. Disk space has been freed.",
-          );
-        } catch (err) {
-          toast.error("Failed: " + (err as Error).message);
-        }
-      },
-    });
-  };
-
-  const clearDockerCache = async (id: string, name: string) => {
-    setDialog({
-      open: true,
-      title: "Clear Docker Cache",
-      message: `Clear Docker build cache on ${name}? This fixes "parent snapshot does not exist" build errors.`,
-      confirmLabel: "Clear Cache",
-      showCancel: true,
-      onConfirm: async () => {
-        try {
-          await adminApi.clearDockerCache(id);
           setDialog((d) => ({
             ...d,
             open: true,
