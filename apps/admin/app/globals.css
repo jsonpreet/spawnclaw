@@ -1,9 +1,10 @@
 @import "tailwindcss";
+@import "goey-toast/dist/index.css";
 
 @theme {
   /* Brand Colors - matching frontend */
-  --color-highlight: #F76F08;
-  --color-highlight-hover: #C73E02;
+  --color-highlight: #f76f08;
+  --color-highlight-hover: #c73e02;
   --color-brand-green: #48926b;
   --color-brand-green-hover: #3d7d5a;
 
@@ -13,11 +14,11 @@
   --color-dark: #1c1917;
   --color-muted: #78716c;
   --color-border: #e7e5e4;
-  --color-border-highlight: #F76F08;
+  --color-border-highlight: #f76f08;
 
   /* Legacy aliases */
-  --color-accent: #F76F08;
-  --color-accent-hover: #C73E02;
+  --color-accent: #f76f08;
+  --color-accent-hover: #c73e02;
 
   --font-display: var(--font-syne), system-ui, sans-serif;
   --font-body: var(--font-dm-sans), system-ui, sans-serif;

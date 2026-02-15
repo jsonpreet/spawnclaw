@@ -121,12 +121,6 @@ server {
     # ssl_certificate /etc/letsencrypt/live/server.spawnclaw.com/fullchain.pem;
     # ssl_certificate_key /etc/letsencrypt/live/server.spawnclaw.com/privkey.pem;
 
-    # Security headers
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-XSS-Protection "1; mode=block" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-
     # Proxy to your API (adjust port as needed)
     location / {
         proxy_pass http://localhost:3000;
