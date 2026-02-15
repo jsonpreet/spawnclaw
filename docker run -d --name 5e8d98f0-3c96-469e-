@@ -77,3 +77,22 @@ docker run -it --dns 8.8.8.8 --dns 8.8.4.4 \
       docker exec e5c747cb-f109-4aac-a4c6-71e28218414a openclaw config get tools.web_search.enabled
 
       docker exec -it e5c747cb-f109-4aac-a4c6-71e28218414a /bin/bash nano ~/.openclaw/openclaw.json
+
+
+
+
+      Manual Verification
+# Test HTTPS
+curl -I https://server.spawnclaw.com
+# Check certificate expiry
+openssl s_client -connect server.spawnclaw.com:443 -servername server.spawnclaw.com </dev/null 2>/dev/null | openssl x509 -noout -dates
+
+
+
+. SSH into your VPS server
+Installation
+Run these commands on your VPS:
+# Clone or update the repo
+cd /path/to/spawnclaw
+# Run the SSL setup script
+sudo bash scripts/setup-ssl.sh
