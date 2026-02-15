@@ -1166,11 +1166,12 @@ app.get("/api/analytics/summary", async (req, res) => {
   if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
   try {
-    // For now, use default provider. In multi-provider setup, we'd need to aggregate.
-    const provider = computePool.getProvider("docker-default");
-    if (!provider)
+    // Get first available provider
+    const providers = computePool.getProviders();
+    if (!providers || providers.length === 0)
       return res.status(400).json({ error: "Provider not available" });
 
+    const provider = computePool.getProvider(providers[0].id);
     const data = await provider.getAnalyticsSummary();
     res.json(data);
   } catch (error) {
