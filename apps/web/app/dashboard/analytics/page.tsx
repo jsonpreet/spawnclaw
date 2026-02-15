@@ -167,7 +167,7 @@ export default function AnalyticsPage() {
                   >
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium text-dark capitalize">
-                        {instance.activator}
+                        {instance.name}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded text-xs font-medium ${

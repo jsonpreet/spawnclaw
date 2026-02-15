@@ -1,10 +1,11 @@
-import * as settingsCache from './settings-cache.js';
+import * as settingsCache from "./settings-cache.js";
 
-const OPENROUTER_API_BASE = 'https://openrouter.ai/api/v1';
+const OPENROUTER_API_BASE = "https://openrouter.ai/api/v1";
 
 function getProvisioningKey() {
-  const key = settingsCache.get('OPENROUTER_PROVISIONING_KEY');
-  if (!key) throw new Error('OPENROUTER_PROVISIONING_KEY not configured in settings');
+  const key = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
+  if (!key)
+    throw new Error("OPENROUTER_PROVISIONING_KEY not configured in settings");
   return key;
 }
 
@@ -16,10 +17,10 @@ function getProvisioningKey() {
  */
 export async function createKey(name, limitUsd) {
   const resp = await fetch(`${OPENROUTER_API_BASE}/keys`, {
-    method: 'POST',
+    method: "POST",
     headers: {
-      'Authorization': `Bearer ${getProvisioningKey()}`,
-      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getProvisioningKey()}`,
+      "Content-Type": "application/json",
     },
     body: JSON.stringify({
       name,
@@ -46,8 +47,11 @@ export async function createKey(name, limitUsd) {
  * @returns {Promise<Array<{ hash: string, name: string, usage: number, limit: number, limit_remaining: number, disabled: boolean }>>}
  */
 export async function listKeys() {
+  const key = getProvisioningKey();
+  console.log("[listKeys] Using key:", key.substring(0, 15) + "...");
+
   const resp = await fetch(`${OPENROUTER_API_BASE}/keys`, {
-    headers: { 'Authorization': `Bearer ${getProvisioningKey()}` },
+    headers: { Authorization: `Bearer ${key}` },
   });
 
   if (!resp.ok) {
@@ -66,10 +70,10 @@ export async function listKeys() {
  */
 export async function updateKeyLimit(keyHash, newLimitUsd) {
   const resp = await fetch(`${OPENROUTER_API_BASE}/keys/${keyHash}`, {
-    method: 'PATCH',
+    method: "PATCH",
     headers: {
-      'Authorization': `Bearer ${getProvisioningKey()}`,
-      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getProvisioningKey()}`,
+      "Content-Type": "application/json",
     },
     body: JSON.stringify({ limit: newLimitUsd }),
   });
@@ -88,8 +92,8 @@ export async function updateKeyLimit(keyHash, newLimitUsd) {
  */
 export async function deleteKey(keyHash) {
   const resp = await fetch(`${OPENROUTER_API_BASE}/keys/${keyHash}`, {
-    method: 'DELETE',
-    headers: { 'Authorization': `Bearer ${getProvisioningKey()}` },
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${getProvisioningKey()}` },
   });
 
   if (!resp.ok) {
