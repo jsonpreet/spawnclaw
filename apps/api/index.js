@@ -1167,13 +1167,29 @@ app.get("/api/analytics/summary", async (req, res) => {
   if (!userId) return res.status(401).json({ error: "Unauthorized" });
 
   try {
-    // Get first available provider
     const providers = computePool.getProviders();
     if (!providers || providers.length === 0)
       return res.status(400).json({ error: "Provider not available" });
 
     const provider = computePool.getProvider(providers[0].id);
     const data = await provider.getAnalyticsSummary();
+
+    // Enrich with instance names from database
+    const instanceIds = data.instances?.map((i) => i.instanceId) || [];
+    const instanceNames = {};
+    for (const id of instanceIds) {
+      const inst = await getInstanceById(id);
+      if (inst) instanceNames[id] = inst.name;
+    }
+
+    // Add name to each instance
+    if (data.instances) {
+      data.instances = data.instances.map((i) => ({
+        ...i,
+        name: instanceNames[i.instanceId] || i.instanceId,
+      }));
+    }
+
     res.json(data);
   } catch (error) {
     res.status(500).json({ error: error.message });
