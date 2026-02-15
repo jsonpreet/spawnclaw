@@ -29,6 +29,16 @@ export async function syncUsage() {
   }
 
   try {
+    const provisioningKey = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
+    if (!provisioningKey) {
+      console.log("[UsageSync] OPENROUTER_PROVISIONING_KEY not in cache");
+      return;
+    }
+    console.log(
+      "[UsageSync] Using provisioning key:",
+      provisioningKey.substring(0, 10) + "...",
+    );
+
     const activeKeys = await getActiveOpenRouterKeys();
     if (activeKeys.length === 0) return;
 
