@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { apiClient, Instance } from "@/lib/api";
 import Editor from "@monaco-editor/react";
-import { toast } from "goey-toast";
+import { goeyToast as toast } from "goey-toast";
 
 interface FileItem {
   name: string;
