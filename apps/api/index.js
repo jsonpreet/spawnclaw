@@ -191,13 +191,14 @@ if (process.env.SPAWN_AGENT_URL && process.env.SPAWN_AGENT_SECRET) {
 
 // Helper to register a provider in ComputePool from a DB row
 function registerProviderFromDb(p) {
+  const secret = process.env.SPAWN_AGENT_SECRET || p.secret;
   computePool.registerProvider(
     p.id,
     new DockerProvider({
       id: p.id,
       name: p.name,
       url: p.url,
-      secret: p.secret,
+      secret: secret,
       region: p.region || "default",
       maxInstances: p.max_instances || 50,
       priority: p.priority || 5,
