@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Syne, DM_Sans } from "next/font/google";
 import "./globals.css";
 import { DynamicProviders } from "@/components/DynamicProviders";
-import { GoeyToaster } from "goey-toast";
+import { ToasterProvider } from "@/components/ToasterProvider";
 
 const syne = Syne({
   subsets: ["latin"],
@@ -32,7 +32,7 @@ export default function AdminLayout({
     <html lang="en" className={`${syne.variable} ${dmSans.variable}`}>
       <body className="bg-[#0a0a0f] text-white min-h-screen">
         <DynamicProviders>{children}</DynamicProviders>
-        <GoeyToaster position="bottom-right" />
+        <ToasterProvider />
       </body>
     </html>
   );
