@@ -35,6 +35,9 @@ export interface Instance {
   selectedModels: string[];
   status: string;
   gatewayEndpoint: string;
+  gatewayToken?: string;
+  serverIp?: string;
+  port?: number;
   createdAt: string;
   updatedAt?: string;
   memory?: string;
