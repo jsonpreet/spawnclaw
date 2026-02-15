@@ -75,8 +75,8 @@ export default function DashboardLayout({
   const { isConnected, address, disconnect, connect, isConnecting } =
     useWallet();
   const [credits, setCredits] = useState<{
-    used: number;
-    limit: number;
+    balance: number;
+    monthlyFree: number;
   } | null>(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [tokenBalance, setTokenBalance] = useState<string | null>(null);
@@ -104,7 +104,7 @@ export default function DashboardLayout({
       apiClient
         .getCredits()
         .then((d) =>
-          setCredits({ used: d.credits, limit: d.monthlyFree || 500 }),
+          setCredits({ balance: d.credits, monthlyFree: d.monthlyFree || 500 }),
         )
         .catch(() => {});
       loadTokenBalance();
@@ -169,7 +169,7 @@ export default function DashboardLayout({
   };
 
   const creditsPercent = credits
-    ? Math.min(100, Math.round((credits.used / credits.limit) * 100))
+    ? Math.min(100, Math.round((credits.balance / 1000) * 100)) // Relative to $10 baseline
     : 0;
 
   return (
@@ -316,19 +316,13 @@ export default function DashboardLayout({
                   AI Credits
                 </span>
                 <span className="text-xs text-muted">
-                  {credits.used}/{credits.limit}
+                  {credits.balance} credits
                 </span>
               </div>
               <div className="w-full bg-border rounded-full h-2">
                 <div
-                  className={`h-2 rounded-full transition-all duration-500 ${
-                    creditsPercent > 80
-                      ? "bg-red-500"
-                      : creditsPercent > 50
-                        ? "bg-amber-500"
-                        : "bg-highlight"
-                  }`}
-                  style={{ width: `${creditsPercent}%` }}
+                  className="h-2 rounded-full transition-all duration-500 bg-highlight"
+                  style={{ width: `${Math.min(creditsPercent, 100)}%` }}
                 />
               </div>
               <Link

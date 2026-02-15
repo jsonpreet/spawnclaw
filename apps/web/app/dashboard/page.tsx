@@ -14,8 +14,8 @@ export default function HubPage() {
   const [availableInstances, setAvailableInstances] = useState<number>(0);
   const [instances, setInstances] = useState<Instance[]>([]);
   const [credits, setCredits] = useState<{
-    used: number;
-    limit: number;
+    balance: number;
+    monthlyFree: number;
   } | null>(null);
   const [billing, setBilling] = useState<any[]>([]);
 
@@ -31,11 +31,12 @@ export default function HubPage() {
           setAvailableInstances(d.packages);
         }),
         apiClient.getInstances().then(setInstances),
-        apiClient
-          .getCredits()
-          .then((d) =>
-            setCredits({ used: d.credits, limit: d.monthlyFree || 500 }),
-          ),
+        apiClient.getCredits().then((d) =>
+          setCredits({
+            balance: d.credits,
+            monthlyFree: d.monthlyFree || 500,
+          }),
+        ),
         apiClient.getBilling().then((d) => setBilling(d.slice(0, 5))),
       ]);
       setLoading(false);
@@ -51,7 +52,7 @@ export default function HubPage() {
     (i) => i.status === "pending" || i.status === "initializing",
   ).length;
   const creditsPercent = credits
-    ? Math.min(100, Math.round((credits.used / credits.limit) * 100))
+    ? Math.min(100, Math.round((credits.balance / 1000) * 100)) // Show relative to $10 baseline
     : 0;
 
   if (loading) {
@@ -102,11 +103,9 @@ export default function HubPage() {
             AI Credits
           </div>
           <div className="text-xl font-bold text-dark">
-            ${((credits?.used ?? 0) / 100).toFixed(2)}
+            ${((credits?.balance ?? 0) / 100).toFixed(2)}
           </div>
-          <div className="text-xs text-muted mt-0.5">
-            of ${((credits?.limit ?? 0) / 100).toFixed(2)} used
-          </div>
+          <div className="text-xs text-muted mt-0.5">credit balance</div>
         </div>
       </div>
 
@@ -388,26 +387,18 @@ export default function HubPage() {
               <>
                 <div className="flex items-end justify-between mb-2">
                   <span className="text-2xl font-bold text-dark">
-                    ${(credits.used / 100).toFixed(2)}
+                    ${(credits.balance / 100).toFixed(2)}
                   </span>
-                  <span className="text-sm text-muted">
-                    / ${(credits.limit / 100).toFixed(2)}
-                  </span>
+                  <span className="text-sm text-muted">credits available</span>
                 </div>
                 <div className="w-full bg-border rounded-full h-2.5 mb-2">
                   <div
-                    className={`h-2.5 rounded-full transition-all duration-500 ${
-                      creditsPercent > 80
-                        ? "bg-red-500"
-                        : creditsPercent > 50
-                          ? "bg-amber-500"
-                          : "bg-highlight"
-                    }`}
-                    style={{ width: `${creditsPercent}%` }}
+                    className="h-2.5 rounded-full transition-all duration-500 bg-highlight"
+                    style={{ width: `${Math.min(creditsPercent, 100)}%` }}
                   />
                 </div>
                 <p className="text-xs text-muted">
-                  {creditsPercent}% of monthly credits used
+                  {credits.monthlyFree} monthly free credits included
                 </p>
               </>
             )}
