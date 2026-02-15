@@ -1627,20 +1627,25 @@ app.post("/api/instances/create", async (req, res) => {
     const sm = Array.isArray(selectedModels) ? selectedModels : [];
     const requestedModel = resolveRequestedModel({ model, selectedModels: sm });
 
-    // Get provider
-    const providers = await getAllProviders();
-    const provider = providers[0];
-    if (!provider) {
-      return res.status(500).json({ error: "No provider available" });
-    }
-
-    const dockerProvider = new DockerProvider(provider.url);
-    const spawnResult = await dockerProvider.spawn({
+    const spawnConfig = {
       instanceId,
       channel: ch,
       config: cc,
       model: requestedModel,
-    });
+      memory: process.env.INSTANCE_MEMORY || "1g",
+      cpus: process.env.INSTANCE_CPUS || "1",
+      gatewayToken: crypto.randomBytes(32).toString("hex"),
+    };
+
+    let spawnResult;
+    try {
+      spawnResult = await computePool.spawn(spawnConfig);
+    } catch (spawnError) {
+      console.error("Spawn failed:", spawnError.message);
+      return res
+        .status(500)
+        .json({ error: `Failed to spawn instance: ${spawnError.message}` });
+    }
 
     await insertInstance({
       id: instanceId,
@@ -1651,9 +1656,10 @@ app.post("/api/instances/create", async (req, res) => {
       channel_config: JSON.stringify(cc),
       selected_models: JSON.stringify(sm),
       gateway_endpoint: spawnResult.gatewayEndpoint,
+      gateway_token: spawnConfig.gatewayToken,
       container_id: spawnResult.containerId,
       status: spawnResult.status || "running",
-      provider_id: provider.id,
+      provider_id: spawnResult.providerId || "docker-default",
     });
 
     res.json({
