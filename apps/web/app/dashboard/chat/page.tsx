@@ -59,7 +59,7 @@ export default function ChatPage() {
     const endpoint =
       selectedInstance.gatewayEndpoint?.replace(/^http/, "ws") ||
       `ws://173.249.24.210:18790`;
-    // Use wallet address as token for authentication
+    // Use gateway token as password for authentication
     const token = selectedInstance.gatewayToken || address;
     const wsUrl = `${endpoint}?token=${token}`;
 
@@ -67,8 +67,8 @@ export default function ChatPage() {
 
     const client = new GatewayClient(
       wsUrl,
-      token,
       undefined,
+      token, // use as password
       selectedInstance.id,
     );
     gatewayClientRef.current = client;

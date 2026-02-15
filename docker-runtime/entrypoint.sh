@@ -468,14 +468,15 @@ if [ -n "$GATEWAY_TOKEN" ]; then
       config.gateway = config.gateway || {};
       config.gateway.auth = config.gateway.auth || {};
       config.gateway.auth.token = process.env.GATEWAY_TOKEN;
-      config.gateway.auth.mode = 'token';
-      // Allow all origins for control UI (needed for SpawnClaw web dashboard)
+      config.gateway.auth.mode = 'password';
+      // Allow all origins and insecure auth for control UI (needed for SpawnClaw web dashboard)
       config.gateway.controlUi = config.gateway.controlUi || {};
       config.gateway.controlUi.allowedOrigins = ['*'];
+      config.gateway.controlUi.allowInsecureAuth = true;
       fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
       console.log('Gateway authentication token configured');
     "
-    log_info "Gateway authentication enabled (token mode)"
+    log_info "Gateway authentication enabled (password mode)"
   fi
 else
   log_debug "GATEWAY_TOKEN not set, gateway will be open (not recommended for production)"
