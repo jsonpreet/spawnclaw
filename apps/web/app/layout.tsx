@@ -3,6 +3,7 @@ import { Syne, DM_Sans } from "next/font/google";
 import "./globals.css";
 import { ConditionalNavbar } from "@/components/ConditionalNavbar";
 import { DynamicProviders } from "@/components/DynamicProviders";
+import { Toaster } from "goey-toast";
 
 const syne = Syne({
   subsets: ["latin"],
@@ -36,6 +37,7 @@ export default function RootLayout({
           <ConditionalNavbar />
           <main className="min-h-screen">{children}</main>
         </DynamicProviders>
+        <Toaster position="bottom-right" />
       </body>
     </html>
   );

@@ -7,6 +7,7 @@ import { adminApi } from "@/lib/admin-api";
 import ProvisioningModal from "@/components/ProvisioningModal";
 import MetricsModal from "@/components/MetricsModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { toast } from "goey-toast";
 
 interface ProviderForm {
   id: string;
@@ -50,7 +51,9 @@ export default function ProvidersPage() {
   );
   const [sshPassword, setSshPassword] = useState("");
   const [sshPrivateKey, setSshPrivateKey] = useState("");
-  const [repoUrl, setRepoUrl] = useState("https://github.com/jsonpreet/spawnclaw.git");
+  const [repoUrl, setRepoUrl] = useState(
+    "https://github.com/jsonpreet/spawnclaw.git",
+  );
   const [githubToken, setGithubToken] = useState("");
   const [showSshPassword, setShowSshPassword] = useState(false);
   const [showGithubToken, setShowGithubToken] = useState(false);
@@ -163,6 +166,7 @@ export default function ProvidersPage() {
         };
         if (form.secret) updateData.secret = form.secret;
         await adminApi.updateProvider(editingId, updateData);
+        toast.success("Server updated successfully");
         setShowForm(false);
         await loadProviders();
       } else {
@@ -170,6 +174,7 @@ export default function ProvidersPage() {
           ...form,
           url,
         });
+        toast.success("Server added successfully");
         setShowForm(false);
         await loadProviders();
 
@@ -180,6 +185,7 @@ export default function ProvidersPage() {
         }
       }
     } catch (err) {
+      toast.error((err as Error).message);
       setError((err as Error).message);
     } finally {
       setSaving(false);
@@ -198,16 +204,10 @@ export default function ProvidersPage() {
         (async () => {
           try {
             await adminApi.deleteProvider(id);
+            toast.success("Provider deleted successfully");
             await loadProviders();
           } catch (err) {
-            setDialog((d) => ({
-              ...d,
-              open: true,
-              title: "Error",
-              message: "Failed: " + (err as Error).message,
-              showCancel: false,
-              onConfirm: closeDialog,
-            }));
+            toast.error("Failed: " + (err as Error).message);
           }
         })();
       },
@@ -217,15 +217,12 @@ export default function ProvidersPage() {
   const toggleEnabled = async (p: any) => {
     try {
       await adminApi.toggleProvider(p.id, !p.enabled);
+      toast.success(
+        `Provider ${!p.enabled ? "enabled" : "disabled"} successfully`,
+      );
       await loadProviders();
     } catch (err) {
-      setDialog({
-        open: true,
-        title: "Error",
-        message: "Failed: " + (err as Error).message,
-        showCancel: false,
-        onConfirm: closeDialog,
-      });
+      toast.error("Failed: " + (err as Error).message);
     }
   };
 
@@ -241,24 +238,11 @@ export default function ProvidersPage() {
         (async () => {
           try {
             await adminApi.restartProvider(id);
-            setDialog((d) => ({
-              ...d,
-              open: true,
-              title: "Restarting",
-              message:
-                "Spawn agent is restarting. It will be back online in a few seconds.",
-              showCancel: false,
-              onConfirm: closeDialog,
-            }));
+            toast.success(
+              "Spawn agent is restarting. It will be back online in a few seconds.",
+            );
           } catch (err) {
-            setDialog((d) => ({
-              ...d,
-              open: true,
-              title: "Error",
-              message: "Failed: " + (err as Error).message,
-              showCancel: false,
-              onConfirm: closeDialog,
-            }));
+            toast.error("Failed: " + (err as Error).message);
           }
         })();
       },
@@ -289,27 +273,54 @@ export default function ProvidersPage() {
           try {
             await adminApi.updateServer(id);
             setUpdatingId(null);
-            setDialog((d) => ({
-              ...d,
-              open: true,
-              title: "Update started",
-              message:
-                "The server is pulling latest code and restarting. It may be back in 10–30 seconds.",
-              showCancel: false,
-              onConfirm: closeDialog,
-            }));
+            toast.success(
+              "The server is pulling latest code and restarting. It may be back in 10–30 seconds.",
+            );
           } catch (err) {
             setUpdatingId(null);
-            setDialog((d) => ({
-              ...d,
-              open: true,
-              title: "Error",
-              message: "Failed: " + (err as Error).message,
-              showCancel: false,
-              onConfirm: closeDialog,
-            }));
+            toast.error("Failed: " + (err as Error).message);
           }
         })();
+      },
+    });
+  };
+
+  const clearDockerCache = async (id: string, name: string) => {
+    setDialog({
+      open: true,
+      title: "Clear Docker Cache",
+      message: `Clear Docker build cache on ${name}? This fixes "parent snapshot does not exist" build errors.`,
+      confirmLabel: "Clear Cache",
+      showCancel: true,
+      onConfirm: async () => {
+        try {
+          await adminApi.clearDockerCache(id);
+          toast.success(
+            "Docker build cache cleared successfully. Try your operation again.",
+          );
+        } catch (err) {
+          toast.error("Failed: " + (err as Error).message);
+        }
+      },
+    });
+  };
+
+  const pruneDockerImages = async (id: string, name: string) => {
+    setDialog({
+      open: true,
+      title: "Prune Docker Images",
+      message: `Remove dangling Docker images on ${name}? This frees up disk space.`,
+      confirmLabel: "Prune",
+      showCancel: true,
+      onConfirm: async () => {
+        try {
+          await adminApi.pruneDockerImages(id);
+          toast.success(
+            "Dangling images removed successfully. Disk space has been freed.",
+          );
+        } catch (err) {
+          toast.error("Failed: " + (err as Error).message);
+        }
       },
     });
   };
@@ -328,7 +339,8 @@ export default function ProvidersPage() {
             ...d,
             open: true,
             title: "Cache Cleared",
-            message: "Docker build cache cleared successfully. Try your operation again.",
+            message:
+              "Docker build cache cleared successfully. Try your operation again.",
             showCancel: false,
             onConfirm: closeDialog,
           }));
@@ -360,7 +372,8 @@ export default function ProvidersPage() {
             ...d,
             open: true,
             title: "Images Pruned",
-            message: "Dangling images removed successfully. Disk space has been freed.",
+            message:
+              "Dangling images removed successfully. Disk space has been freed.",
             showCancel: false,
             onConfirm: closeDialog,
           }));
@@ -420,9 +433,7 @@ export default function ProvidersPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="font-display font-bold text-2xl text-dark">
-            Servers
-          </h1>
+          <h1 className="font-display font-bold text-2xl text-dark">Servers</h1>
           <p className="text-muted text-sm mt-1">
             Manage your VPS Docker servers.
           </p>
@@ -885,7 +896,9 @@ export default function ProvidersPage() {
               {/* Instance slots (control plane) – live Docker state is in Metrics */}
               <div className="mb-3">
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="text-muted">Instance slots (control plane)</span>
+                  <span className="text-muted">
+                    Instance slots (control plane)
+                  </span>
                   <span className="text-dark font-medium">
                     {p.running_instances ?? 0} / {p.max_instances}
                   </span>
@@ -905,7 +918,8 @@ export default function ProvidersPage() {
                   />
                 </div>
                 <p className="text-xs text-muted mt-1">
-                  {p.max_instances - (p.running_instances ?? 0)} slots free · Live Docker state in Metrics
+                  {p.max_instances - (p.running_instances ?? 0)} slots free ·
+                  Live Docker state in Metrics
                 </p>
               </div>
 

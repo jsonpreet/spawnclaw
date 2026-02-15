@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useWallet } from "@/components/WalletProvider";
 import { apiClient } from "@/lib/api";
 import Link from "next/link";
+import { toast } from "goey-toast";
 
 export default function CreditsPage() {
   const { address, isConnected } = useWallet();
@@ -53,8 +54,12 @@ export default function CreditsPage() {
     try {
       const result = await apiClient.validateCoupon(couponCode.trim());
       setCouponResult(result);
+      toast.success(
+        `Coupon applied: ${result.type === "percent" ? `${result.value}% off` : `$${result.value} off`}`,
+      );
     } catch (err) {
       setCouponError((err as Error).message);
+      toast.error((err as Error).message);
     }
   };
 
@@ -67,13 +72,14 @@ export default function CreditsPage() {
         pkg.id,
         couponResult?.valid ? couponCode.trim() : undefined,
       );
-      setSuccess(
+      toast.success(
         `Purchased ${result.creditsAdded} credits! New balance: ${result.newCredits}`,
       );
       setCouponCode("");
       setCouponResult(null);
       await loadData();
     } catch (err) {
+      toast.error((err as Error).message);
       setError((err as Error).message);
     } finally {
       setPurchasing(null);

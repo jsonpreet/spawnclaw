@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { adminApi } from "@/lib/admin-api";
 import CreateInstanceModal from "@/components/CreateInstanceModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { toast } from "goey-toast";
 
 export default function InstancesPage() {
   const [instances, setInstances] = useState<any[]>([]);
@@ -61,17 +62,11 @@ export default function InstancesPage() {
         setActionId(id);
         try {
           await adminApi.stopInstance(id);
+          toast.success("Instance stopped successfully");
           await loadInstances();
         } catch (err) {
           console.error("Failed to stop instance:", err);
-          setConfirmDialog({
-            open: true,
-            title: "Error",
-            message: "Failed to stop instance: " + (err as Error).message,
-            onConfirm: () => {},
-            showCancel: false,
-            confirmLabel: "OK",
-          });
+          toast.error("Failed to stop instance: " + (err as Error).message);
         } finally {
           setActionId(null);
         }
@@ -81,17 +76,19 @@ export default function InstancesPage() {
 
   const confirmDeleteInstance = async () => {
     if (!deleteId || typeof deleteId !== "string" || !deleteId.trim()) {
-      setDeleteError("Invalid instance id.");
+      toast.error("Invalid instance id.");
       return;
     }
     setDeleteError(null);
     setActionId(deleteId);
     try {
       await adminApi.deleteInstance(deleteId.trim());
+      toast.success("Instance deleted successfully");
       setDeleteId(null);
       await loadInstances();
     } catch (err) {
       const msg = (err as Error).message;
+      toast.error("Failed: " + msg);
       if (msg.includes("404") || msg.includes("Not found")) {
         setDeleteError(
           "Instance not found. Either it was already deleted, or the API server needs to be restarted with the latest code (so the Delete endpoint is available). Refresh the list, then try again.",
@@ -114,9 +111,11 @@ export default function InstancesPage() {
         `/api/admin/instances/${restartId}/restart`,
         { method: "POST" },
       );
+      toast.success(res.message || "Restart signal sent.");
       setRestartSuccess(res.message || "Restart signal sent.");
       await loadInstances();
     } catch (err) {
+      toast.error("Failed: " + (err as Error).message);
       setRestartError("Failed: " + (err as Error).message);
     } finally {
       setActionId(null);

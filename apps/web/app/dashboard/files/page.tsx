@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { apiClient, Instance } from "@/lib/api";
 import Editor from "@monaco-editor/react";
+import { toast } from "goey-toast";
 
 interface FileItem {
   name: string;
@@ -253,7 +254,7 @@ export default function FilesPage() {
         try {
           contentToSave = JSON.parse(fileContent);
         } catch {
-          setError("Invalid JSON format");
+          toast.error("Invalid JSON format");
           setSaving(false);
           return;
         }
@@ -264,10 +265,12 @@ export default function FilesPage() {
         selectedFile.path,
         contentToSave,
       );
+      toast.success("File saved successfully");
       setSuccess("File saved successfully");
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       console.error("Failed to save file:", err);
+      toast.error("Failed to save file");
       setError("Failed to save file");
     } finally {
       setSaving(false);
@@ -295,10 +298,9 @@ export default function FilesPage() {
       a.click();
       URL.revokeObjectURL(url);
 
-      setSuccess(`Downloaded ${file.name}`);
-      setTimeout(() => setSuccess(null), 3000);
+      toast.success(`Downloaded ${file.name}`);
     } catch (err) {
-      setError("Failed to download file");
+      toast.error("Failed to download file");
     }
   };
 
@@ -319,11 +321,10 @@ export default function FilesPage() {
       a.click();
       URL.revokeObjectURL(url);
 
-      setSuccess(`Downloaded ${item.name} as zip`);
-      setTimeout(() => setSuccess(null), 3000);
+      toast.success(`Downloaded ${item.name} as zip`);
     } catch (err) {
       console.error("Failed to download directory:", err);
-      setError("Failed to download directory");
+      toast.error("Failed to download directory");
     }
     setContextMenu(null);
   };
@@ -343,6 +344,7 @@ export default function FilesPage() {
         try {
           contentToSave = JSON.parse(newFileContent);
         } catch {
+          toast.error("Invalid JSON format");
           setError("Invalid JSON format");
           return;
         }
@@ -353,13 +355,13 @@ export default function FilesPage() {
         fullPath,
         contentToSave,
       );
-      setSuccess(`File ${newFileName} uploaded`);
+      toast.success(`File ${newFileName} uploaded`);
       setNewFileName("");
       setNewFileContent("");
       setShowUploadForm(false);
       buildFileTree();
-      setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
+      toast.error("Failed to upload file");
       setError("Failed to upload file");
     } finally {
       setLoadingFiles(false);

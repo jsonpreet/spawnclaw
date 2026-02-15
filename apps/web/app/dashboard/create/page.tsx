@@ -6,6 +6,7 @@ import { apiClient } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { toast } from "goey-toast";
 import {
   FEATURED_MODELS,
   AUTO_MODEL_ID,
@@ -195,6 +196,8 @@ export default function CreateInstanceWizard() {
     setLoading(true);
     setError("");
 
+    const loadingToast = toast.loading("Creating instance...");
+
     try {
       apiClient.setToken(address!);
 
@@ -218,8 +221,12 @@ export default function CreateInstanceWizard() {
         selectedModels: [formData.selectedModel],
       });
 
+      toast.dismiss(loadingToast);
+      toast.success("Instance created successfully!");
       router.push(`/dashboard/instances/${response.instanceId}`);
     } catch (err) {
+      toast.dismiss(loadingToast);
+      toast.error((err as Error).message);
       setError((err as Error).message);
     } finally {
       setLoading(false);

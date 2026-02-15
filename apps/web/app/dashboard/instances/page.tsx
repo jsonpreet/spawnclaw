@@ -5,6 +5,7 @@ import { useWallet } from "@/components/WalletProvider";
 import { apiClient, Instance } from "@/lib/api";
 import Link from "next/link";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { toast } from "goey-toast";
 
 export default function InstancesPage() {
   const { address, isConnected } = useWallet();
@@ -122,16 +123,10 @@ export default function InstancesPage() {
         try {
           setStoppingInstance(id);
           await apiClient.stopInstance(id);
+          toast.success("Instance stopped successfully");
           await loadInstances();
         } catch (error) {
-          setConfirmDialog({
-            open: true,
-            title: "Error",
-            message: "Failed to stop instance: " + (error as Error).message,
-            onConfirm: () => {},
-            showCancel: false,
-            confirmLabel: "OK",
-          });
+          toast.error("Failed to stop instance: " + (error as Error).message);
         } finally {
           setStoppingInstance(null);
         }
@@ -148,16 +143,12 @@ export default function InstancesPage() {
         try {
           setRestartingInstance(id);
           await apiClient.restartInstance(id);
+          toast.success("Instance restarted successfully");
           await loadInstances();
         } catch (error) {
-          setConfirmDialog({
-            open: true,
-            title: "Error",
-            message: "Failed to restart instance: " + (error as Error).message,
-            onConfirm: () => {},
-            showCancel: false,
-            confirmLabel: "OK",
-          });
+          toast.error(
+            "Failed to restart instance: " + (error as Error).message,
+          );
         } finally {
           setRestartingInstance(null);
         }
@@ -177,16 +168,10 @@ export default function InstancesPage() {
         try {
           setDeletingInstance(id);
           await apiClient.deleteInstance(id);
+          toast.success("Instance deleted successfully");
           await loadInstances();
         } catch (error) {
-          setConfirmDialog({
-            open: true,
-            title: "Error",
-            message: "Failed to delete instance: " + (error as Error).message,
-            onConfirm: () => {},
-            showCancel: false,
-            confirmLabel: "OK",
-          });
+          toast.error("Failed to delete instance: " + (error as Error).message);
         } finally {
           setDeletingInstance(null);
         }

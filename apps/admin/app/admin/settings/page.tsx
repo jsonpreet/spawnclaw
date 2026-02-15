@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { adminApi } from "@/lib/admin-api";
+import { toast } from "goey-toast";
 
 interface SettingField {
   key: string;
@@ -118,9 +119,11 @@ export default function SettingsPage() {
         g.fields.map((f) => ({ key: f.key, value: values[f.key] || "" })),
       );
       await adminApi.updateSettings(entries);
+      toast.success("Settings saved successfully");
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (err) {
+      toast.error((err as Error).message);
       setError((err as Error).message);
     } finally {
       setSaving(false);
