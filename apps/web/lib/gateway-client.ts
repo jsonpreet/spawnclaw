@@ -57,7 +57,7 @@ export class GatewayClient {
     this.onClose = onClose;
     this.onHello = onHello;
     this.closed = false;
-    this.connect();
+    this.establishConnection();
   }
 
   stop() {
@@ -70,7 +70,7 @@ export class GatewayClient {
     return this.connected;
   }
 
-  private connect() {
+  private establishConnection() {
     if (this.closed) return;
     this.ws = new WebSocket(this.url);
     this.ws.withCredentials = true;
