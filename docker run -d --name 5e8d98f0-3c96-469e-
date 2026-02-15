@@ -30,6 +30,7 @@ curl https://openrouter.ai/api/v1/keys \
 
   docker logs -f fdaefefe-fecc-436c-86c3-a880c60a399f
 
+docker exec -it ffe21b6c-5f72-4947-b799-aa71e1e195e2 bash
 
   docker exec ffe21b6c-5f72-4947-b799-aa71e1e195e2 sh -c '
   TOKEN="8301905692:AAFqzj8jakz0wqNsuesCqTfNobspiTYdkg8"

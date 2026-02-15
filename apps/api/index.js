@@ -118,6 +118,7 @@ import {
   seedAiProviders,
   seedChannels,
   seedInstancePackages,
+  getAllProviders,
 } from "./db.js";
 import * as openrouterKeysService from "./openrouter-keys.js";
 import { startUsageSync } from "./usage-sync.js";
