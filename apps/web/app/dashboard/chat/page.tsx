@@ -148,7 +148,7 @@ export default function ChatPage() {
           setMessages((prev) => [
             ...prev,
             {
-              id: "system-disconnect",
+              id: `system-disconnect-${Date.now()}`,
               text: "Disconnected from agent",
               sender: "agent",
               timestamp: Date.now(),
