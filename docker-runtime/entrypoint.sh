@@ -468,15 +468,14 @@ if [ -n "$GATEWAY_TOKEN" ]; then
       config.gateway = config.gateway || {};
       config.gateway.auth = config.gateway.auth || {};
       config.gateway.auth.token = process.env.GATEWAY_TOKEN;
-      config.gateway.auth.mode = 'password';
-      // Allow all origins and insecure auth for control UI (needed for SpawnClaw web dashboard)
+      config.gateway.auth.mode = 'none';
       config.gateway.controlUi = config.gateway.controlUi || {};
       config.gateway.controlUi.allowedOrigins = ['*'];
       config.gateway.controlUi.allowInsecureAuth = true;
       fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
-      console.log('Gateway authentication token configured');
+      console.log('Gateway authentication configured');
     "
-    log_info "Gateway authentication enabled (password mode)"
+    log_info "Gateway configured (auth disabled for SpawnClaw compatibility)"
   fi
 else
   log_debug "GATEWAY_TOKEN not set, gateway will be open (not recommended for production)"
@@ -495,9 +494,21 @@ log_info "  - Slack: $([ -n "$SLACK_BOT_TOKEN" ] && [ -n "$SLACK_APP_TOKEN" ] &&
 log_info "  - WhatsApp: $([ -n "$WHATSAPP_PHONE" ] && echo 'ENABLED (requires QR pairing)' || echo 'not configured')"
 log_info "=========================================="
 
-# Apply any pending doctor fixes so channels (e.g. Telegram) show as enabled at gateway startup
-# echo "Running final doctor check..."
-# openclaw doctor --fix 2>/dev/null || true
+# Configure gateway auth for SpawnClaw web dashboard compatibility (must be after doctor)
+if [ -f "$CONFIG_FILE" ]; then
+  node -e "
+    const fs = require('fs');
+    const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
+    config.gateway = config.gateway || {};
+    config.gateway.auth = config.gateway.auth || {};
+    config.gateway.auth.mode = 'none';
+    config.gateway.controlUi = config.gateway.controlUi || {};
+    config.gateway.controlUi.allowedOrigins = ['*'];
+    config.gateway.controlUi.allowInsecureAuth = true;
+    fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
+    console.log('SpawnClaw gateway auth configured');
+  "
+fi
 
 log_info "Starting OpenClaw Gateway on port $GATEWAY_PORT (bind: lan)..."
 log_info "Gateway will be accessible at: http://0.0.0.0:$GATEWAY_PORT"
