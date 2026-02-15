@@ -929,17 +929,15 @@ export default function InstanceDetails() {
           </div>
         </div>
 
-        {/* Row 4: Skills Manager */}
+        {/* Row 4: Skills Manager ≈
         <div id="skills" className="grid lg:grid-cols-3 gap-5">
-          {/* Column 1: Skills */}
           <div className="lg:col-span-2">
             <SkillsManager
               instanceId={instance.id}
               instanceStatus={instance.status}
             />
           </div>
-
-          {/* Column 2: Skills Info */}
+≈
           <div className="lg:col-span-1">
             <div className="card h-full">
               <h2 className="font-display font-bold text-base text-dark mb-4">
@@ -1000,8 +998,8 @@ export default function InstanceDetails() {
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </div>*/}
+      </div> 
 
       <ConfirmDialog
         open={confirmDialog.open}

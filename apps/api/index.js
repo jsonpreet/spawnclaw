@@ -125,6 +125,7 @@ import * as settingsCache from "./settings-cache.js";
 import * as provisioner from "./provisioner.js";
 import { ComputePool, SchedulerStrategy } from "./providers/compute-pool.js";
 import { DockerProvider } from "./providers/docker.js";
+import { initializeComputePool } from "./providers/index.js";
 import { resolveAuthWallet, verifyDynamicJwt } from "./auth.js";
 import { initX402, getX402Config } from "./x402.js";
 import { paymentMiddleware } from "@x402/express";
@@ -164,6 +165,9 @@ const computePool = new ComputePool({
   strategy: process.env.SCHEDULER_STRATEGY || SchedulerStrategy.PRIORITY_FIRST,
   defaultRegion: process.env.DEFAULT_REGION || "default",
 });
+
+// Register default providers from environment
+initializeComputePool();
 
 // Helper to register a provider in ComputePool from a DB row
 function registerProviderFromDb(p) {
