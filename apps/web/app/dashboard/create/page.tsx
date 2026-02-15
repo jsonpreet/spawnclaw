@@ -196,37 +196,38 @@ export default function CreateInstanceWizard() {
     setLoading(true);
     setError("");
 
-    const loadingToast = toast.loading("Creating instance...");
+    apiClient.setToken(address!);
+
+    // Prepare channel config with Telegram DM policy if applicable
+    const finalChannelConfig = { ...formData.channelConfig };
+
+    // Add Telegram DM policy to environment variables
+    if (formData.channel === "telegram") {
+      // If open mode selected, set TELEGRAM_ALLOW_ALL flag
+      if (formData.telegramDmPolicy === "open") {
+        finalChannelConfig.TELEGRAM_ALLOW_ALL = "true";
+      }
+    }
+
+    const createInstancePromise = apiClient.createInstance({
+      name: formData.name || undefined,
+      activator: "general",
+      channel: formData.channel,
+      channelConfig: finalChannelConfig,
+      model: formData.selectedModel,
+      selectedModels: [formData.selectedModel],
+    });
+
+    toast.promise(createInstancePromise, {
+      loading: "Creating instance...",
+      success: "Instance created successfully!",
+      error: (err: unknown) => (err as Error).message,
+    });
 
     try {
-      apiClient.setToken(address!);
-
-      // Prepare channel config with Telegram DM policy if applicable
-      const finalChannelConfig = { ...formData.channelConfig };
-
-      // Add Telegram DM policy to environment variables
-      if (formData.channel === "telegram") {
-        // If open mode selected, set TELEGRAM_ALLOW_ALL flag
-        if (formData.telegramDmPolicy === "open") {
-          finalChannelConfig.TELEGRAM_ALLOW_ALL = "true";
-        }
-      }
-
-      const response = await apiClient.createInstance({
-        name: formData.name || undefined,
-        activator: "general",
-        channel: formData.channel,
-        channelConfig: finalChannelConfig,
-        model: formData.selectedModel,
-        selectedModels: [formData.selectedModel],
-      });
-
-      toast.dismiss(loadingToast);
-      toast.success("Instance created successfully!");
+      const response = await createInstancePromise;
       router.push(`/dashboard/instances/${response.instanceId}`);
     } catch (err) {
-      toast.dismiss(loadingToast);
-      toast.error((err as Error).message);
       setError((err as Error).message);
     } finally {
       setLoading(false);
