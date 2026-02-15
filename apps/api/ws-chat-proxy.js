@@ -78,7 +78,12 @@ export async function handleChatConnection(clientWs, instanceId, token) {
       `[Chat Proxy] Connecting to gateway: ${gatewayUrl} for instance ${instanceId}`,
     );
 
-    gatewayWs = new WebSocket(gatewayUrl);
+    // Create WebSocket with headers to pass origin check
+    gatewayWs = new WebSocket(gatewayUrl, [], {
+      headers: {
+        Origin: "http://localhost:18789",
+      },
+    });
     let connectNonce = null;
 
     // 4. Gateway connection handlers

@@ -494,19 +494,15 @@ log_info "  - Slack: $([ -n "$SLACK_BOT_TOKEN" ] && [ -n "$SLACK_APP_TOKEN" ] &&
 log_info "  - WhatsApp: $([ -n "$WHATSAPP_PHONE" ] && echo 'ENABLED (requires QR pairing)' || echo 'not configured')"
 log_info "=========================================="
 
-# Configure gateway auth for SpawnClaw web dashboard compatibility (must be after doctor)
+# Remove gateway auth config entirely to avoid doctor reset issues
+# Just delete the gateway.auth section - no auth required for SpawnClaw
 if [ -f "$CONFIG_FILE" ]; then
   node -e "
     const fs = require('fs');
     const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
-    config.gateway = config.gateway || {};
-    config.gateway.auth = config.gateway.auth || {};
-    config.gateway.auth.mode = 'none';
-    config.gateway.controlUi = config.gateway.controlUi || {};
-    config.gateway.controlUi.allowedOrigins = ['*'];
-    config.gateway.controlUi.allowInsecureAuth = true;
+    delete config.gateway?.auth;
     fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
-    console.log('SpawnClaw gateway auth configured');
+    console.log('Gateway auth removed');
   "
 fi
 
