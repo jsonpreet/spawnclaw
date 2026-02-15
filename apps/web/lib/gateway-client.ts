@@ -73,7 +73,6 @@ export class GatewayClient {
   private establishConnection() {
     if (this.closed) return;
     this.ws = new WebSocket(this.url);
-    this.ws.withCredentials = true;
 
     // Set origin to match gateway's expected origin
     try {
