@@ -23,6 +23,7 @@ export default function ChatPage() {
   const [connected, setConnected] = useState(false);
   const [thinking, setThinking] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
     if (isConnected && address) {
@@ -56,6 +57,7 @@ export default function ChatPage() {
     console.log("[Chat] Connecting to proxy:", wsUrl);
 
     const socket = new WebSocket(wsUrl);
+    wsRef.current = socket;
 
     socket.onopen = () => {
       console.log("[Chat] Connected to proxy");
@@ -139,15 +141,18 @@ export default function ChatPage() {
     };
 
     return () => {
+      wsRef.current = null;
       socket.close();
     };
   }, [selectedInstance, address]);
 
   const sendMessage = () => {
-    if (!inputText.trim() || !connected) return;
+    if (!inputText.trim() || !connected || !wsRef.current) return;
 
     const text = inputText.trim();
     setInputText("");
+
+    wsRef.current.send(JSON.stringify({ action: "send", text }));
 
     setMessages((prev) => [
       ...prev,

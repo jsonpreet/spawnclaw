@@ -468,7 +468,7 @@ if [ -n "$GATEWAY_TOKEN" ]; then
       config.gateway = config.gateway || {};
       config.gateway.auth = config.gateway.auth || {};
       config.gateway.auth.token = process.env.GATEWAY_TOKEN;
-      config.gateway.auth.mode = 'none';
+      config.gateway.auth.mode = 'token';
       config.gateway.controlUi = config.gateway.controlUi || {};
       config.gateway.controlUi.allowedOrigins = ['*'];
       config.gateway.controlUi.allowInsecureAuth = true;
@@ -494,17 +494,6 @@ log_info "  - Slack: $([ -n "$SLACK_BOT_TOKEN" ] && [ -n "$SLACK_APP_TOKEN" ] &&
 log_info "  - WhatsApp: $([ -n "$WHATSAPP_PHONE" ] && echo 'ENABLED (requires QR pairing)' || echo 'not configured')"
 log_info "=========================================="
 
-# Remove gateway auth config entirely to avoid doctor reset issues
-# Just delete the gateway.auth section - no auth required for SpawnClaw
-if [ -f "$CONFIG_FILE" ]; then
-  node -e "
-    const fs = require('fs');
-    const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
-    delete config.gateway?.auth;
-    fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, 2));
-    console.log('Gateway auth removed');
-  "
-fi
 
 log_info "Starting OpenClaw Gateway on port $GATEWAY_PORT (bind: lan)..."
 log_info "Gateway will be accessible at: http://0.0.0.0:$GATEWAY_PORT"
