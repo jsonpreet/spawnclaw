@@ -1626,6 +1626,9 @@ app.post("/api/instances/create", async (req, res) => {
     const cc = normalizeChannelConfig(channelConfig);
     const sm = Array.isArray(selectedModels) ? selectedModels : [];
     const requestedModel = resolveRequestedModel({ model, selectedModels: sm });
+    const instanceName = name || `Instance-${instanceId.slice(0, 8)}`;
+    let normalizedTelegramToken = null;
+    let normalizedWhatsappPhone = null;
 
     let provisionedKeyData = null;
     const provisioningKey = settingsCache.get("OPENROUTER_PROVISIONING_KEY");
@@ -1678,6 +1681,7 @@ app.post("/api/instances/create", async (req, res) => {
             error: "telegramBotToken (TELEGRAM_BOT_TOKEN) is required",
           });
         }
+        normalizedTelegramToken = tgToken;
         spawnConfig.tgToken = tgToken;
         if (
           cc.pairingMode === "open" ||
@@ -1699,6 +1703,7 @@ app.post("/api/instances/create", async (req, res) => {
           await incrementUserBalance(effectiveUserId, instanceCostUsd);
           return res.status(400).json({ error: "phoneNumber is required" });
         }
+        normalizedWhatsappPhone = waPhone;
         spawnConfig.whatsappPhone = waPhone;
         break;
       }
@@ -1723,10 +1728,13 @@ app.post("/api/instances/create", async (req, res) => {
         id: instanceId,
         user_id: effectiveUserId,
         activator,
-        name,
+        name: instanceName,
         channel: ch,
         channel_config: JSON.stringify(cc),
-        selected_models: JSON.stringify(sm),
+        selected_models: JSON.stringify([
+          requestedModel,
+          ...sm.filter((m) => m !== requestedModel),
+        ]),
         gateway_endpoint: spawnResult.gatewayEndpoint,
         gateway_token: spawnConfig.gatewayToken,
         container_id: spawnResult.containerId,
@@ -1743,11 +1751,21 @@ app.post("/api/instances/create", async (req, res) => {
         channel_type: ch,
         token:
           ch === "telegram"
-            ? cc.botToken || cc.tgToken || cc.tg_token || cc.token
+            ? sanitizeSecret(
+                cc.telegramBotToken ||
+                  cc.TELEGRAM_BOT_TOKEN ||
+                  cc.botToken ||
+                  cc.tgToken,
+              )
             : null,
         allowlist:
           ch === "whatsapp"
-            ? cc.phone || cc.whatsappPhone || cc.phoneNumber
+            ? sanitizeSecret(
+                cc.phoneNumber ||
+                  cc.allowedPhone ||
+                  cc.phone ||
+                  cc.whatsappPhone,
+              )
             : null,
       });
 
@@ -1780,10 +1798,12 @@ app.post("/api/instances/create", async (req, res) => {
 
       res.json({
         instanceId,
+        name: instanceName,
         status: spawnResult.status || "running",
         gatewayEndpoint: spawnResult.gatewayEndpoint,
         activator,
         channel: ch,
+        model: requestedModel,
         createdAt: new Date().toISOString(),
       });
     } catch (dbError) {
