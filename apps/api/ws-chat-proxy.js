@@ -48,6 +48,10 @@ export async function handleChatConnection(clientWs, instanceId, token) {
       return;
     }
 
+    console.log(
+      `[Chat Proxy] Instance ${instanceId} gateway_endpoint: ${instance.gateway_endpoint}, gateway_token: ${instance.gateway_token ? "set" : "missing"}`,
+    );
+
     if (!instance.gateway_endpoint) {
       clientWs.close(1011, "Instance has no gateway endpoint");
       return;
@@ -70,7 +74,9 @@ export async function handleChatConnection(clientWs, instanceId, token) {
       gatewayUrl = gatewayUrl.replace("0.0.0.0", "127.0.0.1");
     }
 
-    console.log(`[Chat Proxy] Connecting to gateway: ${gatewayUrl}`);
+    console.log(
+      `[Chat Proxy] Connecting to gateway: ${gatewayUrl} for instance ${instanceId}`,
+    );
 
     gatewayWs = new WebSocket(gatewayUrl);
     let connectNonce = null;
