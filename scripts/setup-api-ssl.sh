@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SSL and Reverse Proxy Setup for SpawnClaw API
+# SSL and Reverse Proxy Setup for SpawnClaw API (Fixed Version)
 # Usage: sudo bash scripts/setup-api-ssl.sh
 
 set -e
@@ -33,8 +33,12 @@ echo ""
 
 # Step 1: Check if API is running
 echo -e "${YELLOW}[Step 1/7] Checking if API is running on port $API_PORT...${NC}"
+if ! command -v netstat &> /dev/null; then
+    apt-get install -y net-tools -qq
+fi
+
 if ! netstat -tlnp | grep -q ":$API_PORT"; then
-    echo -e "${RED}Warning: No service detected on port $API_PORT${NC}"
+    echo -e "${YELLOW}Warning: No service detected on port $API_PORT${NC}"
     echo "Make sure your API is running before continuing."
     read -p "Continue anyway? (y/N): " -n 1 -r
     echo ""
@@ -48,36 +52,49 @@ fi
 # Step 2: Install dependencies
 echo -e "${YELLOW}[Step 2/7] Installing dependencies...${NC}"
 apt-get update -qq
-apt-get install -y -qq nginx certbot python3-certbot-nginx net-tools
+apt-get install -y -qq nginx certbot python3-certbot-nginx net-tools ufw
 
 echo -e "${GREEN}Dependencies installed ✓${NC}"
 
-# Step 3: Create temporary HTTP config
-echo -e "${YELLOW}[Step 3/7] Creating temporary HTTP configuration...${NC}"
-cat > "$NGINX_CONF" << EOF
+# Step 3: Open firewall ports
+echo -e "${YELLOW}[Step 3/7] Configuring firewall...${NC}"
+ufw allow 'Nginx Full' 2>/dev/null || true
+ufw allow OpenSSH 2>/dev/null || true
+ufw --force enable 2>/dev/null || true
+echo -e "${GREEN}Firewall configured ✓${NC}"
+
+# Step 4: Create initial config with certbot webroot support
+echo -e "${YELLOW}[Step 4/7] Creating initial Nginx configuration...${NC}"
+cat > "$NGINX_CONF" << 'EOF'
 server {
     listen 80;
-    server_name $DOMAIN;
+    server_name server.spawnclaw.com;
     
+    # Certbot webroot for ACME challenges
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
+        try_files $uri =404;
     }
     
+    # Proxy to API
     location / {
-        proxy_pass http://localhost:$API_PORT;
+        proxy_pass http://localhost:6702;
         proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 EOF
 
+# Create certbot webroot directory
+mkdir -p /var/www/certbot
+
 # Enable the site
 ln -sf "$NGINX_CONF" "$NGINX_ENABLED"
 
-# Remove default site
+# Remove default site if exists
 rm -f /etc/nginx/sites-enabled/default
 
 # Test and reload nginx
@@ -87,9 +104,9 @@ nginx -t
 systemctl reload nginx
 echo -e "${GREEN}Nginx configured for HTTP ✓${NC}"
 
-# Step 4: Check domain resolution
-echo -e "${YELLOW}[Step 4/7] Verifying domain $DOMAIN...${NC}"
-DOMAIN_IP=$(nslookup $DOMAIN 2>/dev/null | grep -A1 "Name:" | grep "Address:" | awk '{print $2}' | head -1 || echo "")
+# Step 5: Check domain resolution
+echo -e "${YELLOW}[Step 5/7] Verifying domain $DOMAIN...${NC}"
+DOMAIN_IP=$(dig +short $DOMAIN 2>/dev/null || nslookup $DOMAIN 2>/dev/null | grep -A1 "Name:" | grep "Address:" | awk '{print $2}' | head -1 || echo "")
 SERVER_IP=$(curl -s -4 ifconfig.me)
 
 if [ -z "$DOMAIN_IP" ]; then
@@ -103,7 +120,6 @@ echo "Server IP: $SERVER_IP"
 
 if [ "$DOMAIN_IP" != "$SERVER_IP" ]; then
     echo -e "${YELLOW}Warning: Domain resolves to $DOMAIN_IP but server is $SERVER_IP${NC}"
-    echo "SSL certificate may fail. Continue anyway?"
     read -p "Continue? (y/N): " -n 1 -r
     echo ""
     if [[ ! $REPLY =~ ^[Yy]$ ]]; then
@@ -113,57 +129,58 @@ else
     echo -e "${GREEN}Domain correctly points to this server ✓${NC}"
 fi
 
-# Step 5: Obtain SSL Certificate
-echo -e "${YELLOW}[Step 5/7] Obtaining SSL certificate from Let's Encrypt...${NC}"
+# Step 6: Obtain SSL Certificate using webroot
+echo -e "${YELLOW}[Step 6/7] Obtaining SSL certificate from Let's Encrypt...${NC}"
 
-# Create webroot for certbot
-mkdir -p /var/www/certbot
+# Use webroot method (doesn't require stopping nginx)
+certbot certonly --webroot -w /var/www/certbot -d $DOMAIN --non-interactive --agree-tos --email $EMAIL
 
-# Stop nginx temporarily to use standalone
-systemctl stop nginx
-
-# Obtain certificate using standalone
-certbot certonly --standalone -d $DOMAIN --non-interactive --agree-tos --email $EMAIL
-
-CERT_STATUS=$?
-
-# Start nginx again
-systemctl start nginx
-
-if [ $CERT_STATUS -eq 0 ]; then
+if [ $? -eq 0 ]; then
     echo -e "${GREEN}SSL certificate obtained successfully ✓${NC}"
 else
     echo -e "${RED}Failed to obtain SSL certificate${NC}"
+    echo ""
     echo "Common issues:"
-    echo "  1. Domain not pointing to this server"
-    echo "  2. Firewall blocking port 80"
+    echo "  1. Firewall blocking port 80"
+    echo "  2. Domain not pointing to this server"
     echo "  3. DNS not propagated yet"
+    echo ""
+    echo "Trying to diagnose..."
+    echo ""
+    echo "Checking if port 80 is open:"
+    nc -zv $DOMAIN 80 || echo "Port 80 is not reachable"
+    echo ""
+    echo "Checking Nginx status:"
+    systemctl status nginx --no-pager
     exit 1
 fi
 
-# Step 6: Update Nginx config with SSL
-echo -e "${YELLOW}[Step 6/7] Updating Nginx configuration for HTTPS...${NC}"
-cat > "$NGINX_CONF" << EOF
+# Step 7: Update Nginx config with SSL
+echo -e "${YELLOW}[Step 7/7] Updating Nginx configuration for HTTPS...${NC}"
+cat > "$NGINX_CONF" << 'EOF'
 server {
     listen 80;
-    server_name $DOMAIN;
+    server_name server.spawnclaw.com;
     
+    # Certbot webroot for renewals
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
+        try_files $uri =404;
     }
     
+    # Redirect HTTP to HTTPS
     location / {
-        return 301 https://\$server_name\$request_uri;
+        return 301 https://$server_name$request_uri;
     }
 }
 
 server {
     listen 443 ssl http2;
-    server_name $DOMAIN;
+    server_name server.spawnclaw.com;
 
     # SSL certificates
-    ssl_certificate /etc/letsencrypt/live/$DOMAIN/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/$DOMAIN/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/server.spawnclaw.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/server.spawnclaw.com/privkey.pem;
     
     # SSL settings
     ssl_protocols TLSv1.2 TLSv1.3;
@@ -182,15 +199,15 @@ server {
 
     # Proxy to API
     location / {
-        proxy_pass http://localhost:$API_PORT;
+        proxy_pass http://localhost:6702;
         proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        proxy_cache_bypass \$http_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
         
         # Timeouts
         proxy_connect_timeout 60s;
@@ -200,14 +217,14 @@ server {
 
     # WebSocket support
     location /ws {
-        proxy_pass http://localhost:$API_PORT;
+        proxy_pass http://localhost:6702;
         proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 EOF
@@ -217,8 +234,8 @@ systemctl reload nginx
 
 echo -e "${GREEN}Nginx configured for HTTPS ✓${NC}"
 
-# Step 7: Setup auto-renewal
-echo -e "${YELLOW}[Step 7/7] Setting up auto-renewal...${NC}"
+# Setup auto-renewal
+echo -e "${YELLOW}Setting up auto-renewal...${NC}"
 
 # Add cron job if not exists
 if ! crontab -l 2>/dev/null | grep -q "certbot renew"; then
@@ -237,10 +254,8 @@ echo -e "API URL: ${BLUE}https://$DOMAIN${NC}"
 echo -e "HTTP → HTTPS redirect: ${GREEN}Enabled${NC}"
 echo -e "WebSocket support: ${GREEN}Enabled${NC}"
 echo ""
-echo "Useful commands:"
-echo "  Test API: curl -I https://$DOMAIN"
-echo "  View logs: tail -f /var/log/nginx/access.log"
-echo "  Reload nginx: systemctl reload nginx"
-echo "  Test SSL: openssl s_client -connect $DOMAIN:443"
+echo "Test commands:"
+echo "  curl -I https://$DOMAIN"
+echo "  curl -I http://$DOMAIN (should redirect)"
 echo ""
 echo -e "${BLUE}Your API is now accessible via HTTPS!${NC}"
