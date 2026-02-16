@@ -60,11 +60,11 @@ export async function initX402() {
 
   // Use free public facilitators - no API keys required
   // Options:
+  //   - Mogami: https://v2.facilitator.mogami.tech (free, reliable for Base mainnet)
   //   - OpenFacilitator: https://pay.openfacilitator.io (free, refund protection)
-  //   - Mogami: https://v2.facilitator.mogami.tech (free)
   //   - x402.org: https://x402.org/facilitator (testnet only)
   const facilitatorUrl = isMainnet
-    ? "https://pay.openfacilitator.io"
+    ? "https://v2.facilitator.mogami.tech"
     : "https://x402.org/facilitator";
 
   console.log("[x402] Initializing with config:", {
@@ -190,7 +190,7 @@ export async function getX402Config() {
     createPrice,
     creditPrice,
     facilitatorUrl: isMainnet
-      ? "https://pay.openfacilitator.io"
+      ? "https://v2.facilitator.mogami.tech"
       : "https://x402.org/facilitator",
   };
 }
