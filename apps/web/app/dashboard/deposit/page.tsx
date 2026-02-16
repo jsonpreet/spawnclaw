@@ -394,7 +394,8 @@ export default function DepositPage() {
                 </button>
               </div>
               <p className="text-xs text-muted mt-2">
-                Only verify transactions sent from your connected wallet address
+                Enter the transaction hash of any USDC transfer to your deposit
+                address
               </p>
             </div>
           </>

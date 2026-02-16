@@ -513,11 +513,10 @@ app.post("/api/deposits/verify", async (req, res) => {
     if (chain === "base") {
       const tokenAddress = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"; // USDC on Base
       const rpcUrl = "https://mainnet.base.org";
-      // Verify that USDC was transferred TO the user's deposit wallet
+      // Verify that USDC was transferred TO the user's deposit wallet (from any sender)
       const result = await verifyBaseDeposit(
         txHash,
-        authWallet, // from address (the user's login wallet)
-        [depositAddress], // to address (the user's deposit wallet)
+        depositAddress, // to address (the user's deposit wallet)
         tokenAddress,
         rpcUrl,
       );
@@ -544,6 +543,9 @@ app.post("/api/deposits/verify", async (req, res) => {
       amount: usdValue.toFixed(2),
       description: `USDC deposit via ${chain}`,
     });
+
+    // Increment user's balance
+    await incrementUserBalance(user.id, usdValue);
 
     const newBalance = await getUserBalance(user.id);
     const packages = Math.floor(newBalance / instanceCostUsd);
