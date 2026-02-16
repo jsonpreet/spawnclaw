@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@/components/WalletProvider";
+import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
 import { apiClient } from "@/lib/api";
 
 const navItems = [
@@ -67,6 +68,7 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const { isConnected, address, disconnect, connect, isConnecting } =
     useWallet();
+  const { primaryWallet } = useDynamicContext();
   const [credits, setCredits] = useState<{
     balance: number;
     monthlyFree: number;
@@ -93,8 +95,22 @@ export default function DashboardLayout({
   }, [address]);
 
   useEffect(() => {
-    if (isConnected && address) {
+    if (isConnected && address && primaryWallet) {
       apiClient.setToken(address);
+
+      // Set wallet signer for x402 payments
+      apiClient.setWalletSigner({
+        address: primaryWallet.address,
+        signTypedData: async (domain, types, primaryType, message) => {
+          // Dynamic Labs wallet signTypedData interface
+          const wallet = primaryWallet as any;
+          if (wallet.signTypedData) {
+            return wallet.signTypedData(domain, types, primaryType, message);
+          }
+          throw new Error("Wallet does not support typed data signing");
+        },
+      });
+
       apiClient
         .getCredits()
         .then((d) =>
@@ -105,10 +121,11 @@ export default function DashboardLayout({
     } else {
       // Clear token and credits when disconnected
       apiClient.clearToken();
+      apiClient.setWalletSigner(null);
       setCredits(null);
       setPlatformBalance(null);
     }
-  }, [isConnected, address, loadPlatformBalance]);
+  }, [isConnected, address, primaryWallet, loadPlatformBalance]);
 
   if (!isConnected) {
     return (

@@ -2,7 +2,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
 
 import {
   getX402Client,
-  initX402Client,
+  initX402ClientFromWallet,
   resetX402Client,
   X402ClientWrapper,
   decodePaymentRequirements,
@@ -67,12 +67,31 @@ export interface CreateInstanceResponse {
   createdAt: string;
 }
 
+export type WalletSigner = {
+  address: string;
+  signTypedData?: (
+    domain: Record<string, unknown>,
+    types: Record<string, unknown>,
+    primaryType: string,
+    message: Record<string, unknown>,
+  ) => Promise<string>;
+};
+
 export class APIClient {
   private token: string | null = null;
-  private x402Wrapper: X402ClientWrapper | null = null;
+  private walletSigner: WalletSigner | null = null;
 
   setToken(token: string) {
     this.token = token;
+  }
+
+  setWalletSigner(wallet: WalletSigner | null) {
+    this.walletSigner = wallet;
+    if (wallet) {
+      initX402ClientFromWallet(wallet);
+    } else {
+      resetX402Client();
+    }
   }
 
   getToken(): string | null {
@@ -107,32 +126,8 @@ export class APIClient {
     return headers;
   }
 
-  private async getX402Wrapper(): Promise<X402ClientWrapper | null> {
-    if (this.x402Wrapper) return this.x402Wrapper;
-
-    if (typeof window === "undefined") return null;
-
-    try {
-      const { useUserWallet } = require("@dynamic-labs/sdk-react-core");
-
-      const getWallet = async () => {
-        try {
-          const wallet = useUserWallet();
-          if (wallet?.wallet) {
-            return wallet.wallet;
-          }
-          return null;
-        } catch {
-          return null;
-        }
-      };
-
-      this.x402Wrapper = initX402Client(getWallet);
-      return this.x402Wrapper;
-    } catch (e) {
-      console.warn("[x402] Failed to initialize client:", e);
-      return null;
-    }
+  private getX402Wrapper(): X402ClientWrapper | null {
+    return getX402Client();
   }
 
   private async handleResponse<T>(
@@ -187,7 +182,7 @@ export class APIClient {
     data: CreateInstanceRequest,
     options?: { returnPaymentRequirements?: boolean },
   ): Promise<CreateInstanceResponse> {
-    const wrapper = await this.getX402Wrapper();
+    const wrapper = this.getX402Wrapper();
 
     if (wrapper) {
       const response = await wrapper.fetchWithPayment(
@@ -548,7 +543,7 @@ export class APIClient {
   }
 
   async purchaseCredits(packageId: string, couponCode?: string): Promise<any> {
-    const wrapper = await this.getX402Wrapper();
+    const wrapper = this.getX402Wrapper();
 
     if (wrapper) {
       const response = await wrapper.fetchWithPayment(

@@ -19,43 +19,41 @@ export interface X402ClientWrapper {
 }
 
 let x402ClientInstance: X402ClientWrapper | null = null;
+let currentWalletAddress: string | null = null;
 
-export function createX402Client(
-  getWallet: () => Promise<{
-    address: string;
-    signMessage?: (message: string) => Promise<string>;
-    signTypedData?: (domain: any, types: any, value: any) => Promise<string>;
-  } | null>,
-): X402ClientWrapper {
+export function createX402Client(wallet: {
+  address: string;
+  signTypedData?: (
+    domain: Record<string, unknown>,
+    types: Record<string, unknown>,
+    primaryType: string,
+    message: Record<string, unknown>,
+  ) => Promise<string>;
+}): X402ClientWrapper {
   const client = new x402Client();
 
-  const getSigner = async () => {
-    const wallet = await getWallet();
-    if (!wallet) {
-      throw new Error("No wallet available");
-    }
-    return {
-      address: wallet.address,
-      signMessage: async (message: string): Promise<string> => {
-        if (!wallet.signMessage) {
-          throw new Error("Wallet does not support message signing");
-        }
-        return wallet.signMessage(message);
-      },
-      signTypedData: async (
-        domain: any,
-        types: any,
-        value: any,
-      ): Promise<string> => {
-        if (!wallet.signTypedData) {
-          throw new Error("Wallet does not support typed data signing");
-        }
-        return wallet.signTypedData(domain, types, value);
-      },
-    };
+  const signer = {
+    address: wallet.address as `0x${string}`,
+    signTypedData: async (message: {
+      domain: Record<string, unknown>;
+      types: Record<string, unknown>;
+      primaryType: string;
+      message: Record<string, unknown>;
+    }): Promise<`0x${string}`> => {
+      if (!wallet.signTypedData) {
+        throw new Error("Wallet does not support typed data signing");
+      }
+      const signature = await wallet.signTypedData(
+        message.domain,
+        message.types,
+        message.primaryType,
+        message.message,
+      );
+      return signature as `0x${string}`;
+    },
   };
 
-  registerExactEvmScheme(client, { getSigner });
+  registerExactEvmScheme(client, { signer });
 
   const fetchWithPayment = wrapFetchWithPayment(fetch, client);
 
@@ -65,12 +63,22 @@ export function createX402Client(
   };
 }
 
-export function initX402Client(
-  getWallet: () => Promise<any>,
-): X402ClientWrapper {
-  if (!x402ClientInstance) {
-    x402ClientInstance = createX402Client(getWallet);
+export function initX402ClientFromWallet(wallet: {
+  address: string;
+  signTypedData?: (
+    domain: Record<string, unknown>,
+    types: Record<string, unknown>,
+    primaryType: string,
+    message: Record<string, unknown>,
+  ) => Promise<string>;
+}): X402ClientWrapper {
+  if (x402ClientInstance && currentWalletAddress === wallet.address) {
+    return x402ClientInstance;
   }
+
+  x402ClientInstance = createX402Client(wallet);
+  currentWalletAddress = wallet.address;
+
   return x402ClientInstance;
 }
 
@@ -80,6 +88,7 @@ export function getX402Client(): X402ClientWrapper | null {
 
 export function resetX402Client(): void {
   x402ClientInstance = null;
+  currentWalletAddress = null;
 }
 
 export function decodePaymentRequirements(
