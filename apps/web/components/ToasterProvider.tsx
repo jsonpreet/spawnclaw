@@ -1,8 +1,7 @@
 "use client";
 
-import { GoeyToaster } from "goey-toast";
-import "goey-toast/styles.css";
+import { Toaster } from "sonner";
 
 export function ToasterProvider() {
-  return <GoeyToaster position="top-right" />;
+  return <Toaster position="top-right" />;
 }

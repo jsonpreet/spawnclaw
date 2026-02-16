@@ -6,7 +6,7 @@ import { apiClient } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { goeyToast as toast } from "goey-toast";
+import { toast } from "sonner";
 import {
   FEATURED_MODELS,
   AUTO_MODEL_ID,

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useWallet } from "@/components/WalletProvider";
 import { apiClient } from "@/lib/api";
 import Link from "next/link";
-import { goeyToast as toast } from "goey-toast";
+import { toast } from "sonner";
 
 export default function CreditsPage() {
   const { address, isConnected } = useWallet();

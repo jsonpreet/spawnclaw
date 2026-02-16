@@ -5,7 +5,7 @@ import { useWallet } from "@/components/WalletProvider";
 import { apiClient, Instance } from "@/lib/api";
 import Link from "next/link";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { goeyToast as toast } from "goey-toast";
+import { toast } from "sonner";
 
 export default function InstancesPage() {
   const { address, isConnected } = useWallet();

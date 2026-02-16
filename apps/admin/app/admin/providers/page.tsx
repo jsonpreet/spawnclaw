@@ -7,7 +7,7 @@ import { adminApi } from "@/lib/admin-api";
 import ProvisioningModal from "@/components/ProvisioningModal";
 import MetricsModal from "@/components/MetricsModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { goeyToast as toast } from "goey-toast";
+import { toast } from "sonner";
 
 interface ProviderForm {
   id: string;

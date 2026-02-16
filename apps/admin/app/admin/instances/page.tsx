@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { adminApi } from "@/lib/admin-api";
 import CreateInstanceModal from "@/components/CreateInstanceModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import { goeyToast as toast } from "goey-toast";
+import { toast } from "sonner";
 
 export default function InstancesPage() {
   const [instances, setInstances] = useState<any[]>([]);

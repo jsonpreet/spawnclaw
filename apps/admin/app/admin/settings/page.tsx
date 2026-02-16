@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { adminApi } from "@/lib/admin-api";
-import { goeyToast as toast } from "goey-toast";
+import { toast } from "sonner";
 
 interface SettingField {
   key: string;
