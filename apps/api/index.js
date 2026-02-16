@@ -385,13 +385,25 @@ app.get("/api/balance", async (req, res) => {
     const user = await ensureUserByWallet(wallet);
 
     const balance = await getUserBalance(user.id);
-    const instanceCostUsd = settingsCache.getNumber("INSTANCE_COST_USD") || 15;
-    const packages = Math.floor(balance / instanceCostUsd);
+
+    // Get minimum price from enabled instance packages
+    const instancePkgs = await getEnabledInstancePackages();
+    const minPrice =
+      instancePkgs.length > 0
+        ? Math.min(
+            ...instancePkgs
+              .map((p) => Number(p.price_usd) || 0)
+              .filter((p) => p > 0),
+          )
+        : settingsCache.getNumber("INSTANCE_COST_USD") || 15;
+
+    const packages = minPrice > 0 ? Math.floor(balance / minPrice) : 0;
     const ledger = await getUserLedgerTotals(user.id);
 
     res.json({
       balance,
       packages,
+      minPackagePrice: minPrice,
       totalDeposits: ledger.totalDeposits,
       totalPayments: ledger.totalPayments,
     });
@@ -470,8 +482,7 @@ app.post("/api/deposits/verify", async (req, res) => {
   }
 
   try {
-    const user = await getUserByWalletOrId(authWallet);
-    if (!user) return res.status(404).json({ error: "User not found" });
+    const user = await ensureUserByWallet(authWallet);
 
     // Check if already verified
     const existingDeposit = await getDepositByTxHash(txHash);
@@ -552,6 +563,7 @@ app.post("/api/deposits/verify", async (req, res) => {
     res.json({
       success: true,
       amount: usdValue.toFixed(2),
+      credited: usdValue,
       newBalance,
       packages,
       message: `Successfully deposited $${usdValue.toFixed(2)}`,

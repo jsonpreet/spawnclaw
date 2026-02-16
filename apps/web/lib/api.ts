@@ -399,10 +399,12 @@ export class APIClient {
     chain: "base" | "solana",
     txHash: string,
   ): Promise<{
-    balance: number;
-    packages: number;
+    success: boolean;
+    amount: string;
     credited: number;
-    alreadyCredited?: boolean;
+    newBalance: number;
+    packages: number;
+    message: string;
   }> {
     const response = await fetch(`${API_URL}/api/deposits/verify`, {
       method: "POST",
@@ -410,10 +412,12 @@ export class APIClient {
       body: JSON.stringify({ chain, txHash: txHash.trim() }),
     });
     return this.handleResponse<{
-      balance: number;
-      packages: number;
+      success: boolean;
+      amount: string;
       credited: number;
-      alreadyCredited?: boolean;
+      newBalance: number;
+      packages: number;
+      message: string;
     }>(response, "Verification failed");
   }
 
