@@ -84,7 +84,7 @@ export function formatX402Error(error: unknown): string {
     typeof error === "string" ? error : (error as Error)?.message || "";
 
   if (message.includes("User rejected") || message.includes("user rejected")) {
-    return "Payment was cancelled. Please approve the transaction in your wallet to continue.";
+    return "Payment was cancelled. If MetaMask showed a security warning, you can safely ignore it for legitimate x402 payments and try again.";
   }
 
   if (message.includes("chainId") && message.includes("must match")) {
@@ -97,6 +97,10 @@ export function formatX402Error(error: unknown): string {
 
   if (message.includes("Failed to create payment payload")) {
     return "Unable to prepare payment. Please ensure your wallet is connected and try again.";
+  }
+
+  if (message.includes("deceptive") || message.includes("untrusted")) {
+    return "MetaMask security warning: This is normal for x402 payments. The transaction only authorizes the exact payment amount shown. You can safely proceed.";
   }
 
   if (message.includes("Network request failed") || message.includes("fetch")) {

@@ -355,6 +355,29 @@ export function X402PaymentModal({
           {getNetworkName(paymentRequirements.network)}. The transaction will be
           signed by your wallet and settled on-chain.
         </p>
+
+        <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <div className="flex gap-2">
+            <svg
+              className="w-4 h-4 text-blue-600 shrink-0 mt-0.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+            <p className="text-xs text-blue-700">
+              <strong>Wallet Security Notice:</strong> MetaMask may show a
+              security warning. This is normal for x402 payments. Your wallet is
+              only authorizing the exact payment amount shown above.
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );
