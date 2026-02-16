@@ -873,7 +873,10 @@ export async function getActiveOpenRouterKeys() {
       status: openrouterKeys.status,
     })
     .from(openrouterKeys)
-    .where(eq(openrouterKeys.status, "active"));
+    .innerJoin(instances, eq(openrouterKeys.instance_id, instances.id))
+    .where(
+      and(eq(openrouterKeys.status, "active"), eq(instances.status, "running")),
+    );
 }
 
 export async function getActiveKeysByUser(userId) {

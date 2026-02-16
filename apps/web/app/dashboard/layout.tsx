@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@/components/WalletProvider";
 import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
+import { isEthereumWallet } from "@dynamic-labs/ethereum";
 import { apiClient } from "@/lib/api";
 
 const navItems = [
@@ -102,12 +103,17 @@ export default function DashboardLayout({
       apiClient.setWalletSigner({
         address: primaryWallet.address,
         signTypedData: async (domain, types, primaryType, message) => {
-          // Dynamic Labs wallet signTypedData interface
-          const wallet = primaryWallet as any;
-          if (wallet.signTypedData) {
-            return wallet.signTypedData(domain, types, primaryType, message);
+          if (!isEthereumWallet(primaryWallet)) {
+            throw new Error("Wallet does not support typed data signing");
           }
-          throw new Error("Wallet does not support typed data signing");
+          const walletClient = await primaryWallet.getWalletClient();
+          return walletClient.signTypedData({
+            account: primaryWallet.address as `0x${string}`,
+            domain: domain as any,
+            types: types as any,
+            primaryType,
+            message: message as any,
+          });
         },
       });
 
