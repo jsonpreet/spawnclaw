@@ -109,3 +109,94 @@ export async function signMessage(encryptedMnemonic, iv, message) {
   const wallet = restoreWallet(encryptedMnemonic, iv);
   return wallet.signMessage(message);
 }
+
+// USDC contract ABI (only transfer function needed)
+const USDC_ABI = [
+  "function transfer(address to, uint256 amount) returns (bool)",
+  "function balanceOf(address owner) view returns (uint256)",
+  "function decimals() view returns (uint8)",
+];
+
+// Base mainnet USDC address
+const USDC_ADDRESS_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+const BASE_RPC_URL = "https://mainnet.base.org";
+
+/**
+ * Get USDC balance for a wallet address
+ * @param {string} address - Wallet address
+ * @returns {Promise<{ balance: string, decimals: number }>}
+ */
+export async function getUsdcBalance(address) {
+  const provider = new ethers.JsonRpcProvider(BASE_RPC_URL);
+  const usdcContract = new ethers.Contract(
+    USDC_ADDRESS_BASE,
+    USDC_ABI,
+    provider,
+  );
+
+  const [balance, decimals] = await Promise.all([
+    usdcContract.balanceOf(address),
+    usdcContract.decimals(),
+  ]);
+
+  return {
+    balance: balance.toString(),
+    decimals: Number(decimals),
+    formatted: ethers.formatUnits(balance, decimals),
+  };
+}
+
+/**
+ * Transfer all USDC from a user's deposit wallet to admin wallet
+ * @param {string} encryptedMnemonic - Encrypted mnemonic of user's wallet
+ * @param {string} iv - Encryption IV
+ * @param {string} toAddress - Admin wallet to receive USDC
+ * @returns {Promise<{ txHash: string, amount: string, formatted: string }>}
+ */
+export async function transferUsdcFromWallet(encryptedMnemonic, iv, toAddress) {
+  const provider = new ethers.JsonRpcProvider(BASE_RPC_URL);
+  const wallet = restoreWallet(encryptedMnemonic, iv);
+  const connectedWallet = wallet.connect(provider);
+
+  const usdcContract = new ethers.Contract(
+    USDC_ADDRESS_BASE,
+    USDC_ABI,
+    connectedWallet,
+  );
+
+  // Get balance
+  const balance = await usdcContract.balanceOf(wallet.address);
+  const decimals = await usdcContract.decimals();
+
+  if (balance === 0n) {
+    return {
+      txHash: null,
+      amount: "0",
+      formatted: "0",
+      skipped: true,
+      reason: "No USDC balance",
+    };
+  }
+
+  // Transfer all USDC
+  const tx = await usdcContract.transfer(toAddress, balance);
+  const receipt = await tx.wait();
+
+  return {
+    txHash: receipt.hash,
+    amount: balance.toString(),
+    formatted: ethers.formatUnits(balance, decimals),
+    skipped: false,
+  };
+}
+
+/**
+ * Get private key from encrypted mnemonic (for advanced use)
+ * @param {string} encryptedMnemonic - Encrypted mnemonic
+ * @param {string} iv - Encryption IV
+ * @returns {string} Private key
+ */
+export function getPrivateKey(encryptedMnemonic, iv) {
+  const wallet = restoreWallet(encryptedMnemonic, iv);
+  return wallet.privateKey;
+}

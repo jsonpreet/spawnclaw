@@ -114,6 +114,7 @@ import {
   getAllDeposits,
   getAllPayments,
   getAllCreditTransactions,
+  getAllUserWallets,
   // Wallets
   getUserWallet,
   createOrUpdateUserWallet,
@@ -130,7 +131,11 @@ import * as provisioner from "./provisioner.js";
 import { ComputePool, SchedulerStrategy } from "./providers/compute-pool.js";
 import { DockerProvider } from "./providers/docker.js";
 import { resolveAuthWallet, verifyDynamicJwt } from "./auth.js";
-import { generateEncryptedWallet } from "./wallet-utils.js";
+import {
+  generateEncryptedWallet,
+  getUsdcBalance,
+  transferUsdcFromWallet,
+} from "./wallet-utils.js";
 
 const app = express();
 const PORT = process.env.PORT || 6702;
@@ -4273,6 +4278,156 @@ app.get("/api/admin/billing", requireAdminWallet, async (_req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+// =============================================
+// Admin Wallet Management
+// =============================================
+
+// Get all user deposit wallets with USDC balances
+app.get("/api/admin/wallets", requireAdminWallet, async (_req, res) => {
+  try {
+    const wallets = await getAllUserWallets();
+
+    // Get USDC balance for each wallet
+    const walletsWithBalance = await Promise.all(
+      wallets.map(async (w) => {
+        try {
+          const balance = await getUsdcBalance(w.address);
+          return {
+            ...w,
+            encrypted_mnemonic: undefined, // Don't expose encrypted data in list
+            encryption_iv: undefined,
+            usdcBalance: balance.formatted,
+            usdcBalanceRaw: balance.balance,
+          };
+        } catch (e) {
+          return {
+            ...w,
+            encrypted_mnemonic: undefined,
+            encryption_iv: undefined,
+            usdcBalance: "0",
+            usdcBalanceRaw: "0",
+            error: e.message,
+          };
+        }
+      }),
+    );
+
+    res.json(walletsWithBalance);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Bulk transfer USDC from selected wallets to admin wallet
+app.post(
+  "/api/admin/wallets/transfer",
+  requireAdminWallet,
+  async (req, res) => {
+    const { walletIds, toAddress } = req.body;
+
+    if (!walletIds || !Array.isArray(walletIds) || walletIds.length === 0) {
+      return res.status(400).json({ error: "walletIds array is required" });
+    }
+
+    if (!toAddress) {
+      return res.status(400).json({ error: "toAddress is required" });
+    }
+
+    // Validate toAddress is an admin wallet
+    if (!ADMIN_WALLETS.includes(toAddress.toLowerCase())) {
+      return res
+        .status(403)
+        .json({ error: "toAddress must be an admin wallet" });
+    }
+
+    try {
+      const wallets = await getAllUserWallets();
+      const results = [];
+
+      for (const walletId of walletIds) {
+        const wallet = wallets.find((w) => w.id === walletId);
+        if (!wallet) {
+          results.push({ walletId, error: "Wallet not found" });
+          continue;
+        }
+
+        try {
+          const result = await transferUsdcFromWallet(
+            wallet.encrypted_mnemonic,
+            wallet.encryption_iv,
+            toAddress,
+          );
+          results.push({
+            walletId,
+            address: wallet.address,
+            userId: wallet.user_id,
+            ...result,
+          });
+        } catch (e) {
+          results.push({
+            walletId,
+            address: wallet.address,
+            error: e.message,
+          });
+        }
+      }
+
+      const successful = results.filter((r) => r.txHash);
+      const skipped = results.filter((r) => r.skipped);
+      const failed = results.filter((r) => r.error && !r.skipped);
+
+      res.json({
+        total: walletIds.length,
+        successful: successful.length,
+        skipped: skipped.length,
+        failed: failed.length,
+        results,
+        summary: {
+          totalTransferred: successful
+            .reduce((sum, r) => sum + parseFloat(r.formatted || 0), 0)
+            .toFixed(2),
+          transactions: successful.map((r) => ({
+            address: r.address,
+            amount: r.formatted,
+            txHash: r.txHash,
+          })),
+        },
+      });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  },
+);
+
+// Get single wallet balance
+app.get(
+  "/api/admin/wallets/:id/balance",
+  requireAdminWallet,
+  async (req, res) => {
+    try {
+      const wallets = await getAllUserWallets();
+      const wallet = wallets.find((w) => w.id === req.params.id);
+
+      if (!wallet) {
+        return res.status(404).json({ error: "Wallet not found" });
+      }
+
+      const balance = await getUsdcBalance(wallet.address);
+
+      res.json({
+        id: wallet.id,
+        address: wallet.address,
+        userId: wallet.user_id,
+        chain: wallet.chain,
+        usdcBalance: balance.formatted,
+        usdcBalanceRaw: balance.balance,
+      });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  },
+);
 
 // =============================================
 // Health check

@@ -1286,3 +1286,29 @@ export async function createOrUpdateUserWallet(userId, address, encryptedMnemoni
   return wallet;
 }
 
+
+
+// =============================================
+// Admin Wallet Management Functions
+// =============================================
+
+export async function getAllUserWallets(limit = 500) {
+  const wallets = await db
+    .select({
+      id: userWallets.id,
+      user_id: userWallets.user_id,
+      address: userWallets.address,
+      encrypted_mnemonic: userWallets.encrypted_mnemonic,
+      encryption_iv: userWallets.encryption_iv,
+      chain: userWallets.chain,
+      created_at: userWallets.created_at,
+      wallet_address: users.wallet_address,
+    })
+    .from(userWallets)
+    .leftJoin(users, eq(userWallets.user_id, users.id))
+    .orderBy(desc(userWallets.created_at))
+    .limit(limit);
+  
+  return wallets;
+}
+
