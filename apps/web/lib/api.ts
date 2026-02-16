@@ -180,11 +180,12 @@ export class APIClient {
 
   async createInstance(
     data: CreateInstanceRequest,
-    options?: { returnPaymentRequirements?: boolean },
   ): Promise<CreateInstanceResponse> {
     const wrapper = this.getX402Wrapper();
 
     if (wrapper) {
+      // fetchWithPayment automatically handles 402:
+      // detects payment requirements, signs with wallet, and retries.
       const response = await wrapper.fetchWithPayment(
         `${API_URL}/api/instances/create`,
         {
@@ -194,20 +195,16 @@ export class APIClient {
         },
       );
 
-      if (response.status === 402 && options?.returnPaymentRequirements) {
-        const paymentData = await response
-          .clone()
-          .json()
-          .catch(() => null);
-        if (paymentData) {
-          const requirements = decodePaymentRequirements(paymentData);
-          if (requirements) {
-            throw {
-              requiresPayment: true,
-              paymentRequirements: requirements,
-              message: `Payment required: ${requirements.price} USDC`,
-            };
-          }
+      // If still 402 after auto-sign attempt (e.g. user rejected wallet popup),
+      // surface the payment requirements so the UI can show a helpful error.
+      if (response.status === 402) {
+        const paymentReq = getX402PaymentRequirements(response.headers);
+        if (paymentReq) {
+          throw {
+            requiresPayment: true,
+            paymentRequirements: paymentReq,
+            message: `Payment required: ${paymentReq.price} USDC`,
+          };
         }
       }
 
@@ -217,30 +214,22 @@ export class APIClient {
       );
     }
 
-    // Fallback without x402
-    let response = await fetch(`${API_URL}/api/instances/create`, {
+    // Fallback without x402 wrapper (wallet signer not set)
+    const response = await fetch(`${API_URL}/api/instances/create`, {
       method: "POST",
-      headers: {
-        ...this.getHeaders(),
-        "x-original-method": "POST",
-      },
+      headers: this.getHeaders(),
       body: JSON.stringify(data),
     });
 
     if (response.status === 402) {
-      const paymentRequirements = getX402PaymentRequirements(response.headers);
-
-      if (options?.returnPaymentRequirements && paymentRequirements) {
-        throw {
-          requiresPayment: true,
-          paymentRequirements,
-          message: `Payment required: ${paymentRequirements.price} USDC`,
-        };
-      }
-
-      throw new Error(
-        `Payment required: ${paymentRequirements?.price || ""} USDC. Please connect your wallet to pay.`,
-      );
+      const paymentReq = getX402PaymentRequirements(response.headers);
+      throw {
+        requiresPayment: true,
+        paymentRequirements: paymentReq,
+        message: paymentReq
+          ? `Payment required: ${paymentReq.price} USDC`
+          : "Payment required. Please connect your wallet to pay.",
+      };
     }
 
     return this.handleResponse<CreateInstanceResponse>(
@@ -555,24 +544,36 @@ export class APIClient {
         },
       );
 
+      if (response.status === 402) {
+        const paymentReq = getX402PaymentRequirements(response.headers);
+        if (paymentReq) {
+          throw {
+            requiresPayment: true,
+            paymentRequirements: paymentReq,
+            message: `Payment required: ${paymentReq.price} USDC`,
+          };
+        }
+      }
+
       return this.handleResponse<any>(response, "Purchase failed");
     }
 
-    // Fallback without x402
-    let response = await fetch(`${API_URL}/api/credits/purchase`, {
+    // Fallback without x402 wrapper
+    const response = await fetch(`${API_URL}/api/credits/purchase`, {
       method: "POST",
-      headers: {
-        ...this.getHeaders(),
-        "x-original-method": "POST",
-      },
+      headers: this.getHeaders(),
       body: JSON.stringify({ packageId, couponCode }),
     });
 
     if (response.status === 402) {
-      const paymentReq = await response.json().catch(() => ({}));
-      throw new Error(
-        `Payment required: ${paymentReq.price || ""} USDC. Please connect your wallet to pay.`,
-      );
+      const paymentReq = getX402PaymentRequirements(response.headers);
+      throw {
+        requiresPayment: true,
+        paymentRequirements: paymentReq,
+        message: paymentReq
+          ? `Payment required: ${paymentReq.price} USDC`
+          : "Payment required. Please connect your wallet to pay.",
+      };
     }
 
     return this.handleResponse<any>(response, "Purchase failed");

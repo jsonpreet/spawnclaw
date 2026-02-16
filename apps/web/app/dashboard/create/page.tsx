@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useWallet } from "@/components/WalletProvider";
-import { apiClient, getX402PaymentRequirements } from "@/lib/api";
+import { apiClient } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -243,38 +243,10 @@ export default function CreateInstanceWizard() {
       selectedModels: [formData.selectedModel],
     };
 
-    // First, check if we need payment by making a request
     try {
-      let response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702"}/api/instances/create`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${address}`,
-          },
-          body: JSON.stringify(instanceData),
-        },
-      );
-
-      if (response.status === 402) {
-        // x402 payment required - show payment modal
-        const paymentReq = getX402PaymentRequirements(response.headers);
-        if (paymentReq) {
-          setPaymentRequirements(paymentReq);
-          setPendingInstanceData(instanceData);
-          setShowPaymentModal(true);
-          setLoading(false);
-          return;
-        }
-      }
-
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error || "Failed to create instance");
-      }
-
-      const result = await response.json();
+      // Use apiClient which routes through fetchWithPayment when x402 is enabled.
+      // The x402 library automatically handles 402 → wallet sign → retry.
+      const result = await apiClient.createInstance(instanceData);
       toast.success("Instance created successfully!");
       router.push(`/dashboard/instances/${result.instanceId}`);
     } catch (err: any) {

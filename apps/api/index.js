@@ -236,8 +236,19 @@ app.use(
             }
           },
           credentials: true,
+          exposedHeaders: [
+            "PAYMENT-REQUIRED",
+            "PAYMENT-RESPONSE",
+            "X-PAYMENT-RESPONSE",
+          ],
         }
-      : undefined,
+      : {
+          exposedHeaders: [
+            "PAYMENT-REQUIRED",
+            "PAYMENT-RESPONSE",
+            "X-PAYMENT-RESPONSE",
+          ],
+        },
   ),
 );
 
