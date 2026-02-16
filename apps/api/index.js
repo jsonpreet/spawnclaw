@@ -491,6 +491,32 @@ app.get("/api/instances/:id/logs", async (req, res) => {
   }
 });
 
+// Update instance name
+app.patch("/api/instances/:id/name", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    const { name } = req.body;
+    if (!name || typeof name !== "string" || name.trim().length === 0) {
+      return res.status(400).json({ error: "Name is required" });
+    }
+
+    await updateInstanceName(instance.id, name.trim());
+
+    res.json({ success: true, name: name.trim() });
+  } catch (error) {
+    console.error("Update instance name error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ===== CRON JOB MANAGEMENT ENDPOINTS =====
 
 // List cron jobs for an instance
