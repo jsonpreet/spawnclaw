@@ -77,6 +77,35 @@ export type WalletSigner = {
   ) => Promise<string>;
 };
 
+export function formatX402Error(error: unknown): string {
+  if (!error) return "An unknown error occurred";
+
+  const message =
+    typeof error === "string" ? error : (error as Error)?.message || "";
+
+  if (message.includes("User rejected") || message.includes("user rejected")) {
+    return "Payment was cancelled. Please approve the transaction in your wallet to continue.";
+  }
+
+  if (message.includes("chainId") && message.includes("must match")) {
+    return "Please switch your wallet to Base network to complete the payment.";
+  }
+
+  if (message.includes("insufficient") || message.includes("Insufficient")) {
+    return "Insufficient USDC balance. Please add more USDC to your wallet.";
+  }
+
+  if (message.includes("Failed to create payment payload")) {
+    return "Unable to prepare payment. Please ensure your wallet is connected and try again.";
+  }
+
+  if (message.includes("Network request failed") || message.includes("fetch")) {
+    return "Network error. Please check your connection and try again.";
+  }
+
+  return message || "Payment failed. Please try again.";
+}
+
 export class APIClient {
   private token: string | null = null;
   private walletSigner: WalletSigner | null = null;

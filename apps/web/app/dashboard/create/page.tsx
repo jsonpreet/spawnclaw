@@ -17,6 +17,7 @@ import {
   X402PaymentModal,
   X402PaymentRequirements,
 } from "@/components/X402PaymentModal";
+import { formatX402Error } from "@/lib/api";
 
 type Step = 1 | 2 | 3;
 
@@ -255,7 +256,7 @@ export default function CreateInstanceWizard() {
         setPendingInstanceData(instanceData);
         setShowPaymentModal(true);
       } else {
-        setError(err.message || "Failed to create instance");
+        setError(formatX402Error(err));
       }
     } finally {
       setLoading(false);
@@ -273,7 +274,7 @@ export default function CreateInstanceWizard() {
       toast.success("Instance created successfully!");
       router.push(`/dashboard/instances/${response.instanceId}`);
     } catch (err: any) {
-      setError(err.message || "Payment succeeded but instance creation failed");
+      setError(formatX402Error(err));
     } finally {
       setLoading(false);
       setPendingInstanceData(null);
@@ -418,8 +419,41 @@ export default function CreateInstanceWizard() {
 
         {/* Error */}
         {error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-6">
-            <p className="text-red-600 text-sm">{error}</p>
+          <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
+            <div className="flex items-start gap-3">
+              <svg
+                className="w-5 h-5 text-red-500 mt-0.5 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                />
+              </svg>
+              <p className="text-red-600 text-sm flex-1">{error}</p>
+              <button
+                onClick={() => setError("")}
+                className="text-red-400 hover:text-red-600 transition-colors"
+              >
+                <svg
+                  className="w-4 h-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+            </div>
           </div>
         )}
 
@@ -977,7 +1011,7 @@ export default function CreateInstanceWizard() {
         onClose={handlePaymentClose}
         paymentRequirements={paymentRequirements}
         onPaymentSuccess={handlePaymentSuccess}
-        onPaymentError={(error) => setError(error)}
+        onPaymentError={(error) => setError(formatX402Error(error))}
         network={x402Network}
       />
     </div>
