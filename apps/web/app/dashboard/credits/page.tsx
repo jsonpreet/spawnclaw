@@ -84,6 +84,8 @@ export default function CreditsPage() {
       setCouponCode("");
       setCouponResult(null);
       await loadData();
+      // Notify layout to refresh balance in sidebar
+      window.dispatchEvent(new CustomEvent("balanceUpdated"));
     } catch (err) {
       toast.error(formatError(err));
       setError(formatError(err));

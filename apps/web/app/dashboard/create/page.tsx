@@ -221,6 +221,8 @@ export default function CreateInstanceWizard() {
     try {
       const result = await apiClient.createInstance(instanceData);
       toast.success("Instance created successfully!");
+      // Notify layout to refresh balance in sidebar
+      window.dispatchEvent(new CustomEvent("balanceUpdated"));
       router.push(`/dashboard/instances/${result.instanceId}`);
     } catch (err: any) {
       setError(formatError(err));

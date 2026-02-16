@@ -20,6 +20,8 @@ export default function DepositPage() {
   } | null>(null);
   const [deposits, setDeposits] = useState<any[]>([]);
   const [txHash, setTxHash] = useState("");
+  const [instancePackages, setInstancePackages] = useState<any[]>([]);
+  const [creditPackages, setCreditPackages] = useState<any[]>([]);
 
   useEffect(() => {
     if (isConnected && address) {
@@ -36,18 +38,28 @@ export default function DepositPage() {
 
   const loadData = async () => {
     try {
-      const [balanceData, creditData, walletData, depositsData] =
-        await Promise.all([
-          apiClient.getBalance(),
-          apiClient.getCredits().catch(() => ({ credits: 0 })),
-          apiClient.getWallet().catch(() => null),
-          apiClient.getDeposits().catch(() => []),
-        ]);
+      const [
+        balanceData,
+        creditData,
+        walletData,
+        depositsData,
+        instancePkgData,
+        creditPkgData,
+      ] = await Promise.all([
+        apiClient.getBalance(),
+        apiClient.getCredits().catch(() => ({ credits: 0 })),
+        apiClient.getWallet().catch(() => null),
+        apiClient.getDeposits().catch(() => []),
+        apiClient.getInstancePackages().catch(() => []),
+        apiClient.getCreditPackages().catch(() => []),
+      ]);
       setBalance(balanceData.balance);
       setPackages(balanceData.packages);
       setCredits(creditData.credits);
       setDepositWallet(walletData);
       setDeposits(depositsData);
+      setInstancePackages(instancePkgData);
+      setCreditPackages(creditPkgData);
     } catch (e) {
       setBalance(0);
       setCredits(0);
@@ -68,6 +80,8 @@ export default function DepositPage() {
       toast.success(result.message);
       setTxHash("");
       await loadData();
+      // Notify layout to refresh balance in sidebar
+      window.dispatchEvent(new CustomEvent("balanceUpdated"));
     } catch (err) {
       toast.error(formatError(err));
     } finally {
@@ -154,6 +168,154 @@ export default function DepositPage() {
           >
             Buy Credits →
           </Link>
+        </div>
+      </div>
+
+      {/* Pricing / Packages */}
+      <div className="mb-6">
+        <h2 className="font-display font-semibold text-lg text-dark mb-4">
+          Pricing
+        </h2>
+
+        <div className="grid md:grid-cols-2 gap-4">
+          {/* Instance Packages */}
+          <div className="bg-white border border-border rounded-xl p-5">
+            <h3 className="font-semibold text-dark mb-3 flex items-center gap-2">
+              <svg
+                className="w-5 h-5 text-highlight"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"
+                />
+              </svg>
+              Instance Packages
+            </h3>
+            {instancePackages.length > 0 ? (
+              <div className="space-y-3">
+                {instancePackages.map((pkg) => (
+                  <div
+                    key={pkg.id}
+                    className="flex items-center justify-between p-3 bg-light-gray rounded-lg"
+                  >
+                    <div>
+                      <div className="font-medium text-dark text-sm">
+                        {pkg.name}
+                      </div>
+                      {pkg.subtitle && (
+                        <div className="text-xs text-muted">{pkg.subtitle}</div>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-dark">
+                        ${Number(pkg.price_usd).toFixed(2)}
+                      </div>
+                      <div className="text-xs text-muted">per instance</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-sm text-muted p-3 bg-light-gray rounded-lg">
+                $15.00 per instance (default)
+              </div>
+            )}
+            <Link
+              href="/dashboard/create"
+              className="mt-3 inline-flex items-center gap-1 text-sm text-highlight hover:underline"
+            >
+              Create Instance
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"
+                />
+              </svg>
+            </Link>
+          </div>
+
+          {/* Credit Packages */}
+          <div className="bg-white border border-border rounded-xl p-5">
+            <h3 className="font-semibold text-dark mb-3 flex items-center gap-2">
+              <svg
+                className="w-5 h-5 text-purple-600"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"
+                />
+              </svg>
+              AI Credits
+            </h3>
+            {creditPackages.length > 0 ? (
+              <div className="space-y-3">
+                {creditPackages.slice(0, 3).map((pkg) => (
+                  <div
+                    key={pkg.id}
+                    className="flex items-center justify-between p-3 bg-light-gray rounded-lg"
+                  >
+                    <div>
+                      <div className="font-medium text-dark text-sm">
+                        {pkg.name}
+                      </div>
+                      <div className="text-xs text-muted">
+                        {pkg.credits.toLocaleString()} credits
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-bold text-dark">
+                        ${Number(pkg.price_usd).toFixed(2)}
+                      </div>
+                      <div className="text-xs text-muted">
+                        ${(Number(pkg.price_usd) / pkg.credits).toFixed(4)}
+                        /credit
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-sm text-muted p-3 bg-light-gray rounded-lg">
+                Contact admin for credit packages
+              </div>
+            )}
+            <Link
+              href="/dashboard/credits"
+              className="mt-3 inline-flex items-center gap-1 text-sm text-purple-600 hover:underline"
+            >
+              Buy Credits
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"
+                />
+              </svg>
+            </Link>
+          </div>
         </div>
       </div>
 

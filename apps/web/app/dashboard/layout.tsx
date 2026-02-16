@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@/components/WalletProvider";
@@ -71,24 +71,50 @@ export default function DashboardLayout({
     balance: number;
     monthlyFree: number;
   } | null>(null);
+  const [balance, setBalance] = useState<number>(0);
+  const [packages, setPackages] = useState<number>(0);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+
+  const loadUserData = useCallback(async () => {
+    if (!address) return;
+    try {
+      const [creditsData, balanceData] = await Promise.all([
+        apiClient.getCredits(),
+        apiClient.getBalance(),
+      ]);
+      setCredits({
+        balance: creditsData.credits,
+        monthlyFree: creditsData.monthlyFree || 500,
+      });
+      setBalance(balanceData.balance);
+      setPackages(balanceData.packages);
+    } catch (e) {
+      console.error("Failed to load user data:", e);
+    }
+  }, [address]);
 
   useEffect(() => {
     if (isConnected && address) {
       apiClient.setToken(address);
-
-      apiClient
-        .getCredits()
-        .then((d) =>
-          setCredits({ balance: d.credits, monthlyFree: d.monthlyFree || 500 }),
-        )
-        .catch(() => {});
+      loadUserData();
     } else {
-      // Clear token and credits when disconnected
       apiClient.clearToken();
       setCredits(null);
+      setBalance(0);
+      setPackages(0);
     }
-  }, [isConnected, address]);
+  }, [isConnected, address, loadUserData]);
+
+  // Listen for balance updates from child pages
+  useEffect(() => {
+    const handleBalanceUpdate = () => {
+      loadUserData();
+    };
+    window.addEventListener("balanceUpdated", handleBalanceUpdate);
+    return () => {
+      window.removeEventListener("balanceUpdated", handleBalanceUpdate);
+    };
+  }, [loadUserData]);
 
   if (!isConnected) {
     return (
@@ -231,6 +257,27 @@ export default function DashboardLayout({
             </svg>
             New Instance
           </Link>
+        </div>
+
+        {/* Balance */}
+        <div className="px-4 pb-2">
+          <div className="bg-light-gray rounded-xl p-3">
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-medium text-dark">Balance</span>
+              <Link
+                href="/dashboard/deposit"
+                className="text-[10px] text-highlight hover:underline"
+              >
+                Deposit
+              </Link>
+            </div>
+            <div className="text-lg font-bold text-dark leading-tight">
+              ${balance.toFixed(2)}
+            </div>
+            <div className="text-[11px] text-muted mt-1">
+              {packages} instance{packages !== 1 ? "s" : ""} available
+            </div>
+          </div>
         </div>
 
         {/* Credits progress bar */}
