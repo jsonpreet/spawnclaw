@@ -3,6 +3,7 @@ import { registerExactEvmScheme } from "@x402/evm/exact/server";
 
 let facilitatorClient = null;
 let server = null;
+let x402Routes = null;
 
 async function getDynamicPrices() {
   try {
@@ -81,34 +82,94 @@ export async function initX402() {
   server = new x402ResourceServer(facilitatorClient);
   registerExactEvmScheme(server);
 
-  return {
-    server,
-    routes: {
-      "POST /api/instances/create": {
-        accepts: [
-          {
-            scheme: "exact",
-            price: createPrice,
-            network: network,
-            payTo: payTo,
-          },
-        ],
-        description: "Create a new AI agent instance",
-        mimeType: "application/json",
-      },
-      "POST /api/credits/purchase": {
-        accepts: [
-          {
-            scheme: "exact",
-            price: creditPrice,
-            network: network,
-            payTo: payTo,
-          },
-        ],
-        description: "Purchase credits for AI agent usage",
-        mimeType: "application/json",
-      },
+  x402Routes = {
+    "POST /api/instances/create": {
+      accepts: [
+        {
+          scheme: "exact",
+          price: createPrice,
+          network: network,
+          payTo: payTo,
+        },
+      ],
+      description: "Create a new AI agent instance",
+      mimeType: "application/json",
     },
+    "POST /api/credits/purchase": {
+      accepts: [
+        {
+          scheme: "exact",
+          price: creditPrice,
+          network: network,
+          payTo: payTo,
+        },
+      ],
+      description: "Purchase credits for AI agent usage",
+      mimeType: "application/json",
+    },
+  };
+
+  return { server, routes: x402Routes };
+}
+
+// Refresh x402 route prices from DB (call after admin updates packages)
+export async function refreshX402Prices() {
+  if (!x402Routes) return;
+  const { createPrice, creditPrice } = await getDynamicPrices();
+  x402Routes["POST /api/instances/create"].accepts[0].price = createPrice;
+  x402Routes["POST /api/credits/purchase"].accepts[0].price = creditPrice;
+  console.log("[x402] Prices refreshed:", { createPrice, creditPrice });
+}
+
+// Middleware that sets the x402 route price per-request based on the actual
+// package the user selected (supports multiple packages at different prices).
+// Must run BEFORE paymentMiddleware.
+export function dynamicPricingMiddleware() {
+  return async (req, _res, next) => {
+    if (!x402Routes) return next();
+
+    try {
+      const { db } = await import("./db.js");
+      const { instancePackages, creditPackages } = await import("./schema.js");
+      const { eq } = await import("drizzle-orm");
+
+      // Credit purchase: look up price by packageId from request body
+      if (req.method === "POST" && req.path === "/api/credits/purchase") {
+        const { packageId } = req.body || {};
+        if (packageId) {
+          const [pkg] = await db
+            .select()
+            .from(creditPackages)
+            .where(eq(creditPackages.id, packageId))
+            .limit(1);
+          if (pkg?.price_usd) {
+            x402Routes["POST /api/credits/purchase"].accepts[0].price =
+              `$${Number(pkg.price_usd).toFixed(2)}`;
+          }
+        }
+      }
+
+      // Instance creation: look up price by packageId if provided,
+      // otherwise use the cheapest enabled instance package
+      if (req.method === "POST" && req.path === "/api/instances/create") {
+        const { packageId } = req.body || {};
+        if (packageId) {
+          const [pkg] = await db
+            .select()
+            .from(instancePackages)
+            .where(eq(instancePackages.id, packageId))
+            .limit(1);
+          if (pkg?.price_usd) {
+            x402Routes["POST /api/instances/create"].accepts[0].price =
+              `$${Number(pkg.price_usd).toFixed(2)}`;
+          }
+        }
+      }
+    } catch (error) {
+      console.error("[x402] Dynamic pricing lookup failed:", error.message);
+    }
+
+    next();
   };
 }
 

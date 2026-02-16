@@ -127,7 +127,12 @@ import * as provisioner from "./provisioner.js";
 import { ComputePool, SchedulerStrategy } from "./providers/compute-pool.js";
 import { DockerProvider } from "./providers/docker.js";
 import { resolveAuthWallet, verifyDynamicJwt } from "./auth.js";
-import { initX402, getX402Config } from "./x402.js";
+import {
+  initX402,
+  getX402Config,
+  refreshX402Prices,
+  dynamicPricingMiddleware,
+} from "./x402.js";
 import { paymentMiddleware } from "@x402/express";
 
 const app = express();
@@ -270,6 +275,8 @@ app.use(
 
 // x402 payment middleware - must be applied after auth middleware
 if (x402Server && x402Routes) {
+  // Dynamic pricing: update route price per-request based on the actual package
+  app.use(dynamicPricingMiddleware());
   app.use(paymentMiddleware(x402Routes, x402Server));
   console.log(
     "[x402] Payment middleware applied to routes:",
@@ -2907,6 +2914,7 @@ app.post("/api/admin/credit-packages", requireAdminWallet, async (req, res) => {
       enabled: enabled === false ? 0 : 1,
       sort_order: sort_order || 0,
     });
+    await refreshX402Prices();
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -2934,6 +2942,7 @@ app.put(
       if (req.body.sort_order !== undefined)
         updates.sort_order = req.body.sort_order;
       const result = await updateCreditPackage(req.params.id, updates);
+      await refreshX402Prices();
       res.json(result);
     } catch (error) {
       res.status(500).json({ error: error.message });
@@ -2950,6 +2959,7 @@ app.delete(
       if (!existing)
         return res.status(404).json({ error: "Credit package not found" });
       await deleteCreditPackage(req.params.id);
+      await refreshX402Prices();
       res.json({ deleted: true, id: req.params.id });
     } catch (error) {
       res.status(500).json({ error: error.message });
@@ -3094,6 +3104,7 @@ app.post(
         enabled: enabled !== false ? 1 : 0,
         sort_order: sort_order || 0,
       });
+      await refreshX402Prices();
       res.json(pkg);
     } catch (error) {
       res.status(500).json({ error: error.message });
@@ -3133,6 +3144,7 @@ app.put(
       if (enabled !== undefined) data.enabled = enabled ? 1 : 0;
       if (sort_order !== undefined) data.sort_order = sort_order;
       const updated = await updateInstancePackage(req.params.id, data);
+      await refreshX402Prices();
       res.json(updated);
     } catch (error) {
       res.status(500).json({ error: error.message });
@@ -3149,6 +3161,7 @@ app.delete(
       if (!existing)
         return res.status(404).json({ error: "Package not found" });
       await deleteInstancePackage(req.params.id);
+      await refreshX402Prices();
       res.json({ deleted: true, id: req.params.id });
     } catch (error) {
       res.status(500).json({ error: error.message });

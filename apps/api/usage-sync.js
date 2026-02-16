@@ -43,17 +43,29 @@ export async function syncUsage() {
 
     for (const dbKey of activeKeys) {
       const orKey = orKeyMap.get(dbKey.key_hash);
-      if (!orKey) continue;
+      if (!orKey) {
+        console.log(
+          `[UsageSync] Key ${dbKey.key_hash?.substring(0, 8)}... not found in OpenRouter, skipping`,
+        );
+        continue;
+      }
 
       const currentUsage = Number(orKey.usage || 0);
       const previousUsage = Number(dbKey.usage_usd || 0);
       const usageDelta = currentUsage - previousUsage;
 
+      // Log all keys being checked (for debugging)
+      console.log(
+        `[UsageSync] Instance ${dbKey.instance_id?.substring(0, 8)}: currentUsage=$${currentUsage.toFixed(4)}, previousUsage=$${previousUsage.toFixed(4)}, delta=$${usageDelta.toFixed(4)}`,
+      );
+
       // Update cached usage in our DB (for progress bar display)
       await updateOpenRouterKeyUsage(dbKey.id, currentUsage);
 
-      // If there's new usage, deduct credits from user
-      if (usageDelta > 0) {
+      // If there's new usage above minimum threshold, deduct credits from user
+      // Ignore tiny amounts (< $0.001) that could be rounding errors
+      const MIN_USAGE_THRESHOLD = 0.001;
+      if (usageDelta >= MIN_USAGE_THRESHOLD) {
         const creditsToDeduct = Math.ceil(usageDelta * 100); // $1 = 100 credits
 
         try {
