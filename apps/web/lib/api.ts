@@ -1164,6 +1164,71 @@ export class APIClient {
       restartRequired: boolean;
     }>(response, "Failed to toggle skill");
   }
+
+  async verifyDeposit(
+    txHash: string,
+    chain: "base" | "solana",
+  ): Promise<{
+    success: boolean;
+    amount: string;
+    newBalance: number;
+    packages: number;
+    message: string;
+  }> {
+    const response = await fetch(`${API_URL}/api/deposits/verify`, {
+      method: "POST",
+      headers: {
+        ...this.getHeaders(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ txHash, chain }),
+    });
+    return this.handleResponse<{
+      success: boolean;
+      amount: string;
+      newBalance: number;
+      packages: number;
+      message: string;
+    }>(response, "Failed to verify deposit");
+  }
+
+  async getDeposits(): Promise<
+    Array<{
+      id: string;
+      chain: string;
+      tx_hash: string;
+      from_address: string;
+      amount: string;
+      description: string;
+      created_at: string;
+    }>
+  > {
+    const response = await fetch(`${API_URL}/api/deposits`, {
+      headers: this.getHeaders(),
+    });
+    return this.handleResponse<
+      Array<{
+        id: string;
+        chain: string;
+        tx_hash: string;
+        from_address: string;
+        amount: string;
+        description: string;
+        created_at: string;
+      }>
+    >(response, "Failed to fetch deposits");
+  }
+
+  async getTreasury(): Promise<{
+    base: string[];
+    solana: string[];
+  }> {
+    const response = await fetch(`${API_URL}/api/treasury`);
+    return this.handleResponse<{
+      base: string[];
+      solana: string[];
+    }>(response, "Failed to fetch treasury addresses");
+  }
 }
 
 export const apiClient = new APIClient();

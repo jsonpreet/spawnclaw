@@ -194,3 +194,19 @@ export async function getX402Config() {
       : "https://x402.org/facilitator",
   };
 }
+
+export function getFacilitatorUrl() {
+  const network = process.env.X402_NETWORK || "eip155:8453";
+  const isMainnet = network === "eip155:8453";
+  return isMainnet
+    ? "https://v2.facilitator.mogami.tech"
+    : "https://x402.org/facilitator";
+}
+
+export function getX402Network() {
+  return process.env.X402_NETWORK || "eip155:8453";
+}
+
+export function isX402Enabled() {
+  return process.env.X402_ENABLED === "true";
+}

@@ -132,6 +132,9 @@ import {
   getX402Config,
   refreshX402Prices,
   dynamicPricingMiddleware,
+  getFacilitatorUrl,
+  getX402Network,
+  isX402Enabled,
 } from "./x402.js";
 import { paymentMiddleware } from "@x402/express";
 
@@ -432,6 +435,121 @@ app.get("/api/pricing", (_req, res) => {
     instanceCostUsd,
     chains: {},
   });
+});
+
+// =============================================
+// Deposit Verification (for non-x402 payments)
+// =============================================
+
+app.post("/api/deposits/verify", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  const { txHash, chain } = req.body;
+  if (!txHash || !chain) {
+    return res.status(400).json({ error: "txHash and chain are required" });
+  }
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    // Check if already verified
+    const existingDeposit = await getDepositByTxHash(txHash);
+    if (existingDeposit) {
+      return res.status(400).json({ error: "Transaction already verified" });
+    }
+
+    const treasuries = settingsCache.getList("TREASURY_BASE");
+    const instanceCostUsd = settingsCache.getNumber("INSTANCE_COST_USD") || 15;
+
+    let amount = 0n;
+    let decimals = 6; // USDC decimals
+
+    if (chain === "base") {
+      const tokenAddress = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"; // USDC on Base
+      const rpcUrl = "https://mainnet.base.org";
+      const result = await verifyBaseDeposit(
+        txHash,
+        wallet,
+        treasuries,
+        tokenAddress,
+        rpcUrl,
+      );
+      amount = result.amount;
+    } else if (chain === "solana") {
+      const solanaTreasuries = settingsCache.getList("TREASURY_SOLANA");
+      const tokenMint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"; // USDC on Solana
+      const rpcUrl =
+        process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+      const result = await verifySolanaDeposit(
+        txHash,
+        wallet,
+        solanaTreasuries,
+        tokenMint,
+        rpcUrl,
+      );
+      amount = result.amount;
+    } else {
+      return res
+        .status(400)
+        .json({ error: "Unsupported chain. Use 'base' or 'solana'" });
+    }
+
+    // Get current USDC price (should be ~$1)
+    const { getUsdcPrice } = await import("./price-service.js");
+    const priceUsd = await getUsdcPrice(chain);
+
+    // Calculate USD value
+    const usdValue = Number(amount) / Math.pow(10, decimals);
+
+    if (usdValue < 1) {
+      return res.status(400).json({
+        error: `Deposit amount too small: $${usdValue.toFixed(2)}. Minimum: $1.00`,
+      });
+    }
+
+    // Record deposit
+    await insertDeposit({
+      user_id: user.id,
+      chain,
+      tx_hash: txHash,
+      from_address: wallet,
+      amount: usdValue.toFixed(2),
+      description: `USDC deposit via ${chain}`,
+    });
+
+    const newBalance = await getUserBalance(user.id);
+    const packages = Math.floor(newBalance / instanceCostUsd);
+
+    res.json({
+      success: true,
+      amount: usdValue.toFixed(2),
+      newBalance,
+      packages,
+      message: `Successfully deposited $${usdValue.toFixed(2)}`,
+    });
+  } catch (error) {
+    console.error("Deposit verification error:", error.message);
+    res.status(400).json({ error: error.message });
+  }
+});
+
+// Get user's deposit history
+app.get("/api/deposits", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const deposits = await getDepositsByUser(user.id);
+    res.json(deposits);
+  } catch (error) {
+    console.error("Get deposits error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
 });
 
 // List user's instances
@@ -1853,6 +1971,9 @@ app.post("/api/instances/create", async (req, res) => {
         status: "completed",
         external_id: null,
         package_type: "instance_create",
+        x402_payment_id: x402Enabled ? `x402-${instanceId}` : null,
+        facilitator: x402Enabled ? getFacilitatorUrl() : null,
+        network: x402Enabled ? getX402Network() : null,
       });
 
       if (provisionedKeyData) {
@@ -2081,6 +2202,9 @@ app.post("/api/admin/instances", requireAdminWallet, async (req, res) => {
           status: "completed",
           external_id: null,
           package_type: "instance_create",
+          x402_payment_id: null,
+          facilitator: null,
+          network: null,
         });
       }
 
@@ -3576,6 +3700,7 @@ app.post("/api/credits/purchase", async (req, res) => {
     let priceUsd = Number(pkg.price_usd);
     let discount = 0;
     let coupon = null;
+    const x402Enabled = process.env.X402_ENABLED === "true";
 
     // Apply coupon if provided
     if (couponCode) {
@@ -3613,8 +3738,16 @@ app.post("/api/credits/purchase", async (req, res) => {
       priceUsd = Math.max(0, priceUsd - discount);
     }
 
-    // Deduct USD balance
-    if (priceUsd > 0) {
+    // Deduct USD balance (skip if x402 enabled - payment handled by x402 middleware)
+    if (priceUsd > 0 && !x402Enabled) {
+      const balanceUsd = await getUserBalance(user.id);
+      if (balanceUsd < priceUsd) {
+        return res.status(403).json({
+          error: `Insufficient balance ($${balanceUsd.toFixed(2)}). Deposit more to purchase credits.`,
+          balanceUsd,
+          priceUsd,
+        });
+      }
       await deductUserBalance(user.id, priceUsd);
     }
 
@@ -3633,6 +3766,21 @@ app.post("/api/credits/purchase", async (req, res) => {
       amount: String(creditsAmount),
       description: `Purchased ${pkg.name}${discount > 0 ? ` (saved $${discount.toFixed(2)})` : ""}`,
       reference_id: pkg.id,
+    });
+
+    // Record payment for billing tracking
+    const paymentId = uuidv4();
+    await insertPayment({
+      id: paymentId,
+      user_id: user.id,
+      amount: priceUsd,
+      currency: "USD",
+      status: "completed",
+      external_id: null,
+      package_type: `credit_purchase:${pkg.name}`,
+      x402_payment_id: x402Enabled ? `x402-credit-${paymentId}` : null,
+      facilitator: x402Enabled ? getFacilitatorUrl() : null,
+      network: x402Enabled ? getX402Network() : null,
     });
 
     // Record coupon usage

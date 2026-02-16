@@ -274,7 +274,23 @@ export default function CreateInstanceWizard() {
       toast.success("Instance created successfully!");
       router.push(`/dashboard/instances/${response.instanceId}`);
     } catch (err: any) {
-      setError(formatX402Error(err));
+      const errorMsg = err?.message || String(err);
+
+      // Check if settlement failed but instance might have been created
+      if (
+        errorMsg.includes("Settlement failed") ||
+        errorMsg.includes("Transaction reverted")
+      ) {
+        // Show warning but check if instance exists
+        toast.error(
+          "Payment settlement failed. Please check your instances page.",
+        );
+        setError(
+          "Payment settlement failed on-chain. Your instance may have been created. Check the Instances page.",
+        );
+      } else {
+        setError(formatX402Error(err));
+      }
     } finally {
       setLoading(false);
       setPendingInstanceData(null);
@@ -434,7 +450,30 @@ export default function CreateInstanceWizard() {
                   d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
                 />
               </svg>
-              <p className="text-red-600 text-sm flex-1">{error}</p>
+              <div className="flex-1">
+                <p className="text-red-600 text-sm">{error}</p>
+                {error.includes("Settlement failed") && (
+                  <Link
+                    href="/dashboard/instances"
+                    className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-highlight hover:underline"
+                  >
+                    View Instances
+                    <svg
+                      className="w-3 h-3"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"
+                      />
+                    </svg>
+                  </Link>
+                )}
+              </div>
               <button
                 onClick={() => setError("")}
                 className="text-red-400 hover:text-red-600 transition-colors"
