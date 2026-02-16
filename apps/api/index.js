@@ -3667,6 +3667,14 @@ app.get("/api/credits", async (req, res) => {
     // Get credits from user's instances (sum of all instance key limits minus usage)
     const instanceCredits = await getUserCreditsFromInstances(user.id);
 
+    // Debug logging
+    console.log(`[Credits API] User ${user.id.substring(0, 8)}:`, {
+      instanceCount: instanceCredits.instanceCount,
+      totalAllocated: instanceCredits.totalAllocated,
+      totalUsed: instanceCredits.totalUsed,
+      remaining: instanceCredits.remaining,
+    });
+
     // Check and allocate monthly free credits
     const monthlyFree = settingsCache.getNumber("MONTHLY_FREE_CREDITS");
     const { credits: storedCredits, lastFreeCreditAt } = await getUserCredits(

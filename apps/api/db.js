@@ -1013,9 +1013,19 @@ export async function getUserCreditsFromInstances(userId) {
     return sum + limitUsd * 100; // Convert USD to credits ($1 = 100 credits)
   }, 0);
 
-  // Get total usage from ai_usage_records
+  // Calculate total used from both ai_usage_records AND current key usage_usd
+  // This ensures we catch usage even before the sync job runs
   const usageSummary = await getAiUsageSummaryByUser(userId);
-  const totalUsed = Number(usageSummary.totalCreditsDeducted || 0);
+  const recordedUsage = Number(usageSummary.totalCreditsDeducted || 0);
+
+  // Also calculate current usage from key usage_usd field (real-time)
+  const currentUsageFromKeys = userKeys.reduce((sum, key) => {
+    const usageUsd = Number(key.usage_usd || 0);
+    return sum + usageUsd * 100; // Convert USD to credits
+  }, 0);
+
+  // Use the higher of recorded usage or current key usage
+  const totalUsed = Math.max(recordedUsage, currentUsageFromKeys);
 
   // Calculate remaining
   const remaining = Math.max(0, totalAllocated - totalUsed);

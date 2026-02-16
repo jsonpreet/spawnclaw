@@ -517,13 +517,32 @@ app.post("/whatsapp/qr/:id", authenticate, async (req, res) => {
         console.error("WhatsApp login stderr:", stderr);
       }
 
+      // Check for "unknown command" error
+      if (
+        stdout.includes("unknown command") ||
+        stdout.includes("Unknown command")
+      ) {
+        return res.status(500).json({
+          error: "WhatsApp CLI not available",
+          details:
+            "The openclaw CLI doesn't have WhatsApp support yet. To use WhatsApp, you need to manually configure it.",
+          instructions: [
+            "1. SSH into your server",
+            "2. Run: docker exec -it <instance-id> bash",
+            "3. Set WHATSAPP_PHONE in your instance config",
+            "4. WhatsApp will use the phone number for pairing",
+          ],
+          hasQr: false,
+        });
+      }
+
       // If we get here, something went wrong but we didn't get a clear error
       console.log("WhatsApp login output:", stdout);
       return res.status(500).json({
         error: "Failed to generate QR code",
         details:
           "The WhatsApp login process did not return a QR code. Please try again or check the container logs.",
-        output: stdout.slice(0, 500), // First 500 chars for debugging
+        output: stdout.slice(0, 500),
       });
     } catch (execError) {
       // Handle timeout or execution errors

@@ -9,7 +9,7 @@ import ChannelSettings from "@/components/ChannelSettings";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import UsageActivity from "@/components/UsageActivity";
 import ModelSelector from "@/components/ModelSelector";
-import TelegramConfig from "@/components/TelegramConfig";
+// import TelegramConfig from "@/components/TelegramConfig"; // TODO: Fix and launch later
 import SkillsManager from "@/components/SkillsManager";
 
 export default function InstanceDetails() {
@@ -877,7 +877,8 @@ export default function InstanceDetails() {
 
         {/* Row 3.5: Channels Configuration */}
         <div id="channels" className="grid lg:grid-cols-3 gap-5">
-          {/* Column 1: Telegram Configuration */}
+          {/* Column 1: Telegram Configuration - COMMENTED OUT for later launch */}
+          {/*
           <div className="lg:col-span-2">
             <TelegramConfig
               instanceId={instance.id}
@@ -887,8 +888,10 @@ export default function InstanceDetails() {
               }}
             />
           </div>
+          */}
 
-          {/* Column 2: Channel Info */}
+          {/* Column 2: Channel Info - COMMENTED OUT for later launch */}
+          {/*
           <div className="lg:col-span-1">
             <div className="card h-full">
               <h2 className="font-display font-bold text-base text-dark mb-4">
@@ -927,6 +930,7 @@ export default function InstanceDetails() {
               </div>
             </div>
           </div>
+          */}
         </div>
 
         {/* Row 4: Skills Manager ≈
@@ -999,7 +1003,7 @@ export default function InstanceDetails() {
             </div>
           </div>
         </div>*/}
-      </div> 
+      </div>
 
       <ConfirmDialog
         open={confirmDialog.open}
