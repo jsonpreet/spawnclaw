@@ -43,6 +43,11 @@ export default function SettingsPage() {
         setCredits(cred);
         setLoading(false);
       });
+    } else {
+      // Clear token and data when disconnected
+      apiClient.clearToken();
+      setInstances([]);
+      setCredits(null);
     }
   }, [isConnected, address]);
 

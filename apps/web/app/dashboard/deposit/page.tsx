@@ -15,6 +15,11 @@ export default function DepositPage() {
     if (isConnected && address) {
       apiClient.setToken(address);
       loadData();
+    } else {
+      // Clear data when disconnected
+      apiClient.clearToken();
+      setBalance(0);
+      setCredits(0);
     }
   }, [isConnected, address]);
 

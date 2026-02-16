@@ -161,6 +161,7 @@ export default function InstancesPage() {
     const matchSearch =
       search === "" ||
       i.id?.toLowerCase().includes(search.toLowerCase()) ||
+      i.name?.toLowerCase().includes(search.toLowerCase()) ||
       i.wallet_address?.toLowerCase().includes(search.toLowerCase()) ||
       i.activator?.toLowerCase().includes(search.toLowerCase()) ||
       i.channel?.toLowerCase().includes(search.toLowerCase());
@@ -224,7 +225,7 @@ export default function InstancesPage() {
       <div className="flex items-center gap-3 mb-4">
         <input
           type="text"
-          placeholder="Search by ID, wallet, activator..."
+          placeholder="Search by ID, name, wallet, activator..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted flex-1 max-w-sm focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
@@ -263,6 +264,7 @@ export default function InstancesPage() {
           <thead>
             <tr className="border-b border-border text-left text-muted text-xs uppercase tracking-wider">
               <th className="px-5 py-3">Status</th>
+              <th className="px-5 py-3">Name</th>
               <th className="px-5 py-3">Activator</th>
               <th className="px-5 py-3">Channel</th>
               <th className="px-5 py-3">User</th>
@@ -293,6 +295,9 @@ export default function InstancesPage() {
                       view crash logs
                     </button>
                   )}
+                </td>
+                <td className="px-5 py-3.5 font-medium text-dark">
+                  {inst.name || "-"}
                 </td>
                 <td className="px-5 py-3.5 font-medium text-dark">
                   {inst.activator}
@@ -350,7 +355,7 @@ export default function InstancesPage() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-5 py-8 text-center text-muted">
+                <td colSpan={8} className="px-5 py-8 text-center text-muted">
                   {search || statusFilter !== "all"
                     ? "No instances match your filters."
                     : "No instances yet."}

@@ -5,13 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@/components/WalletProvider";
 import { apiClient } from "@/lib/api";
-import { createPublicClient, http, formatUnits, erc20Abi } from "viem";
-import { base } from "viem/chains";
-
-const TOKEN_ADDRESS = "0xE9339C6961DbaF6e9C538B77F50663908A83CB07" as const;
-const TOKEN_DECIMALS = 18;
-
-const BUY_LINKS: { name: string; href: string }[] = [];
 
 const navItems = [
   {
@@ -79,22 +72,23 @@ export default function DashboardLayout({
     monthlyFree: number;
   } | null>(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [tokenBalance, setTokenBalance] = useState<string | null>(null);
-  const [tokenPriceUsd, setTokenPriceUsd] = useState<number | null>(null);
+  const [platformBalance, setPlatformBalance] = useState<{
+    balance: number;
+    totalDeposits: number;
+    totalPayments: number;
+  } | null>(null);
 
-  const loadTokenBalance = useCallback(async () => {
+  const loadPlatformBalance = useCallback(async () => {
     if (!address) return;
     try {
-      const client = createPublicClient({ chain: base, transport: http() });
-      const bal = await client.readContract({
-        address: TOKEN_ADDRESS,
-        abi: erc20Abi,
-        functionName: "balanceOf",
-        args: [address as `0x${string}`],
+      const data = await apiClient.getBalance();
+      setPlatformBalance({
+        balance: data.balance,
+        totalDeposits: data.totalDeposits,
+        totalPayments: data.totalPayments,
       });
-      setTokenBalance(formatUnits(bal, TOKEN_DECIMALS));
     } catch {
-      setTokenBalance("0");
+      setPlatformBalance({ balance: 0, totalDeposits: 0, totalPayments: 0 });
     }
   }, [address]);
 
@@ -107,16 +101,14 @@ export default function DashboardLayout({
           setCredits({ balance: d.credits, monthlyFree: d.monthlyFree || 500 }),
         )
         .catch(() => {});
-      loadTokenBalance();
-      apiClient
-        .getPricing()
-        .then((d) => {
-          if (d.chains?.base?.tokenPriceUsd)
-            setTokenPriceUsd(d.chains.base.tokenPriceUsd);
-        })
-        .catch(() => {});
+      loadPlatformBalance();
+    } else {
+      // Clear token and credits when disconnected
+      apiClient.clearToken();
+      setCredits(null);
+      setPlatformBalance(null);
     }
-  }, [isConnected, address, loadTokenBalance]);
+  }, [isConnected, address, loadPlatformBalance]);
 
   if (!isConnected) {
     return (
@@ -261,45 +253,39 @@ export default function DashboardLayout({
           </Link>
         </div>
 
-        {/* Token balance */}
-        {tokenBalance !== null && (
+        {/* Platform balance */}
+        {platformBalance !== null && (
           <div className="px-4 pb-2">
             <div className="bg-light-gray rounded-xl p-3">
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-dark">USDC</span>
                 <button
-                  onClick={loadTokenBalance}
+                  onClick={loadPlatformBalance}
                   className="text-[10px] text-highlight hover:underline"
                 >
                   Refresh
                 </button>
               </div>
               <div className="text-lg font-bold text-dark leading-tight">
-                {parseFloat(tokenBalance).toLocaleString(undefined, {
-                  maximumFractionDigits: 0,
-                })}
+                ${platformBalance?.balance?.toFixed(2) ?? "0.00"}
               </div>
-              {tokenPriceUsd && (
-                <div className="text-[11px] text-muted mt-0.5">
-                  ~${(parseFloat(tokenBalance) * tokenPriceUsd).toFixed(2)} USD
+              <div className="text-[11px] text-muted mt-1 space-y-0.5">
+                <div className="flex justify-between">
+                  <span>Deposited:</span>
+                  <span className="text-green-600">
+                    +${(platformBalance?.totalDeposits ?? 0).toFixed(2)}
+                  </span>
                 </div>
-              )}
-              <div className="flex gap-1.5 mt-2">
-                {BUY_LINKS.map((link) => (
-                  <a
-                    key={link.name}
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[10px] px-2 py-1 border border-border rounded-md text-muted hover:text-highlight hover:border-highlight transition-colors"
-                  >
-                    {link.name}
-                  </a>
-                ))}
+                <div className="flex justify-between">
+                  <span>Spent:</span>
+                  <span className="text-red-500">
+                    -${(platformBalance?.totalPayments ?? 0).toFixed(2)}
+                  </span>
+                </div>
               </div>
               <Link
                 href="/dashboard/deposit"
-                className="text-[10px] text-highlight hover:underline mt-1.5 inline-block"
+                className="text-[10px] text-highlight hover:underline mt-2 inline-block"
               >
                 Deposit tokens
               </Link>

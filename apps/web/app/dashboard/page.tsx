@@ -20,7 +20,16 @@ export default function HubPage() {
   const [billing, setBilling] = useState<any[]>([]);
 
   useEffect(() => {
-    if (!isConnected || !address) return;
+    if (!isConnected || !address) {
+      // Clear token and data when disconnected
+      apiClient.clearToken();
+      setBalanceUsd(null);
+      setAvailableInstances(0);
+      setInstances([]);
+      setCredits(null);
+      setBilling([]);
+      return;
+    }
     apiClient.setToken(address);
 
     const loadAll = async () => {

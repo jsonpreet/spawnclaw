@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useWallet } from "@/components/WalletProvider";
-import { apiClient } from "@/lib/api";
+import { apiClient, getX402PaymentRequirements } from "@/lib/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -13,6 +13,10 @@ import {
   getModelNameById,
   getProviderLabel,
 } from "@/constants/models";
+import {
+  X402PaymentModal,
+  X402PaymentRequirements,
+} from "@/components/X402PaymentModal";
 
 type Step = 1 | 2 | 3;
 
@@ -98,6 +102,27 @@ export default function CreateInstanceWizard() {
   const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>(
     {},
   );
+
+  // x402 Payment Modal State
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentRequirements, setPaymentRequirements] =
+    useState<X402PaymentRequirements | null>(null);
+  const [pendingInstanceData, setPendingInstanceData] = useState<any>(null);
+  const [x402Enabled, setX402Enabled] = useState(false);
+  const [x402Network, setX402Network] = useState<string>("eip155:84532");
+
+  useEffect(() => {
+    // Check x402 status
+    fetch(
+      `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702"}/api/x402/status`,
+    )
+      .then((res) => res.json())
+      .then((data) => {
+        setX402Enabled(data.enabled);
+        setX402Network(data.network || "eip155:84532");
+      })
+      .catch(() => setX402Enabled(false));
+  }, []);
 
   useEffect(() => {
     if (isConnected && address) {
@@ -209,29 +234,84 @@ export default function CreateInstanceWizard() {
       }
     }
 
-    const createInstancePromise = apiClient.createInstance({
+    const instanceData = {
       name: formData.name || undefined,
       activator: "general",
       channel: formData.channel,
       channelConfig: finalChannelConfig,
       model: formData.selectedModel,
       selectedModels: [formData.selectedModel],
-    });
+    };
 
-    toast.promise(createInstancePromise, {
-      loading: "Creating instance...",
-      success: "Instance created successfully!",
-      error: (err: unknown) => (err as Error).message,
-    });
-
+    // First, check if we need payment by making a request
     try {
-      const response = await createInstancePromise;
-      router.push(`/dashboard/instances/${response.instanceId}`);
-    } catch (err) {
-      setError((err as Error).message);
+      let response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702"}/api/instances/create`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${address}`,
+          },
+          body: JSON.stringify(instanceData),
+        },
+      );
+
+      if (response.status === 402) {
+        // x402 payment required - show payment modal
+        const paymentReq = getX402PaymentRequirements(response.headers);
+        if (paymentReq) {
+          setPaymentRequirements(paymentReq);
+          setPendingInstanceData(instanceData);
+          setShowPaymentModal(true);
+          setLoading(false);
+          return;
+        }
+      }
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to create instance");
+      }
+
+      const result = await response.json();
+      toast.success("Instance created successfully!");
+      router.push(`/dashboard/instances/${result.instanceId}`);
+    } catch (err: any) {
+      if (err.requiresPayment) {
+        setPaymentRequirements(err.paymentRequirements);
+        setPendingInstanceData(instanceData);
+        setShowPaymentModal(true);
+      } else {
+        setError(err.message || "Failed to create instance");
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  const handlePaymentSuccess = async () => {
+    if (!pendingInstanceData || !address) return;
+
+    setShowPaymentModal(false);
+    setLoading(true);
+
+    try {
+      const response = await apiClient.createInstance(pendingInstanceData);
+      toast.success("Instance created successfully!");
+      router.push(`/dashboard/instances/${response.instanceId}`);
+    } catch (err: any) {
+      setError(err.message || "Payment succeeded but instance creation failed");
+    } finally {
+      setLoading(false);
+      setPendingInstanceData(null);
+    }
+  };
+
+  const handlePaymentClose = () => {
+    setShowPaymentModal(false);
+    setPaymentRequirements(null);
+    setPendingInstanceData(null);
   };
 
   if (!isConnected) {
@@ -253,6 +333,7 @@ export default function CreateInstanceWizard() {
   }
 
   const hasPackage = packages !== null && packages >= 1;
+  const canDeploy = x402Enabled || hasPackage;
 
   const steps = [
     { num: 1, label: "AI Model" },
@@ -262,8 +343,8 @@ export default function CreateInstanceWizard() {
 
   return (
     <div className="max-w-xl py-24 mx-auto">
-      {/* Deposit warning */}
-      {packages !== null && !hasPackage && (
+      {/* Deposit warning - only show when no package AND x402 is not enabled */}
+      {packages !== null && !hasPackage && !x402Enabled && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 mb-6">
           <div className="flex items-start gap-3">
             <svg
@@ -885,7 +966,7 @@ export default function CreateInstanceWizard() {
           ) : (
             <button
               onClick={handleSubmit}
-              disabled={loading || !hasPackage}
+              disabled={loading || (!canDeploy && packages !== null)}
               className="px-6 py-2.5 bg-highlight hover:bg-highlight-hover text-white rounded-full text-sm font-bold transition-colors disabled:opacity-50 min-w-[140px] flex items-center justify-center gap-2"
             >
               {loading ? (
@@ -893,7 +974,7 @@ export default function CreateInstanceWizard() {
                   <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   Deploying...
                 </>
-              ) : !hasPackage ? (
+              ) : packages !== null && !canDeploy ? (
                 "Deposit First"
               ) : (
                 <>
@@ -917,6 +998,16 @@ export default function CreateInstanceWizard() {
           )}
         </div>
       </div>
+
+      {/* x402 Payment Modal */}
+      <X402PaymentModal
+        isOpen={showPaymentModal}
+        onClose={handlePaymentClose}
+        paymentRequirements={paymentRequirements}
+        onPaymentSuccess={handlePaymentSuccess}
+        onPaymentError={(error) => setError(error)}
+        network={x402Network}
+      />
     </div>
   );
 }

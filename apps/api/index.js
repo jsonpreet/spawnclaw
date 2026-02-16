@@ -393,8 +393,14 @@ app.get("/api/balance", async (req, res) => {
     const balance = await getUserBalance(user.id);
     const instanceCostUsd = settingsCache.getNumber("INSTANCE_COST_USD") || 15;
     const packages = Math.floor(balance / instanceCostUsd);
+    const ledger = await getUserLedgerTotals(user.id);
 
-    res.json({ balance, packages });
+    res.json({
+      balance,
+      packages,
+      totalDeposits: ledger.totalDeposits,
+      totalPayments: ledger.totalPayments,
+    });
   } catch (error) {
     console.error("Get balance error:", error.message);
     res.status(500).json({ error: error.message });
@@ -1655,20 +1661,24 @@ app.post("/api/instances/create", async (req, res) => {
       return res.status(403).json({ error: "Account is blocked" });
 
     const effectiveUserId = user.id;
+    const x402Enabled = process.env.X402_ENABLED === "true";
     const instanceCostUsd =
       settingsCache.getNumber("INSTANCE_COST_USD") || DEFAULT_INSTANCE_COST;
 
-    const balanceUsd = await getUserBalance(effectiveUserId);
-    if (balanceUsd < instanceCostUsd) {
-      return res.status(403).json({
-        error: `Insufficient balance ($${balanceUsd.toFixed(2)}). Deposit more to create an instance.`,
-        balanceUsd,
-        instances: Math.floor(balanceUsd / instanceCostUsd),
-        instanceCostUsd,
-      });
+    // Skip balance check if x402 is enabled - payment will be handled by x402 middleware
+    if (!x402Enabled) {
+      const balanceUsd = await getUserBalance(effectiveUserId);
+      if (balanceUsd < instanceCostUsd) {
+        return res.status(403).json({
+          error: `Insufficient balance ($${balanceUsd.toFixed(2)}). Deposit more to create an instance.`,
+          balanceUsd,
+          instances: Math.floor(balanceUsd / instanceCostUsd),
+          instanceCostUsd,
+        });
+      }
+      await deductUserBalance(effectiveUserId, instanceCostUsd);
     }
 
-    await deductUserBalance(effectiveUserId, instanceCostUsd);
     const instanceId = uuidv4();
     const ch = channel;
     const cc = normalizeChannelConfig(channelConfig);

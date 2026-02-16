@@ -1,3 +1,7 @@
+import { x402Client } from "@x402/core/client";
+import { registerExactEvmScheme } from "@x402/evm/exact/client";
+import { wrapFetchWithPayment } from "@x402/fetch";
+
 export interface X402PaymentRequirements {
   scheme: string;
   price: string;
@@ -5,103 +9,100 @@ export interface X402PaymentRequirements {
   payTo: string;
   description?: string;
   mimeType?: string;
+  amount?: string;
+  asset?: string;
 }
 
-export interface X402PaymentResponse {
-  signature?: string;
-  payload?: string;
+export interface X402ClientWrapper {
+  client: x402Client;
+  fetchWithPayment: (url: string, init?: RequestInit) => Promise<Response>;
 }
 
-export class X402Client {
-  private getWallet: () => Promise<any>;
+let x402ClientInstance: X402ClientWrapper | null = null;
 
-  constructor(getWallet: () => Promise<any>) {
-    this.getWallet = getWallet;
-  }
+export function createX402Client(
+  getWallet: () => Promise<{
+    address: string;
+    signMessage?: (message: string) => Promise<string>;
+    signTypedData?: (domain: any, types: any, value: any) => Promise<string>;
+  } | null>,
+): X402ClientWrapper {
+  const client = new x402Client();
 
-  async handlePaymentRequired(response: Response): Promise<Response> {
-    if (response.status !== 402) {
-      return response;
+  const getSigner = async () => {
+    const wallet = await getWallet();
+    if (!wallet) {
+      throw new Error("No wallet available");
     }
+    return {
+      address: wallet.address,
+      signMessage: async (message: string): Promise<string> => {
+        if (!wallet.signMessage) {
+          throw new Error("Wallet does not support message signing");
+        }
+        return wallet.signMessage(message);
+      },
+      signTypedData: async (
+        domain: any,
+        types: any,
+        value: any,
+      ): Promise<string> => {
+        if (!wallet.signTypedData) {
+          throw new Error("Wallet does not support typed data signing");
+        }
+        return wallet.signTypedData(domain, types, value);
+      },
+    };
+  };
 
-    try {
-      const requirements: X402PaymentRequirements = await response.json();
+  registerExactEvmScheme(client, { getSigner });
 
-      console.log("[x402] Received payment required:", requirements);
+  const fetchWithPayment = wrapFetchWithPayment(fetch, client);
 
-      const signature = await this.signPayment(requirements);
+  return {
+    client,
+    fetchWithPayment,
+  };
+}
 
-      if (!signature) {
-        throw new Error("Failed to sign payment");
-      }
-
-      console.log("[x402] Payment signed, retrying request");
-
-      const retryResponse = await fetch(response.url, {
-        method: response.headers.get("x-original-method") || "POST",
-        headers: {
-          ...this.headersToObject(response.headers),
-          "PAYMENT-SIGNATURE": signature,
-        },
-        body: JSON.stringify(requirements),
-      });
-
-      return retryResponse;
-    } catch (error) {
-      console.error("[x402] Payment handling failed:", error);
-      throw error;
-    }
+export function initX402Client(
+  getWallet: () => Promise<any>,
+): X402ClientWrapper {
+  if (!x402ClientInstance) {
+    x402ClientInstance = createX402Client(getWallet);
   }
+  return x402ClientInstance;
+}
 
-  private headersToObject(headers: Headers): Record<string, string> {
-    const result: Record<string, string> = {};
-    headers.forEach((value, key) => {
-      if (key !== "PAYMENT-SIGNATURE" && key !== "x-original-method") {
-        result[key] = value;
-      }
-    });
-    return result;
-  }
+export function getX402Client(): X402ClientWrapper | null {
+  return x402ClientInstance;
+}
 
-  async signPayment(
-    requirements: X402PaymentRequirements,
-  ): Promise<string | null> {
-    try {
-      const wallet = await this.getWallet();
+export function resetX402Client(): void {
+  x402ClientInstance = null;
+}
 
-      if (!wallet) {
-        console.error("[x402] No wallet available");
-        return null;
-      }
-
-      const paymentData = {
-        scheme: requirements.scheme,
-        price: requirements.price,
-        network: requirements.network,
-        payTo: requirements.payTo,
-        description: requirements.description || "SpawnClaw Instance Creation",
+export function decodePaymentRequirements(
+  data: any,
+): X402PaymentRequirements | null {
+  try {
+    if (data.accepts && data.accepts.length > 0) {
+      const accept = data.accepts[0];
+      return {
+        scheme: accept.scheme,
+        price:
+          accept.price ||
+          `$${(parseInt(accept.amount || "0") / 100000).toFixed(2)}`,
+        network: accept.network,
+        payTo: accept.payTo,
+        description: data.resource?.description || data.description,
+        amount: accept.amount,
+        asset: accept.asset,
       };
-
-      if (wallet.signMessage) {
-        const message = JSON.stringify(paymentData);
-        const signature = await wallet.signMessage(message);
-        return signature;
-      }
-
-      if (wallet.signTypedData) {
-        const signature = await wallet.signTypedData(paymentData);
-        return signature;
-      }
-
-      console.error("[x402] Wallet does not support signing");
-      return null;
-    } catch (error) {
-      console.error("[x402] Sign payment error:", error);
-      return null;
     }
+    return null;
+  } catch (e) {
+    console.error("[x402] Failed to decode payment requirements:", e);
+    return null;
   }
-}
-
-export function createX402Client(getWallet: () => Promise<any>): X402Client {
-  return new X402Client(getWallet);
 }

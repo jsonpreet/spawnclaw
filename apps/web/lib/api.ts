@@ -1,30 +1,32 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
 
-let x402Client: any = null;
+import {
+  getX402Client,
+  initX402Client,
+  resetX402Client,
+  X402ClientWrapper,
+  decodePaymentRequirements,
+} from "./x402-client";
 
-function getX402Client() {
-  if (x402Client) return x402Client;
+export function getX402PaymentRequirements(headers: Headers): any {
+  const paymentHeader = headers.get("PAYMENT-REQUIRED");
+  if (!paymentHeader) return null;
 
   try {
-    const { createX402Client } = require("./x402-client");
+    let decoded;
+    if (typeof Buffer !== "undefined") {
+      decoded = JSON.parse(
+        Buffer.from(paymentHeader, "base64").toString("utf-8"),
+      );
+    } else {
+      decoded = JSON.parse(atob(paymentHeader));
+    }
 
-    const getWallet = async () => {
-      if (typeof window === "undefined") return null;
-      try {
-        const { useUserWallet } = require("@dynamic-labs/sdk-react-core");
-        const { wallet } = useUserWallet();
-        return wallet;
-      } catch {
-        return null;
-      }
-    };
-
-    x402Client = createX402Client(getWallet);
+    return decodePaymentRequirements(decoded);
   } catch (e) {
-    console.warn("[x402] Client not available:", e);
+    console.error("[x402] Failed to decode payment requirements:", e);
+    return null;
   }
-
-  return x402Client;
 }
 
 export interface Instance {
@@ -67,15 +69,15 @@ export interface CreateInstanceResponse {
 
 export class APIClient {
   private token: string | null = null;
+  private x402Wrapper: X402ClientWrapper | null = null;
 
-  // Legacy: kept for backward compatibility, dashboard pages call setToken(address)
-  // but getToken() now prefers the Dynamic JWT
   setToken(token: string) {
     this.token = token;
   }
 
   getToken(): string | null {
-    // Prefer Dynamic JWT over manually set token
+    if (this.token) return this.token;
+
     if (typeof window !== "undefined") {
       try {
         const { getAuthToken } = require("@dynamic-labs/sdk-react-core");
@@ -85,7 +87,7 @@ export class APIClient {
         // Not in Dynamic context or SDK not loaded
       }
     }
-    return this.token;
+    return null;
   }
 
   clearToken() {
@@ -105,6 +107,34 @@ export class APIClient {
     return headers;
   }
 
+  private async getX402Wrapper(): Promise<X402ClientWrapper | null> {
+    if (this.x402Wrapper) return this.x402Wrapper;
+
+    if (typeof window === "undefined") return null;
+
+    try {
+      const { useUserWallet } = require("@dynamic-labs/sdk-react-core");
+
+      const getWallet = async () => {
+        try {
+          const wallet = useUserWallet();
+          if (wallet?.wallet) {
+            return wallet.wallet;
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      };
+
+      this.x402Wrapper = initX402Client(getWallet);
+      return this.x402Wrapper;
+    } catch (e) {
+      console.warn("[x402] Failed to initialize client:", e);
+      return null;
+    }
+  }
+
   private async handleResponse<T>(
     response: Response,
     errorMessage: string,
@@ -122,7 +152,6 @@ export class APIClient {
         }
       }
 
-      // Clean up common HTML error messages
       if (errorDetails.includes("<!DOCTYPE html>") || response.status === 404) {
         throw new Error(
           `${errorMessage} (Status ${response.status}: Route not found. The API server may need a restart to register new endpoints.)`,
@@ -156,7 +185,44 @@ export class APIClient {
 
   async createInstance(
     data: CreateInstanceRequest,
+    options?: { returnPaymentRequirements?: boolean },
   ): Promise<CreateInstanceResponse> {
+    const wrapper = await this.getX402Wrapper();
+
+    if (wrapper) {
+      const response = await wrapper.fetchWithPayment(
+        `${API_URL}/api/instances/create`,
+        {
+          method: "POST",
+          headers: this.getHeaders(),
+          body: JSON.stringify(data),
+        },
+      );
+
+      if (response.status === 402 && options?.returnPaymentRequirements) {
+        const paymentData = await response
+          .clone()
+          .json()
+          .catch(() => null);
+        if (paymentData) {
+          const requirements = decodePaymentRequirements(paymentData);
+          if (requirements) {
+            throw {
+              requiresPayment: true,
+              paymentRequirements: requirements,
+              message: `Payment required: ${requirements.price} USDC`,
+            };
+          }
+        }
+      }
+
+      return this.handleResponse<CreateInstanceResponse>(
+        response,
+        "Failed to create instance",
+      );
+    }
+
+    // Fallback without x402
     let response = await fetch(`${API_URL}/api/instances/create`, {
       method: "POST",
       headers: {
@@ -167,15 +233,19 @@ export class APIClient {
     });
 
     if (response.status === 402) {
-      const x402 = getX402Client();
-      if (x402) {
-        response = await x402.handlePaymentRequired(response);
-      } else {
-        const paymentReq = await response.json();
-        throw new Error(
-          `Payment required: ${paymentReq.price} USDC. Please connect your wallet to pay.`,
-        );
+      const paymentRequirements = getX402PaymentRequirements(response.headers);
+
+      if (options?.returnPaymentRequirements && paymentRequirements) {
+        throw {
+          requiresPayment: true,
+          paymentRequirements,
+          message: `Payment required: ${paymentRequirements.price} USDC`,
+        };
       }
+
+      throw new Error(
+        `Payment required: ${paymentRequirements?.price || ""} USDC. Please connect your wallet to pay.`,
+      );
     }
 
     return this.handleResponse<CreateInstanceResponse>(
@@ -291,7 +361,6 @@ export class APIClient {
     }>(response, "Failed to fetch heartbeat");
   }
 
-  // Instance logs
   async getInstanceLogs(id: string): Promise<any> {
     const response = await fetch(`${API_URL}/api/instances/${id}/logs`, {
       headers: this.getHeaders(),
@@ -300,7 +369,6 @@ export class APIClient {
     return this.handleResponse<any>(response, "Failed to fetch instance logs");
   }
 
-  // Cron jobs
   async getCronJobs(instanceId: string): Promise<any[]> {
     const response = await fetch(
       `${API_URL}/api/instances/${instanceId}/cron/jobs`,
@@ -399,14 +467,21 @@ export class APIClient {
     return response.json();
   }
 
-  async getBalance(): Promise<{ balance: number; packages: number }> {
+  async getBalance(): Promise<{
+    balance: number;
+    packages: number;
+    totalDeposits: number;
+    totalPayments: number;
+  }> {
     const response = await fetch(`${API_URL}/api/balance`, {
       headers: this.getHeaders(),
     });
-    return this.handleResponse<{ balance: number; packages: number }>(
-      response,
-      "Failed to fetch balance",
-    );
+    return this.handleResponse<{
+      balance: number;
+      packages: number;
+      totalDeposits: number;
+      totalPayments: number;
+    }>(response, "Failed to fetch balance");
   }
 
   async getTreasury(): Promise<{ base: string[]; solana: string[] }> {
@@ -439,7 +514,6 @@ export class APIClient {
     }>(response, "Verification failed");
   }
 
-  // Public config endpoints (no auth needed)
   async getAiProviders(): Promise<any[]> {
     const response = await fetch(`${API_URL}/api/config/ai-providers`);
     return this.handleResponse<any[]>(response, "Failed to fetch AI providers");
@@ -450,7 +524,6 @@ export class APIClient {
     return this.handleResponse<any[]>(response, "Failed to fetch channels");
   }
 
-  // Credits
   async getCredits(): Promise<{
     credits: number;
     monthlyFree: number;
@@ -475,6 +548,22 @@ export class APIClient {
   }
 
   async purchaseCredits(packageId: string, couponCode?: string): Promise<any> {
+    const wrapper = await this.getX402Wrapper();
+
+    if (wrapper) {
+      const response = await wrapper.fetchWithPayment(
+        `${API_URL}/api/credits/purchase`,
+        {
+          method: "POST",
+          headers: this.getHeaders(),
+          body: JSON.stringify({ packageId, couponCode }),
+        },
+      );
+
+      return this.handleResponse<any>(response, "Purchase failed");
+    }
+
+    // Fallback without x402
     let response = await fetch(`${API_URL}/api/credits/purchase`, {
       method: "POST",
       headers: {
@@ -485,15 +574,10 @@ export class APIClient {
     });
 
     if (response.status === 402) {
-      const x402 = getX402Client();
-      if (x402) {
-        response = await x402.handlePaymentRequired(response);
-      } else {
-        const paymentReq = await response.json();
-        throw new Error(
-          `Payment required: ${paymentReq.price} USDC. Please connect your wallet to pay.`,
-        );
-      }
+      const paymentReq = await response.json().catch(() => ({}));
+      throw new Error(
+        `Payment required: ${paymentReq.price || ""} USDC. Please connect your wallet to pay.`,
+      );
     }
 
     return this.handleResponse<any>(response, "Purchase failed");
@@ -543,8 +627,6 @@ export class APIClient {
     return this.handleResponse<any>(response, "Invalid coupon");
   }
 
-  // Spawn-agent methods (via Main API proxy)
-
   async getTelegramPairingRequests(instanceId: string): Promise<any> {
     const response = await fetch(
       `${API_URL}/api/instances/${instanceId}/pairing/telegram`,
@@ -571,9 +653,6 @@ export class APIClient {
     );
     return this.handleResponse<any>(response, "Failed to approve pairing");
   }
-
-  // getWhatsAppQR was removed as it relied on a non-existent GET endpoint.
-  // Use generateWhatsAppQR instead.
 
   async generateWhatsAppQR(
     instanceId: string,
@@ -623,8 +702,6 @@ export class APIClient {
       "Failed to fetch instance analytics",
     );
   }
-
-  // ===== WORKSPACE FILE MANAGEMENT =====
 
   async listWorkspaceFiles(
     instanceId: string,
@@ -740,8 +817,6 @@ export class APIClient {
     return response.blob();
   }
 
-  // ===== CREDIT ALLOCATION & USAGE TRACKING =====
-
   async getInstanceUsage(instanceId: string): Promise<{
     instanceId: string;
     keyHash: string;
@@ -804,8 +879,6 @@ export class APIClient {
       remainingCredits: number;
     }>(response, "Failed to allocate credits");
   }
-
-  // ===== CONFIG FILE MANAGEMENT =====
 
   async listConfigDirectory(
     instanceId: string,
@@ -910,8 +983,6 @@ export class APIClient {
     }>(response, "Failed to write config file");
   }
 
-  // ===== AI MODEL MANAGEMENT =====
-
   async changeModel(
     instanceId: string,
     model: string,
@@ -940,8 +1011,6 @@ export class APIClient {
       restartRequired: boolean;
     }>(response, "Failed to change model");
   }
-
-  // ===== TELEGRAM RECONFIGURATION =====
 
   async getTelegramConfig(instanceId: string): Promise<{
     instanceId: string;
@@ -1002,8 +1071,6 @@ export class APIClient {
       restartRequired: boolean;
     }>(response, "Failed to reconfigure Telegram");
   }
-
-  // ===== SKILLS MANAGEMENT =====
 
   async getSkills(instanceId: string): Promise<{
     instanceId: string;

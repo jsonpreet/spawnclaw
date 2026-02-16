@@ -24,6 +24,12 @@ export default function CreditsPage() {
     if (isConnected && address) {
       apiClient.setToken(address);
       loadData();
+    } else {
+      // Clear credits when disconnected
+      apiClient.clearToken();
+      setCredits(null);
+      setMonthlyFree(0);
+      setHistory([]);
     }
   }, [isConnected, address]);
 

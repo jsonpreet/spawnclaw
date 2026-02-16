@@ -16,10 +16,15 @@
     "@monaco-editor/react": "^4.7.0",
     "@spawnclaw/lib": "workspace:*",
     "@spawnclaw/ui": "workspace:*",
+    "@x402/core": "^2.3.1",
+    "@x402/evm": "^2.3.1",
+    "@x402/fetch": "^2.3.0",
     "goey-toast": "^0.1.5",
     "next": "^16.1.6",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
+    "sonner": "^2.0.7",
+    "sooner": "^1.1.4",
     "viem": "^2.45.1"
   },
   "devDependencies": {

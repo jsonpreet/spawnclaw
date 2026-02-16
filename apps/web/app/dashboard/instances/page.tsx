@@ -62,6 +62,11 @@ export default function InstancesPage() {
         .catch(() => {
           if (isMountedRef.current) setAvailableInstances(0);
         });
+    } else {
+      // Clear token and data when disconnected
+      apiClient.clearToken();
+      setInstances([]);
+      setAvailableInstances(null);
     }
   }, [isConnected, address]);
 
