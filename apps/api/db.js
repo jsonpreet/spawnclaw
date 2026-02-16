@@ -986,6 +986,48 @@ export async function getAllOpenRouterKeys() {
     .orderBy(desc(openrouterKeys.created_at));
 }
 
+/**
+ * Calculate user's total AI credits available across all instances.
+ * Credits = Sum of all instance key limits - Total usage from all instances
+ * @param {string} userId - User ID
+ * @returns {Promise<{totalAllocated: number, totalUsed: number, remaining: number, instanceCount: number}>}
+ */
+export async function getUserCreditsFromInstances(userId) {
+  // Get all OpenRouter keys for this user's instances
+  const userKeys = await db
+    .select({
+      id: openrouterKeys.id,
+      key_hash: openrouterKeys.key_hash,
+      instance_id: openrouterKeys.instance_id,
+      limit_usd: openrouterKeys.limit_usd,
+      usage_usd: openrouterKeys.usage_usd,
+      status: openrouterKeys.status,
+    })
+    .from(openrouterKeys)
+    .innerJoin(instances, eq(openrouterKeys.instance_id, instances.id))
+    .where(eq(openrouterKeys.user_id, userId));
+
+  // Calculate total allocated (sum of all key limits in credits)
+  const totalAllocated = userKeys.reduce((sum, key) => {
+    const limitUsd = Number(key.limit_usd || 0);
+    return sum + limitUsd * 100; // Convert USD to credits ($1 = 100 credits)
+  }, 0);
+
+  // Get total usage from ai_usage_records
+  const usageSummary = await getAiUsageSummaryByUser(userId);
+  const totalUsed = Number(usageSummary.totalCreditsDeducted || 0);
+
+  // Calculate remaining
+  const remaining = Math.max(0, totalAllocated - totalUsed);
+
+  return {
+    totalAllocated,
+    totalUsed,
+    remaining,
+    instanceCount: userKeys.length,
+  };
+}
+
 // =============================================
 // Billing queries
 // =============================================
@@ -1232,7 +1274,6 @@ export async function seedInstancePackages() {
   return true;
 }
 
-
 // =============================================
 // User Wallet Management
 // =============================================
@@ -1255,9 +1296,15 @@ export async function getUserWalletByAddress(address) {
   return wallet || null;
 }
 
-export async function createOrUpdateUserWallet(userId, address, encryptedMnemonic, encryptionIv, chain = "base") {
+export async function createOrUpdateUserWallet(
+  userId,
+  address,
+  encryptedMnemonic,
+  encryptionIv,
+  chain = "base",
+) {
   const existing = await getUserWallet(userId);
-  
+
   if (existing) {
     await db
       .update(userWallets)
@@ -1271,7 +1318,7 @@ export async function createOrUpdateUserWallet(userId, address, encryptedMnemoni
       .where(eq(userWallets.user_id, userId));
     return existing;
   }
-  
+
   const [wallet] = await db
     .insert(userWallets)
     .values({
@@ -1282,11 +1329,9 @@ export async function createOrUpdateUserWallet(userId, address, encryptedMnemoni
       chain,
     })
     .returning();
-  
+
   return wallet;
 }
-
-
 
 // =============================================
 // Admin Wallet Management Functions
@@ -1308,7 +1353,6 @@ export async function getAllUserWallets(limit = 500) {
     .leftJoin(users, eq(userWallets.user_id, users.id))
     .orderBy(desc(userWallets.created_at))
     .limit(limit);
-  
+
   return wallets;
 }
-

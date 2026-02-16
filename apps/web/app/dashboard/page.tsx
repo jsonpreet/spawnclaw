@@ -16,6 +16,10 @@ export default function HubPage() {
   const [credits, setCredits] = useState<{
     balance: number;
     monthlyFree: number;
+    instanceCredits: number;
+    storedCredits: number;
+    instanceCount: number;
+    totalUsed: number;
   } | null>(null);
   const [billing, setBilling] = useState<any[]>([]);
 
@@ -36,16 +40,32 @@ export default function HubPage() {
       setLoading(true);
       await Promise.allSettled([
         apiClient.getBalance().then((d) => {
-          setBalanceUsd(d.balance);
+          // Calculate expected balance from ledger totals
+          const ledgerBalance = d.totalDeposits - d.totalPayments;
+          // Use ledger balance if stored balance seems incorrect (0 but has transactions)
+          const effectiveBalance =
+            d.balance === 0 && ledgerBalance !== 0 ? ledgerBalance : d.balance;
+          setBalanceUsd(effectiveBalance);
           setAvailableInstances(d.packages);
+          // Log discrepancy for debugging
+          if (Math.abs(d.balance - ledgerBalance) > 0.01) {
+            console.warn(
+              `Balance discrepancy: stored=${d.balance}, ledger=${ledgerBalance}`,
+            );
+          }
         }),
         apiClient.getInstances().then(setInstances),
-        apiClient.getCredits().then((d) =>
+        apiClient.getCredits().then((d) => {
+          console.log("Credits API response:", d);
           setCredits({
-            balance: d.credits,
-            monthlyFree: d.monthlyFree || 500,
-          }),
-        ),
+            balance: d.credits || 0,
+            monthlyFree: d.monthlyFreeCredits || 500,
+            instanceCredits: d.instanceCredits || 0,
+            storedCredits: d.storedCredits || 0,
+            instanceCount: d.instanceCount || 0,
+            totalUsed: d.totalUsed || 0,
+          });
+        }),
         apiClient.getBilling().then((d) => setBilling(d.slice(0, 5))),
       ]);
       setLoading(false);

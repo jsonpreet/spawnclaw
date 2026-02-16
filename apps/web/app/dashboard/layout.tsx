@@ -60,6 +60,10 @@ export default function DashboardLayout({
   const [credits, setCredits] = useState<{
     balance: number;
     monthlyFree: number;
+    instanceCredits: number;
+    storedCredits: number;
+    instanceCount: number;
+    totalUsed: number;
   } | null>(null);
   const [balance, setBalance] = useState<number>(0);
   const [packages, setPackages] = useState<number>(0);
@@ -73,11 +77,28 @@ export default function DashboardLayout({
         apiClient.getBalance(),
       ]);
       setCredits({
-        balance: creditsData.credits,
-        monthlyFree: creditsData.monthlyFree || 500,
+        balance: creditsData.credits || 0,
+        monthlyFree: creditsData.monthlyFreeCredits || 500,
+        instanceCredits: creditsData.instanceCredits || 0,
+        storedCredits: creditsData.storedCredits || 0,
+        instanceCount: creditsData.instanceCount || 0,
+        totalUsed: creditsData.totalUsed || 0,
       });
-      setBalance(balanceData.balance);
+      // Calculate expected balance from ledger totals
+      const ledgerBalance =
+        balanceData.totalDeposits - balanceData.totalPayments;
+      const effectiveBalance =
+        balanceData.balance === 0 && ledgerBalance !== 0
+          ? ledgerBalance
+          : balanceData.balance;
+      setBalance(effectiveBalance);
       setPackages(balanceData.packages);
+      // Log discrepancy for debugging
+      if (Math.abs(balanceData.balance - ledgerBalance) > 0.01) {
+        console.warn(
+          `Layout balance discrepancy: stored=${balanceData.balance}, ledger=${ledgerBalance}`,
+        );
+      }
     } catch (e) {
       console.error("Failed to load user data:", e);
     }

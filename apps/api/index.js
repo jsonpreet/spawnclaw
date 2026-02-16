@@ -73,6 +73,7 @@ import {
   getEnabledCreditPackages,
   // Credits
   getUserCredits,
+  getUserCreditsFromInstances,
   incrementUserCredits,
   decrementUserCredits,
   deductUserCredits,
@@ -3663,9 +3664,14 @@ app.get("/api/credits", async (req, res) => {
     const user = await getUserByWalletOrId(wallet);
     if (!user) return res.status(404).json({ error: "User not found" });
 
+    // Get credits from user's instances (sum of all instance key limits minus usage)
+    const instanceCredits = await getUserCreditsFromInstances(user.id);
+
     // Check and allocate monthly free credits
     const monthlyFree = settingsCache.getNumber("MONTHLY_FREE_CREDITS");
-    const { credits, lastFreeCreditAt } = await getUserCredits(user.id);
+    const { credits: storedCredits, lastFreeCreditAt } = await getUserCredits(
+      user.id,
+    );
     let allocated = false;
     if (monthlyFree > 0) {
       const now = new Date();
@@ -3685,11 +3691,21 @@ app.get("/api/credits", async (req, res) => {
         allocated = true;
       }
     }
-    const finalCredits = allocated ? credits + monthlyFree : credits;
+
+    // Combine instance credits with stored credits
+    const storedCreditsFinal = allocated
+      ? storedCredits + monthlyFree
+      : storedCredits;
+    const totalCredits = instanceCredits.remaining + storedCreditsFinal;
+
     res.json({
-      credits: finalCredits,
+      credits: totalCredits,
+      instanceCredits: instanceCredits.remaining,
+      storedCredits: storedCreditsFinal,
       monthlyFreeCredits: monthlyFree,
       allocated,
+      instanceCount: instanceCredits.instanceCount,
+      totalUsed: instanceCredits.totalUsed,
     });
   } catch (error) {
     res.status(500).json({ error: error.message });

@@ -483,22 +483,6 @@ export class DockerProvider extends ComputeProviderInterface {
   }
 
   /**
-   * Generate WhatsApp QR code
-   */
-  async generateWhatsAppQR(instanceId, force = false) {
-    return this.apiCall("POST", `/instances/${instanceId}/whatsapp/qr`, {
-      force,
-    });
-  }
-
-  /**
-   * Get WhatsApp connection status
-   */
-  async getWhatsAppStatus(instanceId) {
-    return this.apiCall("GET", `/instances/${instanceId}/whatsapp/status`);
-  }
-
-  /**
    * Get all skills for an instance
    */
   async getSkills(instanceId) {

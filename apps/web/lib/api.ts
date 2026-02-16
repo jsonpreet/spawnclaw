@@ -429,16 +429,24 @@ export class APIClient {
 
   async getCredits(): Promise<{
     credits: number;
-    monthlyFree: number;
-    lastFreeAt: string | null;
+    instanceCredits: number;
+    storedCredits: number;
+    monthlyFreeCredits: number;
+    allocated: boolean;
+    instanceCount: number;
+    totalUsed: number;
   }> {
     const response = await fetch(`${API_URL}/api/credits`, {
       headers: this.getHeaders(),
     });
     return this.handleResponse<{
       credits: number;
-      monthlyFree: number;
-      lastFreeAt: string | null;
+      instanceCredits: number;
+      storedCredits: number;
+      monthlyFreeCredits: number;
+      allocated: boolean;
+      instanceCount: number;
+      totalUsed: number;
     }>(response, "Failed to fetch credits");
   }
 

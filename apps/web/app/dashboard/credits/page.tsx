@@ -9,7 +9,11 @@ import { toast } from "sonner";
 export default function CreditsPage() {
   const { address, isConnected } = useWallet();
   const [credits, setCredits] = useState<number | null>(null);
+  const [instanceCredits, setInstanceCredits] = useState(0);
+  const [storedCredits, setStoredCredits] = useState(0);
   const [monthlyFree, setMonthlyFree] = useState(0);
+  const [instanceCount, setInstanceCount] = useState(0);
+  const [totalUsed, setTotalUsed] = useState(0);
   const [packages, setPackages] = useState<any[]>([]);
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,14 +40,23 @@ export default function CreditsPage() {
   const loadData = async () => {
     try {
       const [creditData, pkgs, hist] = await Promise.all([
-        apiClient
-          .getCredits()
-          .catch(() => ({ credits: 0, monthlyFree: 500, lastFreeAt: null })),
+        apiClient.getCredits().catch(() => ({
+          credits: 0,
+          instanceCredits: 0,
+          storedCredits: 0,
+          monthlyFreeCredits: 500,
+          instanceCount: 0,
+          totalUsed: 0,
+        })),
         apiClient.getCreditPackages().catch(() => []),
         apiClient.getCreditHistory().catch(() => []),
       ]);
       setCredits(creditData.credits);
-      setMonthlyFree(creditData.monthlyFree);
+      setInstanceCredits(creditData.instanceCredits || 0);
+      setStoredCredits(creditData.storedCredits || 0);
+      setMonthlyFree(creditData.monthlyFreeCredits || 500);
+      setInstanceCount(creditData.instanceCount || 0);
+      setTotalUsed(creditData.totalUsed || 0);
       setPackages(pkgs);
       setHistory(hist);
     } catch (err) {
@@ -126,7 +139,7 @@ export default function CreditsPage() {
 
       {/* Balance Card */}
       <div className="card mb-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between mb-4">
           <div>
             <p className="text-muted text-sm mb-1">Your Credit Balance</p>
             <p className="text-4xl font-bold text-dark">{credits ?? 0}</p>
@@ -136,6 +149,36 @@ export default function CreditsPage() {
             <p className="text-muted text-sm mb-1">Monthly Free Credits</p>
             <p className="text-xl font-bold text-accent">{monthlyFree}</p>
             <p className="text-muted text-xs mt-1">per month</p>
+          </div>
+        </div>
+
+        {/* Credits Breakdown */}
+        <div className="border-t border-border pt-4 mt-4">
+          <p className="text-sm font-medium text-dark mb-2">
+            Credits Breakdown
+          </p>
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <p className="text-muted">From Instances ({instanceCount})</p>
+              <p className="font-semibold text-dark">
+                {instanceCredits} credits
+              </p>
+              <p className="text-xs text-muted">$5 per instance</p>
+            </div>
+            <div>
+              <p className="text-muted">Stored Credits</p>
+              <p className="font-semibold text-dark">{storedCredits} credits</p>
+            </div>
+            <div>
+              <p className="text-muted">Total Used</p>
+              <p className="font-semibold text-red-600">-{totalUsed} credits</p>
+            </div>
+            <div>
+              <p className="text-muted">Remaining</p>
+              <p className="font-semibold text-green-600">
+                {credits ?? 0} credits
+              </p>
+            </div>
           </div>
         </div>
       </div>
