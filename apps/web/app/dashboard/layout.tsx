@@ -107,6 +107,44 @@ export default function DashboardLayout({
             throw new Error("Wallet does not support typed data signing");
           }
           const walletClient = await primaryWallet.getWalletClient();
+
+          // Switch to the correct chain if needed (x402 payments require Base chain)
+          const targetChainId = domain?.chainId ? Number(domain.chainId) : 8453;
+          const currentChainId = await walletClient.getChainId();
+
+          if (currentChainId !== targetChainId) {
+            try {
+              await walletClient.switchChain({ id: targetChainId });
+            } catch (switchError: any) {
+              // If chain not added, add it (Base mainnet)
+              if (switchError.code === 4902) {
+                await walletClient.addChain({
+                  chain: {
+                    id: 8453,
+                    name: "Base",
+                    nativeCurrency: {
+                      name: "Ethereum",
+                      symbol: "ETH",
+                      decimals: 18,
+                    },
+                    rpcUrls: {
+                      default: { http: ["https://mainnet.base.org"] },
+                    },
+                    blockExplorers: {
+                      default: {
+                        name: "BaseScan",
+                        url: "https://basescan.org",
+                      },
+                    },
+                  },
+                });
+                await walletClient.switchChain({ id: targetChainId });
+              } else {
+                throw switchError;
+              }
+            }
+          }
+
           return walletClient.signTypedData({
             account: primaryWallet.address as `0x${string}`,
             domain: domain as any,
