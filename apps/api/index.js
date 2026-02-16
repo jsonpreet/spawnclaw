@@ -446,6 +446,28 @@ app.get("/api/instances/:id", async (req, res) => {
   }
 });
 
+// Delete instance (user)
+app.delete("/api/instances/:id", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const instance = await getInstanceByIdAndUser(req.params.id, user.id);
+    if (!instance) return res.status(404).json({ error: "Instance not found" });
+
+    // Delete the instance (this will also stop it on the provider)
+    await deleteInstance(instance.id);
+
+    res.json({ success: true, message: "Instance deleted successfully" });
+  } catch (error) {
+    console.error("Delete instance error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Get instance logs
 app.get("/api/instances/:id/logs", async (req, res) => {
   const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
