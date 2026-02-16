@@ -382,8 +382,7 @@ app.get("/api/balance", async (req, res) => {
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
-    const user = await getUserByWalletOrId(wallet);
-    if (!user) return res.status(404).json({ error: "User not found" });
+    const user = await ensureUserByWallet(wallet);
 
     const balance = await getUserBalance(user.id);
     const instanceCostUsd = settingsCache.getNumber("INSTANCE_COST_USD") || 15;
@@ -408,8 +407,7 @@ app.get("/api/wallet", async (req, res) => {
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
-    const user = await getUserByWalletOrId(wallet);
-    if (!user) return res.status(404).json({ error: "User not found" });
+    const user = await ensureUserByWallet(wallet);
 
     // Check if user already has a deposit wallet
     let userWallet = await getUserWallet(user.id);
@@ -570,8 +568,7 @@ app.get("/api/deposits", async (req, res) => {
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
-    const user = await getUserByWalletOrId(wallet);
-    if (!user) return res.status(404).json({ error: "User not found" });
+    const user = await ensureUserByWallet(wallet);
 
     const deposits = await getDepositsByUser(user.id);
     res.json(deposits);
@@ -587,8 +584,7 @@ app.get("/api/instances", async (req, res) => {
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
 
   try {
-    const user = await getUserByWalletOrId(wallet);
-    if (!user) return res.status(404).json({ error: "User not found" });
+    const user = await ensureUserByWallet(wallet);
 
     const instances = await getInstancesByUserId(user.id);
     res.json(instances);
@@ -3661,7 +3657,7 @@ app.get("/api/credits", async (req, res) => {
   const wallet = await resolveWallet(req);
   if (!wallet) return res.status(401).json({ error: "Unauthorized" });
   try {
-    const user = await getUserByWalletOrId(wallet);
+    const user = await ensureUserByWallet(wallet);
     if (!user) return res.status(404).json({ error: "User not found" });
 
     // Get credits from user's instances (sum of all instance key limits minus usage)
