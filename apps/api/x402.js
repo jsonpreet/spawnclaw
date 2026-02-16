@@ -1,6 +1,5 @@
 import { x402ResourceServer, HTTPFacilitatorClient } from "@x402/core/server";
 import { registerExactEvmScheme } from "@x402/evm/exact/server";
-import { facilitator as cdpFacilitator } from "@coinbase/x402";
 
 let facilitatorClient = null;
 let server = null;
@@ -54,16 +53,18 @@ async function getDynamicPrices() {
 export async function initX402() {
   const network = process.env.X402_NETWORK || "eip155:8453";
   const isMainnet = network === "eip155:8453";
-
-  // CDP facilitator for mainnet (authenticated via CDP_API_KEY_ID/CDP_API_KEY_SECRET env vars),
-  // public x402.org facilitator for testnet
   const payTo = process.env.X402_PAY_TO;
 
   const { createPrice, creditPrice, instancePkg, creditPkg } =
     await getDynamicPrices();
 
+  // Use free public facilitators - no API keys required
+  // Options:
+  //   - OpenFacilitator: https://pay.openfacilitator.io (free, refund protection)
+  //   - Mogami: https://v2.facilitator.mogami.tech (free)
+  //   - x402.org: https://x402.org/facilitator (testnet only)
   const facilitatorUrl = isMainnet
-    ? cdpFacilitator.url
+    ? "https://pay.openfacilitator.io"
     : "https://x402.org/facilitator";
 
   console.log("[x402] Initializing with config:", {
@@ -76,13 +77,9 @@ export async function initX402() {
     creditPrice,
     instancePackage: instancePkg?.name || "None enabled",
     creditPackage: creditPkg?.name || "None enabled",
-    cdpAuth: isMainnet ? "enabled" : "disabled",
   });
 
-  // CDP facilitator config includes createAuthHeaders for authenticated requests
-  facilitatorClient = isMainnet
-    ? new HTTPFacilitatorClient(cdpFacilitator)
-    : new HTTPFacilitatorClient({ url: "https://x402.org/facilitator" });
+  facilitatorClient = new HTTPFacilitatorClient({ url: facilitatorUrl });
   server = new x402ResourceServer(facilitatorClient);
   registerExactEvmScheme(server);
 
@@ -193,7 +190,7 @@ export async function getX402Config() {
     createPrice,
     creditPrice,
     facilitatorUrl: isMainnet
-      ? cdpFacilitator.url
+      ? "https://pay.openfacilitator.io"
       : "https://x402.org/facilitator",
   };
 }
