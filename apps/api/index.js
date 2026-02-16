@@ -1819,6 +1819,7 @@ app.post("/api/instances/create", async (req, res) => {
     channelConfig,
     selectedModels = [],
     model,
+    packageId,
   } = req.body;
 
   if (!activator || !channel || !channelConfig) {
@@ -1828,23 +1829,49 @@ app.post("/api/instances/create", async (req, res) => {
   }
 
   try {
-    const user = await getUserByWalletOrId(wallet);
-    if (!user) return res.status(404).json({ error: "User not found" });
+    const user = await ensureUserByWallet(wallet);
     if (user.blocked_at)
       return res.status(403).json({ error: "Account is blocked" });
 
     const effectiveUserId = user.id;
-    const instanceCostUsd =
-      settingsCache.getNumber("INSTANCE_COST_USD") || DEFAULT_INSTANCE_COST;
+
+    // Get package price - either from selected package or minimum available
+    let instanceCostUsd = 0;
+    let selectedPkg = null;
+
+    if (packageId) {
+      selectedPkg = await getInstancePackageById(packageId);
+      if (!selectedPkg || !selectedPkg.enabled) {
+        return res.status(400).json({ error: "Invalid or disabled package" });
+      }
+      instanceCostUsd = Number(selectedPkg.price_usd) || 0;
+    } else {
+      // Fallback: use minimum package price
+      const instancePkgs = await getEnabledInstancePackages();
+      if (instancePkgs.length === 0) {
+        instanceCostUsd =
+          settingsCache.getNumber("INSTANCE_COST_USD") || DEFAULT_INSTANCE_COST;
+      } else {
+        instanceCostUsd = Math.min(
+          ...instancePkgs
+            .map((p) => Number(p.price_usd) || 0)
+            .filter((p) => p > 0),
+        );
+      }
+    }
+
+    if (instanceCostUsd <= 0) {
+      return res.status(400).json({ error: "Invalid package price" });
+    }
 
     // Check balance and deduct
     const balanceUsd = await getUserBalance(effectiveUserId);
     if (balanceUsd < instanceCostUsd) {
       return res.status(403).json({
-        error: `Insufficient balance ($${balanceUsd.toFixed(2)}). Deposit more to create an instance.`,
+        error: `Insufficient balance ($${balanceUsd.toFixed(2)}). Need $${instanceCostUsd.toFixed(2)} for this package.`,
         balanceUsd,
-        instances: Math.floor(balanceUsd / instanceCostUsd),
-        instanceCostUsd,
+        requiredUsd: instanceCostUsd,
+        packageName: selectedPkg?.name || "Default",
       });
     }
     await deductUserBalance(effectiveUserId, instanceCostUsd);

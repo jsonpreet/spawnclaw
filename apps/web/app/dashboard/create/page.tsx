@@ -92,6 +92,7 @@ export default function CreateInstanceWizard() {
   const { address, isConnected } = useWallet();
   const [step, setStep] = useState<Step>(1);
   const [packages, setPackages] = useState<number | null>(null);
+  const [instancePackages, setInstancePackages] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [channels, setChannels] = useState<any[]>([]);
@@ -107,11 +108,13 @@ export default function CreateInstanceWizard() {
         .then((d) => setPackages(d.packages))
         .catch(() => setPackages(0));
     }
-    // Use featured models instead of fetching all from API
-    // Featured models are the latest/best models for quick selection
     apiClient
       .getChannels()
       .then(setChannels)
+      .catch(() => {});
+    apiClient
+      .getInstancePackages()
+      .then((pkgs) => setInstancePackages(pkgs.filter((p: any) => p.enabled)))
       .catch(() => {});
   }, [isConnected, address]);
 
@@ -120,10 +123,9 @@ export default function CreateInstanceWizard() {
     channel: "",
     channelConfig: {} as Record<string, string>,
     selectedModel: FEATURED_MODELS[8].id,
-    // Track which provider the selected model belongs to
     aiProvider: FEATURED_MODELS[8].provider,
-    // Telegram DM policy: "pairing" (default) or "open"
     telegramDmPolicy: "pairing" as "pairing" | "open",
+    packageId: "" as string,
   });
 
   // Use featured models (latest/best models) for quick selection
@@ -169,6 +171,10 @@ export default function CreateInstanceWizard() {
         }
         return true;
       case 3:
+        if (!formData.packageId && instancePackages.length > 0) {
+          setError("Please select a package");
+          return false;
+        }
         return true;
       default:
         return false;
@@ -216,6 +222,7 @@ export default function CreateInstanceWizard() {
       channelConfig: finalChannelConfig,
       model: formData.selectedModel,
       selectedModels: [formData.selectedModel],
+      packageId: formData.packageId || undefined,
     };
 
     try {
@@ -522,15 +529,11 @@ export default function CreateInstanceWizard() {
                   {channels.map((ch) => {
                     const icons: Record<string, string> = {
                       telegram: "✈",
-                      whatsapp: "💬",
                       discord: "🎮",
                       slack: "💼",
                     };
                     const icon = ch.icon || icons[ch.id] || "💬";
-                    const isEnabled =
-                      ch.id === "telegram" ||
-                      ch.id === "whatsapp" ||
-                      ch.id === "slack";
+                    const isEnabled = ch.id === "telegram" || ch.id === "slack";
                     const isDisabled = !isEnabled;
                     return (
                       <button
@@ -788,6 +791,50 @@ export default function CreateInstanceWizard() {
                 Verify your configuration before deploying
               </p>
 
+              {/* Package Selection */}
+              {instancePackages.length > 0 && (
+                <div className="mb-5">
+                  <h3 className="font-display font-medium text-sm text-dark mb-3">
+                    Select Package
+                  </h3>
+                  <div className="space-y-2">
+                    {instancePackages.map((pkg) => (
+                      <button
+                        key={pkg.id}
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            packageId: pkg.id,
+                          }))
+                        }
+                        className={`w-full flex items-center justify-between p-4 rounded-xl border transition-all text-left ${
+                          formData.packageId === pkg.id
+                            ? "border-highlight bg-highlight/5 shadow-sm"
+                            : "border-border hover:border-muted bg-white"
+                        }`}
+                      >
+                        <div>
+                          <div className="font-medium text-dark text-sm">
+                            {pkg.name}
+                          </div>
+                          {pkg.subtitle && (
+                            <div className="text-xs text-muted mt-0.5">
+                              {pkg.subtitle}
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <div className="font-bold text-dark">
+                            ${Number(pkg.price_usd).toFixed(2)}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-4">
                 <div className="bg-light-gray rounded-xl p-5">
                   <div className="space-y-3 text-sm">
@@ -855,6 +902,25 @@ export default function CreateInstanceWizard() {
                       <span className="text-muted">CPU</span>
                       <span className="font-medium text-dark">1 Core</span>
                     </div>
+                    {formData.packageId && (
+                      <>
+                        <div className="border-t border-border" />
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted">Package</span>
+                          <span className="font-medium text-dark">
+                            {instancePackages.find(
+                              (p) => p.id === formData.packageId,
+                            )?.name || "Selected"}
+                            {" - "}$
+                            {Number(
+                              instancePackages.find(
+                                (p) => p.id === formData.packageId,
+                              )?.price_usd || 0,
+                            ).toFixed(2)}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 
