@@ -4093,9 +4093,12 @@ app.get("/api/x402/status", async (_req, res) => {
     const enabled = settingsCache.get("X402_ENABLED") === "true";
     const payTo = settingsCache.get("X402_PAY_TO");
     const network = settingsCache.get("X402_NETWORK") || "eip155:8453";
+    const isMainnet = network === "eip155:8453";
+    const defaultFacilitator = isMainnet
+      ? "https://api.cdp.coinbase.com/platform/v2/x402"
+      : "https://x402.org/facilitator";
     const facilitator =
-      settingsCache.get("X402_FACILITATOR_URL") ||
-      "https://x402.org/facilitator";
+      settingsCache.get("X402_FACILITATOR_URL") || defaultFacilitator;
 
     const { createPrice, creditPrice } = await getX402Config();
 

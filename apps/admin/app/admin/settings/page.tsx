@@ -38,7 +38,7 @@ const groups: SettingGroup[] = [
       {
         key: "X402_FACILITATOR_URL",
         label: "Facilitator URL",
-        placeholder: "https://x402.org/facilitator",
+        placeholder: "https://api.cdp.coinbase.com/platform/v2/x402",
       },
       {
         key: "X402_NETWORK",
@@ -94,7 +94,7 @@ export default function SettingsPage() {
     try {
       const data = await adminApi.getSettings();
       const defaults: Record<string, string> = {
-        X402_FACILITATOR_URL: "https://x402.org/facilitator",
+        X402_FACILITATOR_URL: "https://api.cdp.coinbase.com/platform/v2/x402",
         X402_NETWORK: "eip155:8453",
       };
       setValues({ ...defaults, ...data });

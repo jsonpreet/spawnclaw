@@ -50,10 +50,17 @@ async function getDynamicPrices() {
 }
 
 export async function initX402() {
-  const facilitatorUrl =
-    process.env.X402_FACILITATOR_URL || "https://x402.org/facilitator";
-  const payTo = process.env.X402_PAY_TO;
   const network = process.env.X402_NETWORK || "eip155:8453";
+  const isMainnet = network === "eip155:8453";
+
+  // Use CDP facilitator for mainnet, x402.org for testnet
+  const defaultFacilitatorUrl = isMainnet
+    ? "https://api.cdp.coinbase.com/platform/v2/x402"
+    : "https://x402.org/facilitator";
+
+  const facilitatorUrl =
+    process.env.X402_FACILITATOR_URL || defaultFacilitatorUrl;
+  const payTo = process.env.X402_PAY_TO;
 
   const { createPrice, creditPrice, instancePkg, creditPkg } =
     await getDynamicPrices();
@@ -111,14 +118,19 @@ export function getX402Server() {
 
 export async function getX402Config() {
   const { createPrice, creditPrice } = await getDynamicPrices();
+  const network = process.env.X402_NETWORK || "eip155:8453";
+  const isMainnet = network === "eip155:8453";
+
+  const defaultFacilitatorUrl = isMainnet
+    ? "https://api.cdp.coinbase.com/platform/v2/x402"
+    : "https://x402.org/facilitator";
 
   return {
     enabled: process.env.X402_ENABLED === "true",
     payTo: process.env.X402_PAY_TO,
-    network: process.env.X402_NETWORK || "eip155:8453",
+    network,
     createPrice,
     creditPrice,
-    facilitatorUrl:
-      process.env.X402_FACILITATOR_URL || "https://x402.org/facilitator",
+    facilitatorUrl: process.env.X402_FACILITATOR_URL || defaultFacilitatorUrl,
   };
 }
