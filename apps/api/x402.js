@@ -1,5 +1,6 @@
 import { x402ResourceServer, HTTPFacilitatorClient } from "@x402/core/server";
 import { registerExactEvmScheme } from "@x402/evm/exact/server";
+import { facilitator as cdpFacilitator } from "@coinbase/x402";
 
 let facilitatorClient = null;
 let server = null;
@@ -54,17 +55,16 @@ export async function initX402() {
   const network = process.env.X402_NETWORK || "eip155:8453";
   const isMainnet = network === "eip155:8453";
 
-  // Use CDP facilitator for mainnet, x402.org for testnet
-  const defaultFacilitatorUrl = isMainnet
-    ? "https://api.cdp.coinbase.com/platform/v2/x402"
-    : "https://x402.org/facilitator";
-
-  const facilitatorUrl =
-    process.env.X402_FACILITATOR_URL || defaultFacilitatorUrl;
+  // CDP facilitator for mainnet (authenticated via CDP_API_KEY_ID/CDP_API_KEY_SECRET env vars),
+  // public x402.org facilitator for testnet
   const payTo = process.env.X402_PAY_TO;
 
   const { createPrice, creditPrice, instancePkg, creditPkg } =
     await getDynamicPrices();
+
+  const facilitatorUrl = isMainnet
+    ? cdpFacilitator.url
+    : "https://x402.org/facilitator";
 
   console.log("[x402] Initializing with config:", {
     facilitatorUrl,
@@ -76,9 +76,13 @@ export async function initX402() {
     creditPrice,
     instancePackage: instancePkg?.name || "None enabled",
     creditPackage: creditPkg?.name || "None enabled",
+    cdpAuth: isMainnet ? "enabled" : "disabled",
   });
 
-  facilitatorClient = new HTTPFacilitatorClient({ url: facilitatorUrl });
+  // CDP facilitator config includes createAuthHeaders for authenticated requests
+  facilitatorClient = isMainnet
+    ? new HTTPFacilitatorClient(cdpFacilitator)
+    : new HTTPFacilitatorClient({ url: "https://x402.org/facilitator" });
   server = new x402ResourceServer(facilitatorClient);
   registerExactEvmScheme(server);
 
@@ -182,16 +186,14 @@ export async function getX402Config() {
   const network = process.env.X402_NETWORK || "eip155:8453";
   const isMainnet = network === "eip155:8453";
 
-  const defaultFacilitatorUrl = isMainnet
-    ? "https://api.cdp.coinbase.com/platform/v2/x402"
-    : "https://x402.org/facilitator";
-
   return {
     enabled: process.env.X402_ENABLED === "true",
     payTo: process.env.X402_PAY_TO,
     network,
     createPrice,
     creditPrice,
-    facilitatorUrl: process.env.X402_FACILITATOR_URL || defaultFacilitatorUrl,
+    facilitatorUrl: isMainnet
+      ? cdpFacilitator.url
+      : "https://x402.org/facilitator",
   };
 }
