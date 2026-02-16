@@ -53,7 +53,7 @@ export async function initX402() {
   const facilitatorUrl =
     process.env.X402_FACILITATOR_URL || "https://x402.org/facilitator";
   const payTo = process.env.X402_PAY_TO;
-  const network = process.env.X402_NETWORK || "eip155:84532";
+  const network = process.env.X402_NETWORK || "eip155:8453";
 
   const { createPrice, creditPrice, instancePkg, creditPkg } =
     await getDynamicPrices();
@@ -115,7 +115,7 @@ export async function getX402Config() {
   return {
     enabled: process.env.X402_ENABLED === "true",
     payTo: process.env.X402_PAY_TO,
-    network: process.env.X402_NETWORK || "eip155:84532",
+    network: process.env.X402_NETWORK || "eip155:8453",
     createPrice,
     creditPrice,
     facilitatorUrl:

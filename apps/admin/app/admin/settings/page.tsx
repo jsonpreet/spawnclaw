@@ -43,7 +43,7 @@ const groups: SettingGroup[] = [
       {
         key: "X402_NETWORK",
         label: "Network (CAIP-2)",
-        placeholder: "eip155:84532",
+        placeholder: "eip155:8453",
       },
     ],
   },
@@ -95,7 +95,7 @@ export default function SettingsPage() {
       const data = await adminApi.getSettings();
       const defaults: Record<string, string> = {
         X402_FACILITATOR_URL: "https://x402.org/facilitator",
-        X402_NETWORK: "eip155:84532",
+        X402_NETWORK: "eip155:8453",
       };
       setValues({ ...defaults, ...data });
     } catch (err) {

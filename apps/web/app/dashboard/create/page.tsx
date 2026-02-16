@@ -109,7 +109,7 @@ export default function CreateInstanceWizard() {
     useState<X402PaymentRequirements | null>(null);
   const [pendingInstanceData, setPendingInstanceData] = useState<any>(null);
   const [x402Enabled, setX402Enabled] = useState(false);
-  const [x402Network, setX402Network] = useState<string>("eip155:84532");
+  const [x402Network, setX402Network] = useState<string>("eip155:8453");
 
   useEffect(() => {
     // Check x402 status
@@ -119,7 +119,7 @@ export default function CreateInstanceWizard() {
       .then((res) => res.json())
       .then((data) => {
         setX402Enabled(data.enabled);
-        setX402Network(data.network || "eip155:84532");
+        setX402Network(data.network || "eip155:8453");
       })
       .catch(() => setX402Enabled(false));
   }, []);

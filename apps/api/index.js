@@ -4092,7 +4092,7 @@ app.get("/api/x402/status", async (_req, res) => {
   try {
     const enabled = settingsCache.get("X402_ENABLED") === "true";
     const payTo = settingsCache.get("X402_PAY_TO");
-    const network = settingsCache.get("X402_NETWORK") || "eip155:84532";
+    const network = settingsCache.get("X402_NETWORK") || "eip155:8453";
     const facilitator =
       settingsCache.get("X402_FACILITATOR_URL") ||
       "https://x402.org/facilitator";

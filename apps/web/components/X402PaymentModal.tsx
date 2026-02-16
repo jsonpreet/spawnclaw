@@ -31,7 +31,7 @@ export function X402PaymentModal({
   paymentRequirements,
   onPaymentSuccess,
   onPaymentError,
-  network = "eip155:84532",
+  network = "eip155:8453",
 }: X402PaymentModalProps) {
   const { primaryWallet } = useDynamicContext();
   const [loading, setLoading] = useState(false);
