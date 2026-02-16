@@ -12,7 +12,12 @@ export default function SettingsPage() {
   const [instances, setInstances] = useState<Instance[]>([]);
   const [credits, setCredits] = useState<{
     credits: number;
-    monthlyFree: number;
+    instanceCredits: number;
+    storedCredits: number;
+    monthlyFreeCredits: number;
+    allocated: boolean;
+    instanceCount: number;
+    totalUsed: number;
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -146,7 +151,7 @@ export default function SettingsPage() {
                   </span>
                   <span className="text-muted">
                     {" "}
-                    / {credits.monthlyFree} monthly
+                    / {credits.monthlyFreeCredits} monthly
                   </span>
                 </div>
               </div>

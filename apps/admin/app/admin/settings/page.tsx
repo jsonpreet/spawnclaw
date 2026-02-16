@@ -20,34 +20,6 @@ interface SettingGroup {
 
 const groups: SettingGroup[] = [
   {
-    label: "x402 Payments (USDC)",
-    description:
-      "Enable x402 payment protocol for instant crypto payments. Uses USDC on Base/Solana.",
-    fields: [
-      {
-        key: "X402_ENABLED",
-        label: "Enable x402 Payments",
-        placeholder: "true",
-        isBoolean: true,
-      },
-      {
-        key: "X402_PAY_TO",
-        label: "Payment Treasury Address",
-        placeholder: "0xYourWalletAddress",
-      },
-      {
-        key: "X402_FACILITATOR_URL",
-        label: "Facilitator URL",
-        placeholder: "https://api.cdp.coinbase.com/platform/v2/x402",
-      },
-      {
-        key: "X402_NETWORK",
-        label: "Network (CAIP-2)",
-        placeholder: "eip155:8453",
-      },
-    ],
-  },
-  {
     label: "OpenRouter",
     description:
       "Provisioning key for per-user AI usage tracking. Each instance auto-gets a $5/month spending limit. Get your key at openrouter.ai/settings/provisioning-keys",
@@ -93,11 +65,7 @@ export default function SettingsPage() {
   const loadSettings = async () => {
     try {
       const data = await adminApi.getSettings();
-      const defaults: Record<string, string> = {
-        X402_FACILITATOR_URL: "https://api.cdp.coinbase.com/platform/v2/x402",
-        X402_NETWORK: "eip155:8453",
-      };
-      setValues({ ...defaults, ...data });
+      setValues(data);
     } catch (err) {
       console.error("Failed to load settings:", err);
     } finally {
@@ -155,8 +123,7 @@ export default function SettingsPage() {
             Settings
           </h1>
           <p className="text-muted text-sm mt-1">
-            Configure x402 payments, OpenRouter, and RPC endpoints. RPC
-            endpoints.
+            Configure OpenRouter and RPC endpoints.
           </p>
         </div>
         <button

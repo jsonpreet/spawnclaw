@@ -76,11 +76,12 @@ export default function DepositPage() {
 
     setVerifying(true);
     try {
-      const result = await apiClient.verifyDeposit(txHash.trim(), "base");
-      toast.success(result.message);
+      const result = await apiClient.verifyDeposit("base", txHash.trim());
+      toast.success(
+        `Deposit verified! Credited: $${result.credited.toFixed(2)}`,
+      );
       setTxHash("");
       await loadData();
-      // Notify layout to refresh balance in sidebar
       window.dispatchEvent(new CustomEvent("balanceUpdated"));
     } catch (err) {
       toast.error(formatError(err));

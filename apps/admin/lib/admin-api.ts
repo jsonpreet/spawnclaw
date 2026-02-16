@@ -366,25 +366,6 @@ class AdminAPI {
     return this.request("/api/admin/billing");
   }
 
-  // x402 Payments
-  async getX402Status(): Promise<{
-    enabled: boolean;
-    facilitator?: string;
-    network?: string;
-    prices?: {
-      instanceCreate: string;
-      creditPurchase: string;
-    };
-    currency?: string;
-    message?: string;
-  }> {
-    return this.request("/api/x402/status");
-  }
-
-  async getX402Transactions(): Promise<any[]> {
-    return this.request("/api/admin/x402/transactions");
-  }
-
   // Provider Metrics
   async getProviderMetrics(id: string): Promise<any> {
     return this.request(`/api/admin/providers/${id}/metrics`);

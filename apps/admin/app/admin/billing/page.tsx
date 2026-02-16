@@ -15,7 +15,6 @@ interface Transaction {
   chain?: string;
   txHash?: string;
   status?: string;
-  x402PaymentId?: string;
   facilitator?: string;
   createdAt: string;
 }
@@ -47,15 +46,13 @@ export default function AdminBillingPage() {
       (filter === "deposits" && tx.type === "deposit") ||
       (filter === "payments" && tx.type === "payment") ||
       (filter === "credits" && tx.category === "credits") ||
-      (filter === "x402" && !!tx.x402PaymentId) ||
       (filter === "failed" && tx.status === "failed") ||
       (filter === "pending" && tx.status === "pending");
     const matchesSearch =
       searchQuery === "" ||
       tx.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       tx.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tx.wallet?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tx.x402PaymentId?.toLowerCase().includes(searchQuery.toLowerCase());
+      tx.wallet?.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesFilter && matchesSearch;
   });
 
@@ -230,7 +227,6 @@ export default function AdminBillingPage() {
               <option value="deposits">Deposits</option>
               <option value="payments">Payments</option>
               <option value="credits">Credits</option>
-              <option value="x402">x402 Payments</option>
               <option value="failed">Failed</option>
               <option value="pending">Pending</option>
             </select>
@@ -292,16 +288,6 @@ export default function AdminBillingPage() {
                       </td>
                       <td className="px-5 py-3">
                         <div className="text-xs space-y-0.5">
-                          {tx.x402PaymentId && (
-                            <div className="text-muted">
-                              <span className="font-medium text-highlight">
-                                x402:
-                              </span>{" "}
-                              <span className="font-mono">
-                                {tx.x402PaymentId.slice(0, 16)}...
-                              </span>
-                            </div>
-                          )}
                           {tx.facilitator && (
                             <div className="text-muted">
                               <span className="font-medium">Facilitator:</span>{" "}
@@ -313,7 +299,7 @@ export default function AdminBillingPage() {
                               </span>
                             </div>
                           )}
-                          {tx.txHash && !tx.x402PaymentId && (
+                          {tx.txHash && (
                             <div className="text-muted font-mono">
                               {tx.txHash.slice(0, 10)}...{tx.txHash.slice(-6)}
                             </div>
@@ -324,7 +310,7 @@ export default function AdminBillingPage() {
                               {tx.chain}
                             </div>
                           )}
-                          {!tx.x402PaymentId && !tx.txHash && !tx.chain && (
+                          {!tx.txHash && !tx.chain && (
                             <span className="text-muted">-</span>
                           )}
                         </div>

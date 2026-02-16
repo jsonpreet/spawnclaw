@@ -13,22 +13,9 @@ interface Stats {
   totalProviders?: number;
 }
 
-interface X402Status {
-  enabled: boolean;
-  facilitator?: string;
-  network?: string;
-  prices?: {
-    instanceCreate: string;
-    creditPurchase: string;
-  };
-  currency?: string;
-  message?: string;
-}
-
 export default function AdminDashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [providers, setProviders] = useState<any[]>([]);
-  const [x402Status, setX402Status] = useState<X402Status | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -37,16 +24,12 @@ export default function AdminDashboard() {
 
   const loadData = async () => {
     try {
-      const [s, p, x402] = await Promise.all([
+      const [s, p] = await Promise.all([
         adminApi.getStats(),
         adminApi.getProviders(),
-        adminApi
-          .getX402Status()
-          .catch(() => ({ enabled: false, message: "Not available" })),
       ]);
       setStats(s);
       setProviders(p);
-      setX402Status(x402);
     } catch (err) {
       console.error("Failed to load dashboard:", err);
     } finally {
@@ -162,77 +145,6 @@ export default function AdminDashboard() {
           </div>
         )}
       </div>
-
-      {x402Status && (
-        <div className="bg-white border border-border rounded-2xl p-6 shadow-sm mt-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-display font-bold text-lg text-dark">
-              x402 Payments
-            </h2>
-            <span
-              className={`px-3 py-1 rounded-full text-xs font-medium ${
-                x402Status.enabled
-                  ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
-                  : "bg-gray-50 text-gray-600 border border-gray-200"
-              }`}
-            >
-              {x402Status.enabled ? "Enabled" : "Disabled"}
-            </span>
-          </div>
-
-          {x402Status.enabled ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div>
-                <div className="text-xs text-muted uppercase tracking-wider mb-1">
-                  Currency
-                </div>
-                <div className="font-medium text-dark">
-                  {x402Status.currency || "USDC"}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-muted uppercase tracking-wider mb-1">
-                  Network
-                </div>
-                <div className="font-medium text-dark font-mono text-sm">
-                  {x402Status.network || "-"}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-muted uppercase tracking-wider mb-1">
-                  Instance Price
-                </div>
-                <div className="font-medium text-dark">
-                  {x402Status.prices?.instanceCreate || "-"}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-muted uppercase tracking-wider mb-1">
-                  Credit Price
-                </div>
-                <div className="font-medium text-dark">
-                  {x402Status.prices?.creditPurchase || "-"}
-                </div>
-              </div>
-              {x402Status.facilitator && (
-                <div className="col-span-2 md:col-span-4">
-                  <div className="text-xs text-muted uppercase tracking-wider mb-1">
-                    Facilitator
-                  </div>
-                  <div className="font-medium text-dark font-mono text-sm">
-                    {x402Status.facilitator}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="text-sm text-muted">
-              {x402Status.message ||
-                "x402 payments are disabled. Enable in Settings."}
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }
