@@ -1,32 +1,20 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
 
-import {
-  getX402Client,
-  initX402ClientFromWallet,
-  resetX402Client,
-  X402ClientWrapper,
-  decodePaymentRequirements,
-} from "./x402-client";
+export function formatError(error: unknown): string {
+  if (!error) return "An unknown error occurred";
 
-export function getX402PaymentRequirements(headers: Headers): any {
-  const paymentHeader = headers.get("PAYMENT-REQUIRED");
-  if (!paymentHeader) return null;
+  const message =
+    typeof error === "string" ? error : (error as Error)?.message || "";
 
-  try {
-    let decoded;
-    if (typeof Buffer !== "undefined") {
-      decoded = JSON.parse(
-        Buffer.from(paymentHeader, "base64").toString("utf-8"),
-      );
-    } else {
-      decoded = JSON.parse(atob(paymentHeader));
-    }
-
-    return decodePaymentRequirements(decoded);
-  } catch (e) {
-    console.error("[x402] Failed to decode payment requirements:", e);
-    return null;
+  if (message.includes("insufficient") || message.includes("Insufficient")) {
+    return "Insufficient balance. Please add more funds to your account.";
   }
+
+  if (message.includes("Network request failed") || message.includes("fetch")) {
+    return "Network error. Please check your connection and try again.";
+  }
+
+  return message || "Operation failed. Please try again.";
 }
 
 export interface Instance {
@@ -67,64 +55,11 @@ export interface CreateInstanceResponse {
   createdAt: string;
 }
 
-export type WalletSigner = {
-  address: string;
-  signTypedData?: (
-    domain: Record<string, unknown>,
-    types: Record<string, unknown>,
-    primaryType: string,
-    message: Record<string, unknown>,
-  ) => Promise<string>;
-};
-
-export function formatX402Error(error: unknown): string {
-  if (!error) return "An unknown error occurred";
-
-  const message =
-    typeof error === "string" ? error : (error as Error)?.message || "";
-
-  if (message.includes("User rejected") || message.includes("user rejected")) {
-    return "Payment was cancelled. If MetaMask showed a security warning, you can safely ignore it for legitimate x402 payments and try again.";
-  }
-
-  if (message.includes("chainId") && message.includes("must match")) {
-    return "Please switch your wallet to Base network to complete the payment.";
-  }
-
-  if (message.includes("insufficient") || message.includes("Insufficient")) {
-    return "Insufficient USDC balance. Please add more USDC to your wallet.";
-  }
-
-  if (message.includes("Failed to create payment payload")) {
-    return "Unable to prepare payment. Please ensure your wallet is connected and try again.";
-  }
-
-  if (message.includes("deceptive") || message.includes("untrusted")) {
-    return "MetaMask security warning: This is normal for x402 payments. The transaction only authorizes the exact payment amount shown. You can safely proceed.";
-  }
-
-  if (message.includes("Network request failed") || message.includes("fetch")) {
-    return "Network error. Please check your connection and try again.";
-  }
-
-  return message || "Payment failed. Please try again.";
-}
-
 export class APIClient {
   private token: string | null = null;
-  private walletSigner: WalletSigner | null = null;
 
   setToken(token: string) {
     this.token = token;
-  }
-
-  setWalletSigner(wallet: WalletSigner | null) {
-    this.walletSigner = wallet;
-    if (wallet) {
-      initX402ClientFromWallet(wallet);
-    } else {
-      resetX402Client();
-    }
   }
 
   getToken(): string | null {
@@ -157,10 +92,6 @@ export class APIClient {
     }
 
     return headers;
-  }
-
-  private getX402Wrapper(): X402ClientWrapper | null {
-    return getX402Client();
   }
 
   private async handleResponse<T>(
@@ -214,56 +145,11 @@ export class APIClient {
   async createInstance(
     data: CreateInstanceRequest,
   ): Promise<CreateInstanceResponse> {
-    const wrapper = this.getX402Wrapper();
-
-    if (wrapper) {
-      // fetchWithPayment automatically handles 402:
-      // detects payment requirements, signs with wallet, and retries.
-      const response = await wrapper.fetchWithPayment(
-        `${API_URL}/api/instances/create`,
-        {
-          method: "POST",
-          headers: this.getHeaders(),
-          body: JSON.stringify(data),
-        },
-      );
-
-      // If still 402 after auto-sign attempt (e.g. user rejected wallet popup),
-      // surface the payment requirements so the UI can show a helpful error.
-      if (response.status === 402) {
-        const paymentReq = getX402PaymentRequirements(response.headers);
-        if (paymentReq) {
-          throw {
-            requiresPayment: true,
-            paymentRequirements: paymentReq,
-            message: `Payment required: ${paymentReq.price} USDC`,
-          };
-        }
-      }
-
-      return this.handleResponse<CreateInstanceResponse>(
-        response,
-        "Failed to create instance",
-      );
-    }
-
-    // Fallback without x402 wrapper (wallet signer not set)
     const response = await fetch(`${API_URL}/api/instances/create`, {
       method: "POST",
       headers: this.getHeaders(),
       body: JSON.stringify(data),
     });
-
-    if (response.status === 402) {
-      const paymentReq = getX402PaymentRequirements(response.headers);
-      throw {
-        requiresPayment: true,
-        paymentRequirements: paymentReq,
-        message: paymentReq
-          ? `Payment required: ${paymentReq.price} USDC`
-          : "Payment required. Please connect your wallet to pay.",
-      };
-    }
 
     return this.handleResponse<CreateInstanceResponse>(
       response,
@@ -565,49 +451,11 @@ export class APIClient {
   }
 
   async purchaseCredits(packageId: string, couponCode?: string): Promise<any> {
-    const wrapper = this.getX402Wrapper();
-
-    if (wrapper) {
-      const response = await wrapper.fetchWithPayment(
-        `${API_URL}/api/credits/purchase`,
-        {
-          method: "POST",
-          headers: this.getHeaders(),
-          body: JSON.stringify({ packageId, couponCode }),
-        },
-      );
-
-      if (response.status === 402) {
-        const paymentReq = getX402PaymentRequirements(response.headers);
-        if (paymentReq) {
-          throw {
-            requiresPayment: true,
-            paymentRequirements: paymentReq,
-            message: `Payment required: ${paymentReq.price} USDC`,
-          };
-        }
-      }
-
-      return this.handleResponse<any>(response, "Purchase failed");
-    }
-
-    // Fallback without x402 wrapper
     const response = await fetch(`${API_URL}/api/credits/purchase`, {
       method: "POST",
       headers: this.getHeaders(),
       body: JSON.stringify({ packageId, couponCode }),
     });
-
-    if (response.status === 402) {
-      const paymentReq = getX402PaymentRequirements(response.headers);
-      throw {
-        requiresPayment: true,
-        paymentRequirements: paymentReq,
-        message: paymentReq
-          ? `Payment required: ${paymentReq.price} USDC`
-          : "Payment required. Please connect your wallet to pay.",
-      };
-    }
 
     return this.handleResponse<any>(response, "Purchase failed");
   }
@@ -635,9 +483,19 @@ export class APIClient {
     return this.handleResponse<any>(response, "Failed to fetch pricing");
   }
 
-  async getX402Status(): Promise<{ enabled: boolean; message?: string }> {
-    const response = await fetch(`${API_URL}/api/x402/status`);
-    return this.handleResponse<any>(response, "Failed to fetch x402 status");
+  async getWallet(): Promise<{
+    address: string;
+    chain: string;
+    createdAt: string;
+  }> {
+    const response = await fetch(`${API_URL}/api/wallet`, {
+      headers: this.getHeaders(),
+    });
+    return this.handleResponse<{
+      address: string;
+      chain: string;
+      createdAt: string;
+    }>(response, "Failed to fetch wallet");
   }
 
   async getBilling(): Promise<any[]> {

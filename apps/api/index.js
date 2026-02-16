@@ -114,6 +114,9 @@ import {
   getAllDeposits,
   getAllPayments,
   getAllCreditTransactions,
+  // Wallets
+  getUserWallet,
+  createOrUpdateUserWallet,
   // Seed
   seedAiProviders,
   seedChannels,
@@ -127,36 +130,12 @@ import * as provisioner from "./provisioner.js";
 import { ComputePool, SchedulerStrategy } from "./providers/compute-pool.js";
 import { DockerProvider } from "./providers/docker.js";
 import { resolveAuthWallet, verifyDynamicJwt } from "./auth.js";
-import {
-  initX402,
-  getX402Config,
-  refreshX402Prices,
-  dynamicPricingMiddleware,
-  getFacilitatorUrl,
-  getX402Network,
-  isX402Enabled,
-} from "./x402.js";
-import { paymentMiddleware } from "@x402/express";
+import { generateEncryptedWallet } from "./wallet-utils.js";
 
 const app = express();
-// Force restart
 const PORT = process.env.PORT || 6702;
 const SPAWN_AGENT_URL = process.env.SPAWN_AGENT_URL || "http://localhost:4000";
 const SPAWN_AGENT_SECRET = process.env.SPAWN_AGENT_SECRET;
-
-// Initialize x402 if enabled
-let x402Server = null;
-let x402Routes = null;
-if (process.env.X402_ENABLED === "true") {
-  try {
-    const x402 = await initX402();
-    x402Server = x402.server;
-    x402Routes = x402.routes;
-    console.log("[x402] Payment middleware initialized");
-  } catch (err) {
-    console.error("[x402] Failed to initialize:", err.message);
-  }
-}
 
 // Admin wallets (comma-separated wallet addresses)
 const ADMIN_WALLETS = (process.env.ADMIN_WALLETS || "")
@@ -275,17 +254,6 @@ app.use(
     skip: () => process.env.NODE_ENV === "test",
   }),
 );
-
-// x402 payment middleware - must be applied after auth middleware
-if (x402Server && x402Routes) {
-  // Dynamic pricing: update route price per-request based on the actual package
-  app.use(dynamicPricingMiddleware());
-  app.use(paymentMiddleware(x402Routes, x402Server));
-  console.log(
-    "[x402] Payment middleware applied to routes:",
-    Object.keys(x402Routes),
-  );
-}
 
 function getRawToken(req) {
   return req.headers.authorization?.replace("Bearer ", "");
@@ -428,6 +396,53 @@ app.get("/api/balance", async (req, res) => {
   }
 });
 
+// Get or create user's deposit wallet
+app.get("/api/wallet", async (req, res) => {
+  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+
+  try {
+    const user = await getUserByWalletOrId(wallet);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    // Check if user already has a deposit wallet
+    let userWallet = await getUserWallet(user.id);
+
+    if (!userWallet) {
+      // Generate a new wallet for the user
+      if (!process.env.WALLET_ENCRYPTION_KEY) {
+        console.error(
+          "WALLET_ENCRYPTION_KEY not set - cannot generate user wallet",
+        );
+        return res
+          .status(500)
+          .json({ error: "Wallet generation not configured" });
+      }
+
+      const newWallet = generateEncryptedWallet();
+      userWallet = await createOrUpdateUserWallet(
+        user.id,
+        newWallet.address,
+        newWallet.encryptedMnemonic,
+        newWallet.encryptionIv,
+        "base",
+      );
+      console.log(
+        `[wallet] Generated new deposit wallet for user ${user.id}: ${newWallet.address}`,
+      );
+    }
+
+    res.json({
+      address: userWallet.address,
+      chain: userWallet.chain,
+      createdAt: userWallet.created_at,
+    });
+  } catch (error) {
+    console.error("Get wallet error:", error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Get pricing info
 app.get("/api/pricing", (_req, res) => {
   const instanceCostUsd = settingsCache.getNumber("INSTANCE_COST_USD") || 15;
@@ -438,12 +453,12 @@ app.get("/api/pricing", (_req, res) => {
 });
 
 // =============================================
-// Deposit Verification (for non-x402 payments)
+// Deposit Verification
 // =============================================
 
 app.post("/api/deposits/verify", async (req, res) => {
-  const wallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
-  if (!wallet) return res.status(401).json({ error: "Unauthorized" });
+  const authWallet = req.headers["authorization"]?.split(" ")[1]?.toLowerCase();
+  if (!authWallet) return res.status(401).json({ error: "Unauthorized" });
 
   const { txHash, chain } = req.body;
   if (!txHash || !chain) {
@@ -451,7 +466,7 @@ app.post("/api/deposits/verify", async (req, res) => {
   }
 
   try {
-    const user = await getUserByWalletOrId(wallet);
+    const user = await getUserByWalletOrId(authWallet);
     if (!user) return res.status(404).json({ error: "User not found" });
 
     // Check if already verified
@@ -460,47 +475,53 @@ app.post("/api/deposits/verify", async (req, res) => {
       return res.status(400).json({ error: "Transaction already verified" });
     }
 
-    const treasuries = settingsCache.getList("TREASURY_BASE");
+    // Get user's deposit wallet
+    let userWallet = await getUserWallet(user.id);
+    if (!userWallet) {
+      // Generate a new wallet for the user if they don't have one
+      if (!process.env.WALLET_ENCRYPTION_KEY) {
+        return res
+          .status(500)
+          .json({ error: "Wallet generation not configured" });
+      }
+      const newWallet = generateEncryptedWallet();
+      userWallet = await createOrUpdateUserWallet(
+        user.id,
+        newWallet.address,
+        newWallet.encryptedMnemonic,
+        newWallet.encryptionIv,
+        "base",
+      );
+      console.log(
+        `[wallet] Generated new deposit wallet for user ${user.id}: ${newWallet.address}`,
+      );
+    }
+
     const instanceCostUsd = settingsCache.getNumber("INSTANCE_COST_USD") || 15;
 
     let amount = 0n;
     let decimals = 6; // USDC decimals
 
+    // Verify transfer to user's personal deposit wallet
+    const depositAddress = userWallet.address;
+
     if (chain === "base") {
       const tokenAddress = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"; // USDC on Base
       const rpcUrl = "https://mainnet.base.org";
+      // Verify that USDC was transferred TO the user's deposit wallet
       const result = await verifyBaseDeposit(
         txHash,
-        wallet,
-        treasuries,
+        authWallet, // from address (the user's login wallet)
+        [depositAddress], // to address (the user's deposit wallet)
         tokenAddress,
         rpcUrl,
       );
       amount = result.amount;
-    } else if (chain === "solana") {
-      const solanaTreasuries = settingsCache.getList("TREASURY_SOLANA");
-      const tokenMint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"; // USDC on Solana
-      const rpcUrl =
-        process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
-      const result = await verifySolanaDeposit(
-        txHash,
-        wallet,
-        solanaTreasuries,
-        tokenMint,
-        rpcUrl,
-      );
-      amount = result.amount;
     } else {
-      return res
-        .status(400)
-        .json({ error: "Unsupported chain. Use 'base' or 'solana'" });
+      return res.status(400).json({ error: "Unsupported chain. Use 'base'" });
     }
 
-    // Get current USDC price (should be ~$1)
-    const { getUsdcPrice } = await import("./price-service.js");
-    const priceUsd = await getUsdcPrice(chain);
-
-    // Calculate USD value
+    // Calculate USD value (USDC is 1:1 with USD)
     const usdValue = Number(amount) / Math.pow(10, decimals);
 
     if (usdValue < 1) {
@@ -514,7 +535,7 @@ app.post("/api/deposits/verify", async (req, res) => {
       user_id: user.id,
       chain,
       tx_hash: txHash,
-      from_address: wallet,
+      from_address: authWallet,
       amount: usdValue.toFixed(2),
       description: `USDC deposit via ${chain}`,
     });
@@ -1797,23 +1818,20 @@ app.post("/api/instances/create", async (req, res) => {
       return res.status(403).json({ error: "Account is blocked" });
 
     const effectiveUserId = user.id;
-    const x402Enabled = process.env.X402_ENABLED === "true";
     const instanceCostUsd =
       settingsCache.getNumber("INSTANCE_COST_USD") || DEFAULT_INSTANCE_COST;
 
-    // Skip balance check if x402 is enabled - payment will be handled by x402 middleware
-    if (!x402Enabled) {
-      const balanceUsd = await getUserBalance(effectiveUserId);
-      if (balanceUsd < instanceCostUsd) {
-        return res.status(403).json({
-          error: `Insufficient balance ($${balanceUsd.toFixed(2)}). Deposit more to create an instance.`,
-          balanceUsd,
-          instances: Math.floor(balanceUsd / instanceCostUsd),
-          instanceCostUsd,
-        });
-      }
-      await deductUserBalance(effectiveUserId, instanceCostUsd);
+    // Check balance and deduct
+    const balanceUsd = await getUserBalance(effectiveUserId);
+    if (balanceUsd < instanceCostUsd) {
+      return res.status(403).json({
+        error: `Insufficient balance ($${balanceUsd.toFixed(2)}). Deposit more to create an instance.`,
+        balanceUsd,
+        instances: Math.floor(balanceUsd / instanceCostUsd),
+        instanceCostUsd,
+      });
     }
+    await deductUserBalance(effectiveUserId, instanceCostUsd);
 
     const instanceId = uuidv4();
     const ch = channel;
@@ -1971,9 +1989,9 @@ app.post("/api/instances/create", async (req, res) => {
         status: "completed",
         external_id: null,
         package_type: "instance_create",
-        x402_payment_id: x402Enabled ? `x402-${instanceId}` : null,
-        facilitator: x402Enabled ? getFacilitatorUrl() : null,
-        network: x402Enabled ? getX402Network() : null,
+        x402_payment_id: null,
+        facilitator: null,
+        network: null,
       });
 
       if (provisionedKeyData) {
@@ -3700,7 +3718,6 @@ app.post("/api/credits/purchase", async (req, res) => {
     let priceUsd = Number(pkg.price_usd);
     let discount = 0;
     let coupon = null;
-    const x402Enabled = process.env.X402_ENABLED === "true";
 
     // Apply coupon if provided
     if (couponCode) {
@@ -3738,8 +3755,8 @@ app.post("/api/credits/purchase", async (req, res) => {
       priceUsd = Math.max(0, priceUsd - discount);
     }
 
-    // Deduct USD balance (skip if x402 enabled - payment handled by x402 middleware)
-    if (priceUsd > 0 && !x402Enabled) {
+    // Deduct USD balance
+    if (priceUsd > 0) {
       const balanceUsd = await getUserBalance(user.id);
       if (balanceUsd < priceUsd) {
         return res.status(403).json({
@@ -3778,9 +3795,9 @@ app.post("/api/credits/purchase", async (req, res) => {
       status: "completed",
       external_id: null,
       package_type: `credit_purchase:${pkg.name}`,
-      x402_payment_id: x402Enabled ? `x402-credit-${paymentId}` : null,
-      facilitator: x402Enabled ? getFacilitatorUrl() : null,
-      network: x402Enabled ? getX402Network() : null,
+      x402_payment_id: null,
+      facilitator: null,
+      network: null,
     });
 
     // Record coupon usage
@@ -4228,8 +4245,6 @@ app.get("/api/admin/billing", requireAdminWallet, async (_req, res) => {
         status: p.status,
         chain: p.network,
         txHash: p.external_id,
-        x402PaymentId: p.x402_payment_id,
-        facilitator: p.facilitator,
         createdAt: p.created_at,
       });
     }
@@ -4258,79 +4273,6 @@ app.get("/api/admin/billing", requireAdminWallet, async (_req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
-// x402 Status endpoint
-app.get("/api/x402/status", async (_req, res) => {
-  try {
-    const enabled = settingsCache.get("X402_ENABLED") === "true";
-    const payTo = settingsCache.get("X402_PAY_TO");
-    const network = settingsCache.get("X402_NETWORK") || "eip155:8453";
-    const isMainnet = network === "eip155:8453";
-    const defaultFacilitator = isMainnet
-      ? "https://api.cdp.coinbase.com/platform/v2/x402"
-      : "https://x402.org/facilitator";
-    const facilitator =
-      settingsCache.get("X402_FACILITATOR_URL") || defaultFacilitator;
-
-    const { createPrice, creditPrice } = await getX402Config();
-
-    res.json({
-      enabled,
-      facilitator,
-      network,
-      prices: {
-        instanceCreate: createPrice,
-        creditPurchase: creditPrice,
-      },
-      currency: "USDC",
-      message: enabled ? undefined : "x402 payments are disabled",
-    });
-  } catch (error) {
-    res.status(500).json({ enabled: false, message: error.message });
-  }
-});
-
-// x402 Transactions endpoint
-app.get(
-  "/api/admin/x402/transactions",
-  requireAdminWallet,
-  async (_req, res) => {
-    try {
-      const allPayments = await getAllPayments();
-
-      const x402Transactions = allPayments
-        .filter((p) => p.x402_payment_id || p.facilitator)
-        .map((p) => ({
-          id: p.id,
-          userId: p.user_id,
-          wallet: p.wallet_address,
-          type: "x402_payment",
-          category:
-            p.package_type === "instance_create" ? "instance" : "credits",
-          description:
-            p.package_type === "instance_create"
-              ? "Instance creation via x402"
-              : "Credit purchase via x402",
-          amount: Number(p.amount),
-          currency: p.currency || "USDC",
-          status: p.status,
-          chain: p.network,
-          txHash: p.external_id,
-          x402PaymentId: p.x402_payment_id,
-          facilitator: p.facilitator,
-          createdAt: p.created_at,
-        }))
-        .sort(
-          (a, b) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-        );
-
-      res.json(x402Transactions);
-    } catch (error) {
-      res.status(500).json({ error: error.message });
-    }
-  },
-);
 
 // =============================================
 // Health check

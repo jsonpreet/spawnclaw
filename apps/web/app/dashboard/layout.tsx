@@ -4,8 +4,6 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@/components/WalletProvider";
-import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
-import { isEthereumWallet } from "@dynamic-labs/ethereum";
 import { apiClient } from "@/lib/api";
 
 const navItems = [
@@ -69,7 +67,6 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const { isConnected, address, disconnect, connect, isConnecting } =
     useWallet();
-  const { primaryWallet } = useDynamicContext();
   const [credits, setCredits] = useState<{
     balance: number;
     monthlyFree: number;
@@ -77,64 +74,8 @@ export default function DashboardLayout({
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   useEffect(() => {
-    if (isConnected && address && primaryWallet) {
+    if (isConnected && address) {
       apiClient.setToken(address);
-
-      // Set wallet signer for x402 payments
-      apiClient.setWalletSigner({
-        address: primaryWallet.address,
-        signTypedData: async (domain, types, primaryType, message) => {
-          if (!isEthereumWallet(primaryWallet)) {
-            throw new Error("Wallet does not support typed data signing");
-          }
-          const walletClient = await primaryWallet.getWalletClient();
-
-          // Switch to the correct chain if needed (x402 payments require Base chain)
-          const targetChainId = domain?.chainId ? Number(domain.chainId) : 8453;
-          const currentChainId = await walletClient.getChainId();
-
-          if (currentChainId !== targetChainId) {
-            try {
-              await walletClient.switchChain({ id: targetChainId });
-            } catch (switchError: any) {
-              // If chain not added, add it (Base mainnet)
-              if (switchError.code === 4902) {
-                await walletClient.addChain({
-                  chain: {
-                    id: 8453,
-                    name: "Base",
-                    nativeCurrency: {
-                      name: "Ethereum",
-                      symbol: "ETH",
-                      decimals: 18,
-                    },
-                    rpcUrls: {
-                      default: { http: ["https://mainnet.base.org"] },
-                    },
-                    blockExplorers: {
-                      default: {
-                        name: "BaseScan",
-                        url: "https://basescan.org",
-                      },
-                    },
-                  },
-                });
-                await walletClient.switchChain({ id: targetChainId });
-              } else {
-                throw switchError;
-              }
-            }
-          }
-
-          return walletClient.signTypedData({
-            account: primaryWallet.address as `0x${string}`,
-            domain: domain as any,
-            types: types as any,
-            primaryType,
-            message: message as any,
-          });
-        },
-      });
 
       apiClient
         .getCredits()
@@ -145,10 +86,9 @@ export default function DashboardLayout({
     } else {
       // Clear token and credits when disconnected
       apiClient.clearToken();
-      apiClient.setWalletSigner(null);
       setCredits(null);
     }
-  }, [isConnected, address, primaryWallet]);
+  }, [isConnected, address]);
 
   if (!isConnected) {
     return (

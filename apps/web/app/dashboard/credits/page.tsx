@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useWallet } from "@/components/WalletProvider";
-import { apiClient, formatX402Error } from "@/lib/api";
+import { apiClient, formatError } from "@/lib/api";
 import Link from "next/link";
 import { toast } from "sonner";
 
@@ -64,8 +64,8 @@ export default function CreditsPage() {
         `Coupon applied: ${result.type === "percent" ? `${result.value}% off` : `$${result.value} off`}`,
       );
     } catch (err) {
-      setCouponError(formatX402Error(err));
-      toast.error(formatX402Error(err));
+      setCouponError(formatError(err));
+      toast.error(formatError(err));
     }
   };
 
@@ -85,8 +85,8 @@ export default function CreditsPage() {
       setCouponResult(null);
       await loadData();
     } catch (err) {
-      toast.error(formatX402Error(err));
-      setError(formatX402Error(err));
+      toast.error(formatError(err));
+      setError(formatError(err));
     } finally {
       setPurchasing(null);
     }

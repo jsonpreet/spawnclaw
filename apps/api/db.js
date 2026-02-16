@@ -30,6 +30,7 @@ import {
   instancePackages,
   openrouterKeys,
   aiUsageRecords,
+  userWallets,
 } from "./schema.js";
 
 const connectionString = process.env.DATABASE_URL;
@@ -1230,3 +1231,58 @@ export async function seedInstancePackages() {
   });
   return true;
 }
+
+
+// =============================================
+// User Wallet Management
+// =============================================
+
+export async function getUserWallet(userId) {
+  const [wallet] = await db
+    .select()
+    .from(userWallets)
+    .where(eq(userWallets.user_id, userId))
+    .limit(1);
+  return wallet || null;
+}
+
+export async function getUserWalletByAddress(address) {
+  const [wallet] = await db
+    .select()
+    .from(userWallets)
+    .where(eq(userWallets.address, address.toLowerCase()))
+    .limit(1);
+  return wallet || null;
+}
+
+export async function createOrUpdateUserWallet(userId, address, encryptedMnemonic, encryptionIv, chain = "base") {
+  const existing = await getUserWallet(userId);
+  
+  if (existing) {
+    await db
+      .update(userWallets)
+      .set({
+        address,
+        encrypted_mnemonic: encryptedMnemonic,
+        encryption_iv: encryptionIv,
+        chain,
+        updated_at: new Date(),
+      })
+      .where(eq(userWallets.user_id, userId));
+    return existing;
+  }
+  
+  const [wallet] = await db
+    .insert(userWallets)
+    .values({
+      user_id: userId,
+      address,
+      encrypted_mnemonic: encryptedMnemonic,
+      encryption_iv: encryptionIv,
+      chain,
+    })
+    .returning();
+  
+  return wallet;
+}
+

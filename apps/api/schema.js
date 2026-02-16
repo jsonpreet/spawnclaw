@@ -85,6 +85,27 @@ export const deposits = pgTable(
   ],
 );
 
+export const userWallets = pgTable(
+  "user_wallets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    user_id: uuid("user_id")
+      .notNull()
+      .references(() => users.id)
+      .unique(),
+    address: text("address").notNull(),
+    encrypted_mnemonic: text("encrypted_mnemonic").notNull(),
+    encryption_iv: text("encryption_iv").notNull(),
+    chain: text("chain").notNull().default("base"),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  },
+  (table) => [
+    index("user_wallets_user_id_idx").on(table.user_id),
+    index("user_wallets_address_idx").on(table.address),
+  ],
+);
+
 export const payments = pgTable(
   "payments",
   {
