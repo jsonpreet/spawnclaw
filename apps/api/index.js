@@ -4362,13 +4362,15 @@ app.get("/api/admin/wallets", requireAdminWallet, async (_req, res) => {
             usdcBalanceRaw: balance.balance,
           };
         } catch (e) {
+          const errorMessage =
+            e.reason || e.message?.split("\n")[0] || "Failed to fetch balance";
           return {
             ...w,
             encrypted_mnemonic: undefined,
             encryption_iv: undefined,
             usdcBalance: "0",
             usdcBalanceRaw: "0",
-            error: e.message,
+            error: errorMessage,
           };
         }
       }),
