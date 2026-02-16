@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useDynamicContext } from "@dynamic-labs/sdk-react-core";
 import { formatX402Error } from "@/lib/api";
 
@@ -23,9 +23,6 @@ export interface X402PaymentRequirements {
   asset?: string;
 }
 
-const USDC_ADDRESS_BASE = "0x036CbD53842c5426634e7929541eC2318f3dCF7e";
-const USDC_ADDRESS_BASE_SEPOLIA = "0x4C58523506c01a04b23D8D3F404BE2f2e1aAc57F";
-
 export function X402PaymentModal({
   isOpen,
   onClose,
@@ -36,77 +33,15 @@ export function X402PaymentModal({
 }: X402PaymentModalProps) {
   const { primaryWallet } = useDynamicContext();
   const [loading, setLoading] = useState(false);
-  const [checkingBalance, setCheckingBalance] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [usdcBalance, setUsdcBalance] = useState<string>("0");
-  const [insufficientBalance, setInsufficientBalance] = useState(false);
 
   const isTestnet = network.includes("84532");
-  const usdcAddress = isTestnet ? USDC_ADDRESS_BASE_SEPOLIA : USDC_ADDRESS_BASE;
-
-  useEffect(() => {
-    if (isOpen && primaryWallet?.address) {
-      checkBalance();
-    }
-  }, [isOpen, primaryWallet?.address, network]);
-
-  const checkBalance = async () => {
-    if (!primaryWallet?.address) return;
-
-    setCheckingBalance(true);
-    try {
-      const rpcUrl = isTestnet
-        ? "https://sepolia.base.org"
-        : "https://mainnet.base.org";
-
-      const response = await fetch(rpcUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          method: "eth_call",
-          params: [
-            {
-              to: usdcAddress,
-              data: `0x70a08231000000000000000000000000${primaryWallet.address.slice(2)}`,
-            },
-            "latest",
-          ],
-          id: 1,
-        }),
-      });
-
-      const result = await response.json();
-      if (result.result) {
-        const balanceWei = parseInt(result.result, 16);
-        const balanceInUsdc = balanceWei / 1e6;
-        setUsdcBalance(balanceInUsdc.toFixed(2));
-
-        const requiredAmount = parseFloat(
-          paymentRequirements?.price.replace("$", "") || "0",
-        );
-        setInsufficientBalance(balanceInUsdc < requiredAmount);
-      }
-    } catch (err) {
-      console.error("Failed to check balance:", err);
-      setUsdcBalance("0");
-    } finally {
-      setCheckingBalance(false);
-    }
-  };
 
   if (!isOpen || !paymentRequirements) return null;
 
   const handlePayment = async () => {
     if (!primaryWallet) {
       setError("Please connect your wallet first");
-      return;
-    }
-
-    if (insufficientBalance) {
-      setError(
-        `Insufficient USDC balance. You need at least ${paymentRequirements.price} USDC.`,
-      );
       return;
     }
 
@@ -188,23 +123,6 @@ export function X402PaymentModal({
         </div>
 
         <div className="bg-gray-50 rounded-xl p-4 mb-4">
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-sm text-muted">Your USDC Balance</span>
-            {checkingBalance ? (
-              <span className="text-sm text-muted">Checking...</span>
-            ) : (
-              <span
-                className={`text-sm font-medium ${
-                  insufficientBalance ? "text-red-600" : "text-emerald-600"
-                }`}
-              >
-                {usdcBalance} USDC
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="bg-gray-50 rounded-xl p-4 mb-4">
           <div className="flex justify-between items-center mb-3">
             <span className="text-sm text-muted">Amount Required</span>
             <span className="font-bold text-lg text-dark">
@@ -229,47 +147,6 @@ export function X402PaymentModal({
             </span>
           </div>
         </div>
-
-        {insufficientBalance && (
-          <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-4">
-            <div className="flex items-start gap-3">
-              <svg
-                className="w-5 h-5 text-red-500 mt-0.5 shrink-0"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                />
-              </svg>
-              <div>
-                <h4 className="font-semibold text-red-800 text-sm">
-                  Insufficient Balance
-                </h4>
-                <p className="text-red-700 text-xs mt-1">
-                  You need at least {paymentRequirements.price} USDC to create
-                  an instance.
-                  {isTestnet &&
-                    " Get testnet USDC from the faucet to continue."}
-                </p>
-                {isTestnet && (
-                  <a
-                    href="https://faucet.circle.com/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block mt-2 text-xs font-bold text-red-700 hover:text-red-900 underline"
-                  >
-                    Get Testnet USDC
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
 
         {!primaryWallet ? (
           <div className="text-center text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-4">

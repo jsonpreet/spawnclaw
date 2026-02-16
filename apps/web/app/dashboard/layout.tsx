@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWallet } from "@/components/WalletProvider";
@@ -75,25 +75,6 @@ export default function DashboardLayout({
     monthlyFree: number;
   } | null>(null);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [platformBalance, setPlatformBalance] = useState<{
-    balance: number;
-    totalDeposits: number;
-    totalPayments: number;
-  } | null>(null);
-
-  const loadPlatformBalance = useCallback(async () => {
-    if (!address) return;
-    try {
-      const data = await apiClient.getBalance();
-      setPlatformBalance({
-        balance: data.balance,
-        totalDeposits: data.totalDeposits,
-        totalPayments: data.totalPayments,
-      });
-    } catch {
-      setPlatformBalance({ balance: 0, totalDeposits: 0, totalPayments: 0 });
-    }
-  }, [address]);
 
   useEffect(() => {
     if (isConnected && address && primaryWallet) {
@@ -161,15 +142,13 @@ export default function DashboardLayout({
           setCredits({ balance: d.credits, monthlyFree: d.monthlyFree || 500 }),
         )
         .catch(() => {});
-      loadPlatformBalance();
     } else {
       // Clear token and credits when disconnected
       apiClient.clearToken();
       apiClient.setWalletSigner(null);
       setCredits(null);
-      setPlatformBalance(null);
     }
-  }, [isConnected, address, primaryWallet, loadPlatformBalance]);
+  }, [isConnected, address, primaryWallet]);
 
   if (!isConnected) {
     return (
@@ -313,46 +292,6 @@ export default function DashboardLayout({
             New Instance
           </Link>
         </div>
-
-        {/* Platform balance */}
-        {platformBalance !== null && (
-          <div className="px-4 pb-2">
-            <div className="bg-light-gray rounded-xl p-3">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-medium text-dark">USDC</span>
-                <button
-                  onClick={loadPlatformBalance}
-                  className="text-[10px] text-highlight hover:underline"
-                >
-                  Refresh
-                </button>
-              </div>
-              <div className="text-lg font-bold text-dark leading-tight">
-                ${platformBalance?.balance?.toFixed(2) ?? "0.00"}
-              </div>
-              <div className="text-[11px] text-muted mt-1 space-y-0.5">
-                <div className="flex justify-between">
-                  <span>Deposited:</span>
-                  <span className="text-green-600">
-                    +${(platformBalance?.totalDeposits ?? 0).toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Spent:</span>
-                  <span className="text-red-500">
-                    -${(platformBalance?.totalPayments ?? 0).toFixed(2)}
-                  </span>
-                </div>
-              </div>
-              <Link
-                href="/dashboard/deposit"
-                className="text-[10px] text-highlight hover:underline mt-2 inline-block"
-              >
-                Deposit tokens
-              </Link>
-            </div>
-          </div>
-        )}
 
         {/* Credits progress bar */}
         {credits && (
