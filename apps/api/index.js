@@ -346,7 +346,7 @@ async function requireAdminWallet(req, res, next) {
 
   // Check wallet-based admin
   if (wallet) {
-    const w = wallet;
+    const w = wallet.toLowerCase();
     // Debug logging for auth issues
     console.log(`[Auth] Checking wallet: '${w}'`);
     console.log(`[Auth] Admin list:`, ADMIN_WALLETS);

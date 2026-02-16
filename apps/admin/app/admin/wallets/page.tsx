@@ -39,7 +39,7 @@ export default function AdminWalletsPage() {
         headers: { Authorization: `Bearer ${address}` },
       });
       const data = await res.json();
-      setWallets(data);
+      setWallets(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error("Failed to load wallets:", e);
     } finally {
