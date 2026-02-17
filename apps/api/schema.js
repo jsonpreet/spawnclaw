@@ -186,6 +186,7 @@ export const instancePackages = pgTable("instance_packages", {
   name: text("name").notNull(),
   badge: text("badge").default(""),
   price_usd: numeric("price_usd").notNull(),
+  credits: numeric("credits").default("5"),
   subtitle: text("subtitle").default(""),
   features: text("features").default("[]"),
   button_text: text("button_text").default("Spawn Instance"),

@@ -8,6 +8,7 @@ interface PackageForm {
   name: string;
   badge: string;
   price_usd: number;
+  credits: number;
   subtitle: string;
   features: string[];
   button_text: string;
@@ -20,6 +21,7 @@ const emptyForm: PackageForm = {
   name: "",
   badge: "",
   price_usd: 0,
+  credits: 5,
   subtitle: "",
   features: [],
   button_text: "Spawn Instance",
@@ -93,6 +95,7 @@ export default function PackagesPage() {
       name: pkg.name || "",
       badge: pkg.badge || "",
       price_usd: Number(pkg.price_usd) || 0,
+      credits: Number(pkg.credits) || 5,
       subtitle: pkg.subtitle || "",
       features,
       button_text: pkg.button_text || "Spawn Instance",
@@ -135,6 +138,7 @@ export default function PackagesPage() {
         name: form.name,
         badge: form.badge,
         price_usd: form.price_usd,
+        credits: form.credits,
         subtitle: form.subtitle,
         features: form.features,
         button_text: form.button_text,
@@ -274,6 +278,9 @@ export default function PackagesPage() {
                   <div className="text-3xl font-bold text-highlight mb-1">
                     ${Number(pkg.price_usd).toFixed(0)}
                   </div>
+                  <div className="text-sm text-brand-green mb-1">
+                    ${Number(pkg.credits || 5).toFixed(0)} credits
+                  </div>
                   {pkg.subtitle && (
                     <p className="text-muted text-xs">{pkg.subtitle}</p>
                   )}
@@ -353,24 +360,7 @@ export default function PackagesPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs text-muted block mb-1">
-                    Badge Text
-                  </label>
-                  <input
-                    type="text"
-                    value={form.badge}
-                    onChange={(e) =>
-                      setForm({ ...form, badge: e.target.value })
-                    }
-                    placeholder="Starting Pack"
-                    className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
-                  />
-                  <p className="text-[10px] text-muted mt-1">
-                    Shown as a badge above the card
-                  </p>
-                </div>
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="text-xs text-muted block mb-1">
                     Price (USD)
@@ -384,6 +374,39 @@ export default function PackagesPage() {
                     placeholder="15"
                     min="0"
                     step="0.01"
+                    className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-muted block mb-1">
+                    Credits (USD Limit)
+                  </label>
+                  <input
+                    type="number"
+                    value={form.credits || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, credits: Number(e.target.value) })
+                    }
+                    placeholder="5"
+                    min="0"
+                    step="0.01"
+                    className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
+                  />
+                  <p className="text-[10px] text-muted mt-1">
+                    OpenRouter key limit
+                  </p>
+                </div>
+                <div>
+                  <label className="text-xs text-muted block mb-1">
+                    Badge Text
+                  </label>
+                  <input
+                    type="text"
+                    value={form.badge}
+                    onChange={(e) =>
+                      setForm({ ...form, badge: e.target.value })
+                    }
+                    placeholder="Starting Pack"
                     className="w-full bg-white border border-border rounded-xl px-4 py-3 text-sm text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight"
                   />
                 </div>

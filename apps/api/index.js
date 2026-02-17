@@ -1892,8 +1892,9 @@ app.post("/api/instances/create", async (req, res) => {
 
     if (provisioningKey) {
       try {
-        const keyLimitUsd =
-          settingsCache.getNumber("MONTHLY_KEY_LIMIT_USD") || 5;
+        const keyLimitUsd = selectedPkg
+          ? Number(selectedPkg.credits) || 5
+          : settingsCache.getNumber("MONTHLY_KEY_LIMIT_USD") || 5;
         const keyResult = await openrouterKeysService.createKey(
           `spawnclaw-${instanceId}`,
           keyLimitUsd,
@@ -3264,6 +3265,7 @@ app.post(
       name,
       badge,
       price_usd,
+      credits,
       subtitle,
       features,
       button_text,
@@ -3279,6 +3281,7 @@ app.post(
         name,
         badge: badge || "",
         price_usd: String(price_usd),
+        credits: credits !== undefined ? String(credits) : "5",
         subtitle: subtitle || "",
         features:
           typeof features === "string"
@@ -3305,6 +3308,7 @@ app.put(
       name,
       badge,
       price_usd,
+      credits,
       subtitle,
       features,
       button_text,
@@ -3320,6 +3324,7 @@ app.put(
       if (name !== undefined) data.name = name;
       if (badge !== undefined) data.badge = badge;
       if (price_usd !== undefined) data.price_usd = String(price_usd);
+      if (credits !== undefined) data.credits = String(credits);
       if (subtitle !== undefined) data.subtitle = subtitle;
       if (features !== undefined)
         data.features =
