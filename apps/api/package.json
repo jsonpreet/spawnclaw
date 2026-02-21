@@ -1,0 +1,41 @@
+{
+  "name": "@spawnclaw/api",
+  "version": "1.0.0",
+  "description": "Control Plane Backend API for SpawnClaw",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "PORT=6702 node --watch index.js",
+    "init-db": "node init-db.js",
+    "db:push": "drizzle-kit push",
+    "clean": "rm -rf node_modules"
+  },
+  "keywords": [
+    "spawnclaw",
+    "control-plane",
+    "api"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "drizzle-kit": "^0.31.8"
+  },
+  "dependencies": {
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4",
+    "@x402/core": "^2.3.1",
+    "@x402/evm": "^2.3.1",
+    "@x402/express": "^2.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.4",
+    "drizzle-orm": "^0.45.1",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "jwks-rsa": "^3.2.2",
+    "pg": "^8.18.0",
+    "ssh2": "^1.17.0",
+    "uuid": "^13.0.0",
+    "ws": "^8.19.0"
+  }
+}

@@ -1,0 +1,1073 @@
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:6702";
+
+let x402Client: any = null;
+
+function getX402Client() {
+  if (x402Client) return x402Client;
+
+  try {
+    const { createX402Client } = require("./x402-client");
+
+    const getWallet = async () => {
+      if (typeof window === "undefined") return null;
+      try {
+        const { useUserWallet } = require("@dynamic-labs/sdk-react-core");
+        const { wallet } = useUserWallet();
+        return wallet;
+      } catch {
+        return null;
+      }
+    };
+
+    x402Client = createX402Client(getWallet);
+  } catch (e) {
+    console.warn("[x402] Client not available:", e);
+  }
+
+  return x402Client;
+}
+
+export interface Instance {
+  id: string;
+  activator: string;
+  name?: string;
+  channel: string;
+  selectedModels: string[];
+  status: string;
+  gatewayEndpoint: string;
+  gatewayToken?: string;
+  serverIp?: string;
+  port?: number;
+  createdAt: string;
+  updatedAt?: string;
+  memory?: string;
+  cpus?: string;
+}
+
+export interface CreateInstanceRequest {
+  name?: string;
+  activator: string;
+  channel: string;
+  channelConfig: {
+    telegramBotToken?: string;
+    phoneNumber?: string;
+  };
+  model?: string;
+  selectedModels?: string[];
+}
+
+export interface CreateInstanceResponse {
+  instanceId: string;
+  status: string;
+  gatewayEndpoint: string;
+  activator: string;
+  channel: string;
+  createdAt: string;
+}
+
+export class APIClient {
+  private token: string | null = null;
+
+  // Legacy: kept for backward compatibility, dashboard pages call setToken(address)
+  // but getToken() now prefers the Dynamic JWT
+  setToken(token: string) {
+    this.token = token;
+  }
+
+  getToken(): string | null {
+    // Prefer Dynamic JWT over manually set token
+    if (typeof window !== "undefined") {
+      try {
+        const { getAuthToken } = require("@dynamic-labs/sdk-react-core");
+        const dynamicToken = getAuthToken();
+        if (dynamicToken) return dynamicToken;
+      } catch {
+        // Not in Dynamic context or SDK not loaded
+      }
+    }
+    return this.token;
+  }
+
+  clearToken() {
+    this.token = null;
+  }
+
+  private getHeaders(): HeadersInit {
+    const headers: HeadersInit = {
+      "Content-Type": "application/json",
+    };
+
+    const token = this.getToken();
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    return headers;
+  }
+
+  private async handleResponse<T>(
+    response: Response,
+    errorMessage: string,
+  ): Promise<T> {
+    if (!response.ok) {
+      let errorDetails = "";
+      try {
+        const data = await response.json();
+        errorDetails = data.error || data.message || JSON.stringify(data);
+      } catch {
+        try {
+          errorDetails = await response.text();
+        } catch {
+          errorDetails = response.statusText;
+        }
+      }
+
+      // Clean up common HTML error messages
+      if (errorDetails.includes("<!DOCTYPE html>") || response.status === 404) {
+        throw new Error(
+          `${errorMessage} (Status ${response.status}: Route not found. The API server may need a restart to register new endpoints.)`,
+        );
+      }
+
+      throw new Error(errorDetails || `${errorMessage} (${response.status})`);
+    }
+
+    return response.json();
+  }
+
+  async getInstances(): Promise<Instance[]> {
+    const response = await fetch(`${API_URL}/api/instances`, {
+      headers: this.getHeaders(),
+    });
+
+    return this.handleResponse<Instance[]>(
+      response,
+      "Failed to fetch instances",
+    );
+  }
+
+  async getInstance(id: string): Promise<Instance> {
+    const response = await fetch(`${API_URL}/api/instances/${id}`, {
+      headers: this.getHeaders(),
+    });
+
+    return this.handleResponse<Instance>(response, "Failed to fetch instance");
+  }
+
+  async createInstance(
+    data: CreateInstanceRequest,
+  ): Promise<CreateInstanceResponse> {
+    let response = await fetch(`${API_URL}/api/instances/create`, {
+      method: "POST",
+      headers: {
+        ...this.getHeaders(),
+        "x-original-method": "POST",
+      },
+      body: JSON.stringify(data),
+    });
+
+    if (response.status === 402) {
+      const x402 = getX402Client();
+      if (x402) {
+        response = await x402.handlePaymentRequired(response);
+      } else {
+        const paymentReq = await response.json();
+        throw new Error(
+          `Payment required: ${paymentReq.price} USDC. Please connect your wallet to pay.`,
+        );
+      }
+    }
+
+    return this.handleResponse<CreateInstanceResponse>(
+      response,
+      "Failed to create instance",
+    );
+  }
+
+  async stopInstance(
+    id: string,
+  ): Promise<{ instanceId: string; status: string; stoppedAt: string }> {
+    const response = await fetch(`${API_URL}/api/instances/${id}/stop`, {
+      method: "POST",
+      headers: this.getHeaders(),
+    });
+
+    return this.handleResponse<{
+      instanceId: string;
+      status: string;
+      stoppedAt: string;
+    }>(response, "Failed to stop instance");
+  }
+
+  async restartInstance(
+    id: string,
+  ): Promise<{ instanceId: string; status: string; restartedAt: string }> {
+    const response = await fetch(`${API_URL}/api/instances/${id}/restart`, {
+      method: "POST",
+      headers: this.getHeaders(),
+    });
+
+    return this.handleResponse<{
+      instanceId: string;
+      status: string;
+      restartedAt: string;
+    }>(response, "Failed to restart instance");
+  }
+
+  async restartOpenclaw(
+    id: string,
+  ): Promise<{ instanceId: string; status: string; message: string }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${id}/restart-openclaw`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      status: string;
+      message: string;
+    }>(response, "Failed to restart OpenClaw");
+  }
+
+  async updateInstanceName(
+    id: string,
+    name: string,
+  ): Promise<{ success: boolean; name: string }> {
+    const response = await fetch(`${API_URL}/api/instances/${id}/name`, {
+      method: "PATCH",
+      headers: {
+        ...this.getHeaders(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name }),
+    });
+    return this.handleResponse<{ success: boolean; name: string }>(
+      response,
+      "Failed to update instance name",
+    );
+  }
+
+  async deleteInstance(
+    id: string,
+  ): Promise<{ deleted: boolean; instanceId: string }> {
+    const response = await fetch(`${API_URL}/api/instances/${id}`, {
+      method: "DELETE",
+      headers: this.getHeaders(),
+    });
+
+    return this.handleResponse<{ deleted: boolean; instanceId: string }>(
+      response,
+      "Failed to delete instance",
+    );
+  }
+
+  async getInstanceStatus(
+    id: string,
+  ): Promise<{ instanceId: string; status: string; lastChecked: string }> {
+    const response = await fetch(`${API_URL}/api/instances/${id}/status`, {
+      method: "POST",
+      headers: this.getHeaders(),
+    });
+    return this.handleResponse<{
+      instanceId: string;
+      status: string;
+      lastChecked: string;
+    }>(response, "Failed to fetch instance status");
+  }
+
+  async getInstanceHeartbeat(
+    id: string,
+  ): Promise<{ alive: boolean; status: string; containerId?: string }> {
+    const response = await fetch(`${API_URL}/api/instances/${id}/heartbeat`, {
+      method: "POST",
+      headers: this.getHeaders(),
+    });
+    return this.handleResponse<{
+      alive: boolean;
+      status: string;
+      containerId?: string;
+    }>(response, "Failed to fetch heartbeat");
+  }
+
+  // Instance logs
+  async getInstanceLogs(id: string): Promise<any> {
+    const response = await fetch(`${API_URL}/api/instances/${id}/logs`, {
+      headers: this.getHeaders(),
+    });
+
+    return this.handleResponse<any>(response, "Failed to fetch instance logs");
+  }
+
+  // Cron jobs
+  async getCronJobs(instanceId: string): Promise<any[]> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+
+    return this.handleResponse<any[]>(response, "Failed to fetch cron jobs");
+  }
+
+  async getCronStatus(instanceId: string): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/status`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+
+    return this.handleResponse<any>(response, "Failed to fetch cron status");
+  }
+
+  async addCronJob(instanceId: string, job: any): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs`,
+      {
+        method: "POST",
+        headers: {
+          ...this.getHeaders(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(job),
+      },
+    );
+
+    return this.handleResponse<any>(response, "Failed to add cron job");
+  }
+
+  async updateCronJob(
+    instanceId: string,
+    jobId: string,
+    patch: any,
+  ): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs/${jobId}`,
+      {
+        method: "PATCH",
+        headers: {
+          ...this.getHeaders(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(patch),
+      },
+    );
+
+    return this.handleResponse<any>(response, "Failed to update cron job");
+  }
+
+  async deleteCronJob(instanceId: string, jobId: string): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs/${jobId}`,
+      {
+        method: "DELETE",
+        headers: this.getHeaders(),
+      },
+    );
+
+    return this.handleResponse<any>(response, "Failed to delete cron job");
+  }
+
+  async runCronJob(instanceId: string, jobId: string): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs/${jobId}/run`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+      },
+    );
+
+    return this.handleResponse<any>(response, "Failed to run cron job");
+  }
+
+  async getCronRuns(instanceId: string, jobId: string): Promise<any[]> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/cron/jobs/${jobId}/runs`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+
+    return this.handleResponse<any[]>(response, "Failed to fetch cron runs");
+  }
+
+  async getHealth(): Promise<any> {
+    const response = await fetch(`${API_URL}/health`);
+    return response.json();
+  }
+
+  async getBalance(): Promise<{ balance: number; packages: number }> {
+    const response = await fetch(`${API_URL}/api/balance`, {
+      headers: this.getHeaders(),
+    });
+    return this.handleResponse<{ balance: number; packages: number }>(
+      response,
+      "Failed to fetch balance",
+    );
+  }
+
+  async getTreasury(): Promise<{ base: string[]; solana: string[] }> {
+    const response = await fetch(`${API_URL}/api/treasury`);
+    return this.handleResponse<{ base: string[]; solana: string[] }>(
+      response,
+      "Failed to fetch treasury",
+    );
+  }
+
+  async verifyDeposit(
+    chain: "base" | "solana",
+    txHash: string,
+  ): Promise<{
+    balance: number;
+    packages: number;
+    credited: number;
+    alreadyCredited?: boolean;
+  }> {
+    const response = await fetch(`${API_URL}/api/deposits/verify`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: JSON.stringify({ chain, txHash: txHash.trim() }),
+    });
+    return this.handleResponse<{
+      balance: number;
+      packages: number;
+      credited: number;
+      alreadyCredited?: boolean;
+    }>(response, "Verification failed");
+  }
+
+  // Public config endpoints (no auth needed)
+  async getAiProviders(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/config/ai-providers`);
+    return this.handleResponse<any[]>(response, "Failed to fetch AI providers");
+  }
+
+  async getChannels(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/config/channels`);
+    return this.handleResponse<any[]>(response, "Failed to fetch channels");
+  }
+
+  // Credits
+  async getCredits(): Promise<{
+    credits: number;
+    monthlyFree: number;
+    lastFreeAt: string | null;
+  }> {
+    const response = await fetch(`${API_URL}/api/credits`, {
+      headers: this.getHeaders(),
+    });
+    return this.handleResponse<{
+      credits: number;
+      monthlyFree: number;
+      lastFreeAt: string | null;
+    }>(response, "Failed to fetch credits");
+  }
+
+  async getCreditPackages(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/credits/packages`);
+    return this.handleResponse<any[]>(
+      response,
+      "Failed to fetch credit packages",
+    );
+  }
+
+  async purchaseCredits(packageId: string, couponCode?: string): Promise<any> {
+    let response = await fetch(`${API_URL}/api/credits/purchase`, {
+      method: "POST",
+      headers: {
+        ...this.getHeaders(),
+        "x-original-method": "POST",
+      },
+      body: JSON.stringify({ packageId, couponCode }),
+    });
+
+    if (response.status === 402) {
+      const x402 = getX402Client();
+      if (x402) {
+        response = await x402.handlePaymentRequired(response);
+      } else {
+        const paymentReq = await response.json();
+        throw new Error(
+          `Payment required: ${paymentReq.price} USDC. Please connect your wallet to pay.`,
+        );
+      }
+    }
+
+    return this.handleResponse<any>(response, "Purchase failed");
+  }
+
+  async getCreditHistory(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/credits/history`, {
+      headers: this.getHeaders(),
+    });
+    return this.handleResponse<any[]>(
+      response,
+      "Failed to fetch credit history",
+    );
+  }
+
+  async getInstancePackages(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/config/instance-packages`);
+    return this.handleResponse<any[]>(
+      response,
+      "Failed to fetch instance packages",
+    );
+  }
+
+  async getPricing(): Promise<any> {
+    const response = await fetch(`${API_URL}/api/pricing`);
+    return this.handleResponse<any>(response, "Failed to fetch pricing");
+  }
+
+  async getX402Status(): Promise<{ enabled: boolean; message?: string }> {
+    const response = await fetch(`${API_URL}/api/x402/status`);
+    return this.handleResponse<any>(response, "Failed to fetch x402 status");
+  }
+
+  async getBilling(): Promise<any[]> {
+    const response = await fetch(`${API_URL}/api/billing`, {
+      headers: this.getHeaders(),
+    });
+    return this.handleResponse<any[]>(response, "Failed to fetch billing");
+  }
+
+  async validateCoupon(code: string): Promise<any> {
+    const response = await fetch(`${API_URL}/api/coupons/validate`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: JSON.stringify({ code }),
+    });
+    return this.handleResponse<any>(response, "Invalid coupon");
+  }
+
+  // Spawn-agent methods (via Main API proxy)
+
+  async getTelegramPairingRequests(instanceId: string): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/pairing/telegram`,
+      { headers: this.getHeaders() },
+    );
+    return this.handleResponse<any>(
+      response,
+      "Failed to fetch pairing requests",
+    );
+  }
+
+  async approveTelegramPairing(
+    instanceId: string,
+    code: string,
+    notify: boolean = false,
+  ): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/pairing/telegram/approve`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ code, notify }),
+      },
+    );
+    return this.handleResponse<any>(response, "Failed to approve pairing");
+  }
+
+  // getWhatsAppQR was removed as it relied on a non-existent GET endpoint.
+  // Use generateWhatsAppQR instead.
+
+  async generateWhatsAppQR(
+    instanceId: string,
+    force: boolean = false,
+  ): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/whatsapp/qr`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ force }),
+      },
+    );
+    return this.handleResponse<any>(response, "Failed to generate QR code");
+  }
+
+  async getWhatsAppStatus(instanceId: string): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/whatsapp/status`,
+      { headers: this.getHeaders() },
+    );
+    return this.handleResponse<any>(
+      response,
+      "Failed to fetch WhatsApp status",
+    );
+  }
+
+  async getAnalyticsSummary(): Promise<any> {
+    const response = await fetch(`${API_URL}/api/analytics/summary`, {
+      headers: this.getHeaders(),
+    });
+    return this.handleResponse<any>(
+      response,
+      "Failed to fetch analytics summary",
+    );
+  }
+
+  async getInstanceAnalytics(instanceId: string): Promise<any> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/analytics`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<any>(
+      response,
+      "Failed to fetch instance analytics",
+    );
+  }
+
+  // ===== WORKSPACE FILE MANAGEMENT =====
+
+  async listWorkspaceFiles(
+    instanceId: string,
+    path: string = ".",
+  ): Promise<{
+    instanceId: string;
+    path: string;
+    files: Array<{ name: string; path: string; fullPath: string }>;
+    count: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/workspace/files?path=${encodeURIComponent(path)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      path: string;
+      files: Array<{ name: string; path: string; fullPath: string }>;
+      count: number;
+    }>(response, "Failed to list workspace files");
+  }
+
+  async readWorkspaceFile(
+    instanceId: string,
+    filePath: string,
+  ): Promise<{
+    instanceId: string;
+    path: string;
+    content: string;
+    size: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/workspace/file?path=${encodeURIComponent(filePath)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      path: string;
+      content: string;
+      size: number;
+    }>(response, "Failed to read workspace file");
+  }
+
+  async writeWorkspaceFile(
+    instanceId: string,
+    filePath: string,
+    content: string,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    path: string;
+    size: number;
+    message: string;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/workspace/file`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ path: filePath, content }),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      path: string;
+      size: number;
+      message: string;
+    }>(response, "Failed to write workspace file");
+  }
+
+  async deleteWorkspaceFile(
+    instanceId: string,
+    filePath: string,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    path: string;
+    message: string;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/workspace/file?path=${encodeURIComponent(filePath)}`,
+      {
+        method: "DELETE",
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      path: string;
+      message: string;
+    }>(response, "Failed to delete workspace file");
+  }
+
+  async downloadWorkspaceZip(instanceId: string, path: string): Promise<Blob> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/workspace/zip?path=${encodeURIComponent(path)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    if (!response.ok) {
+      const error = await response
+        .json()
+        .catch(() => ({ error: "Download failed" }));
+      throw new Error(error.error || "Failed to download zip");
+    }
+    return response.blob();
+  }
+
+  // ===== CREDIT ALLOCATION & USAGE TRACKING =====
+
+  async getInstanceUsage(instanceId: string): Promise<{
+    instanceId: string;
+    keyHash: string;
+    keyName: string;
+    status: string;
+    limitUsd: number;
+    usageUsd: number;
+    remainingUsd: number;
+    percentUsed: number;
+    lastSyncedAt: string | null;
+    createdAt: string;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/usage`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      keyHash: string;
+      keyName: string;
+      status: string;
+      limitUsd: number;
+      usageUsd: number;
+      remainingUsd: number;
+      percentUsed: number;
+      lastSyncedAt: string | null;
+      createdAt: string;
+    }>(response, "Failed to fetch instance usage");
+  }
+
+  async allocateCreditsToInstance(
+    instanceId: string,
+    credits: number,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    creditsAllocated: number;
+    usdAdded: number;
+    newLimitUsd: number;
+    previousLimitUsd: number;
+    remainingCredits: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/credits/allocate`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ credits }),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      creditsAllocated: number;
+      usdAdded: number;
+      newLimitUsd: number;
+      previousLimitUsd: number;
+      remainingCredits: number;
+    }>(response, "Failed to allocate credits");
+  }
+
+  // ===== CONFIG FILE MANAGEMENT =====
+
+  async listConfigDirectory(
+    instanceId: string,
+    subPath: string = ".openclaw",
+  ): Promise<{
+    instanceId: string;
+    path: string;
+    files: Array<{ name: string; path: string; type: string }>;
+    directories: Array<{ name: string; path: string; type: string }>;
+    totalFiles: number;
+    totalDirectories: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/config/list?path=${encodeURIComponent(subPath)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      path: string;
+      files: Array<{ name: string; path: string; type: string }>;
+      directories: Array<{ name: string; path: string; type: string }>;
+      totalFiles: number;
+      totalDirectories: number;
+    }>(response, "Failed to list config directory");
+  }
+
+  async readConfigFile(
+    instanceId: string,
+    filePath: string = ".openclaw/openclaw.json",
+  ): Promise<{
+    instanceId: string;
+    path: string;
+    content: any;
+    isJson: boolean;
+    size: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/config/read?path=${encodeURIComponent(filePath)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      path: string;
+      content: any;
+      isJson: boolean;
+      size: number;
+    }>(response, "Failed to read config file");
+  }
+
+  async getFileInfo(
+    instanceId: string,
+    filePath: string,
+  ): Promise<{
+    path: string;
+    size: number;
+    modified: string | null;
+    created: string | null;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/config/info?path=${encodeURIComponent(filePath)}`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      path: string;
+      size: number;
+      modified: string | null;
+      created: string | null;
+    }>(response, "Failed to get file info");
+  }
+
+  async writeConfigFile(
+    instanceId: string,
+    filePath: string,
+    content: any,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    path: string;
+    size: number;
+    message: string;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/config/write`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ path: filePath, content }),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      path: string;
+      size: number;
+      message: string;
+    }>(response, "Failed to write config file");
+  }
+
+  // ===== AI MODEL MANAGEMENT =====
+
+  async changeModel(
+    instanceId: string,
+    model: string,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    previousModel: string;
+    newModel: string;
+    message: string;
+    restartRequired: boolean;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/model`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ model }),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      previousModel: string;
+      newModel: string;
+      message: string;
+      restartRequired: boolean;
+    }>(response, "Failed to change model");
+  }
+
+  // ===== TELEGRAM RECONFIGURATION =====
+
+  async getTelegramConfig(instanceId: string): Promise<{
+    instanceId: string;
+    enabled: boolean;
+    botToken: string | null;
+    hasBotToken: boolean;
+    dmPolicy: string;
+    groupPolicy: string;
+    allowFrom: string[];
+    streamMode: string;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/telegram/config`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      enabled: boolean;
+      botToken: string | null;
+      hasBotToken: boolean;
+      dmPolicy: string;
+      groupPolicy: string;
+      allowFrom: string[];
+      streamMode: string;
+    }>(response, "Failed to fetch Telegram config");
+  }
+
+  async reconfigureTelegram(
+    instanceId: string,
+    config: {
+      botToken?: string;
+      dmPolicy?: "open" | "pairing";
+      groupPolicy?: "open" | "allowlist";
+      allowFrom?: string[];
+    },
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    updates: string[];
+    message: string;
+    restartRequired: boolean;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/telegram/reconfigure`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify(config),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      updates: string[];
+      message: string;
+      restartRequired: boolean;
+    }>(response, "Failed to reconfigure Telegram");
+  }
+
+  // ===== SKILLS MANAGEMENT =====
+
+  async getSkills(instanceId: string): Promise<{
+    instanceId: string;
+    skills: Array<{
+      name: string;
+      description: string;
+      emoji: string;
+      enabled: boolean;
+      hasApiKey: boolean;
+      hasConfig: boolean;
+    }>;
+    totalSkills: number;
+    enabledCount: number;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/skills`,
+      {
+        headers: this.getHeaders(),
+      },
+    );
+    return this.handleResponse<{
+      instanceId: string;
+      skills: Array<{
+        name: string;
+        description: string;
+        emoji: string;
+        enabled: boolean;
+        hasApiKey: boolean;
+        hasConfig: boolean;
+      }>;
+      totalSkills: number;
+      enabledCount: number;
+    }>(response, "Failed to fetch skills");
+  }
+
+  async toggleSkill(
+    instanceId: string,
+    skillName: string,
+    enabled: boolean,
+  ): Promise<{
+    success: boolean;
+    instanceId: string;
+    skillName: string;
+    enabled: boolean;
+    message: string;
+    restartRequired: boolean;
+  }> {
+    const response = await fetch(
+      `${API_URL}/api/instances/${instanceId}/skills/toggle`,
+      {
+        method: "POST",
+        headers: this.getHeaders(),
+        body: JSON.stringify({ skillName, enabled }),
+      },
+    );
+    return this.handleResponse<{
+      success: boolean;
+      instanceId: string;
+      skillName: string;
+      enabled: boolean;
+      message: string;
+      restartRequired: boolean;
+    }>(response, "Failed to toggle skill");
+  }
+}
+
+export const apiClient = new APIClient();

@@ -1,0 +1,248 @@
+@import "tailwindcss";
+
+:root {
+  /* Brand Colors */
+  --color-primary: #f76f08;
+  --color-primary-hover: #c73e02;
+  --color-primary-light: rgba(199, 128, 40, 0.1);
+
+  /* Secondary Brand Colors */
+  --color-secondary: #48926b;
+  --color-secondary-hover: #3d7d5a;
+  --color-secondary-light: rgba(72, 146, 107, 0.1);
+
+  /* Background & Surface */
+  --color-background: #f9f8f7;
+  --color-surface: #ffffff;
+  --color-surface-alt: #f9f8f7;
+
+  /* Text Colors */
+  --color-text-primary: #1c1917;
+  --color-text-secondary: #78716c;
+  --color-text-muted: #78716c;
+
+  /* Border Colors */
+  --color-border: #e7e5e4;
+  --color-border-highlight: #f76f08;
+
+  /* Semantic Colors */
+  --color-success: #48926b;
+  --color-warning: #f76f08;
+  --color-error: #dc2626;
+  --color-info: #3b82f6;
+
+  /* Typography */
+  --font-display: var(--font-syne), system-ui, sans-serif;
+  --font-body: var(--font-dm-sans), system-ui, sans-serif;
+
+  /* Gradients */
+  --gradient-gray-white: linear-gradient(to bottom, #f9f8f7, #ffffff);
+  --gradient-white-gray: linear-gradient(to bottom, #ffffff, #f9f8f7);
+}
+
+@theme {
+  /* New Color Palette - Legacy aliases for compatibility */
+  --color-light-gray: #f9f8f7;
+  --color-highlight: #f76f08;
+  --color-highlight-hover: #c73e02;
+  --color-brand-green: #48926b;
+  --color-brand-green-hover: #3d7d5a;
+  --color-accent: #f76f08;
+  --color-accent-hover: #c73e02;
+
+  /* Layout Colors */
+  --color-surface: #ffffff;
+  --color-surface-alt: #f9f8f7;
+  --color-dark: #1c1917;
+  --color-muted: #78716c;
+  --color-border: #e7e5e4;
+  --color-border-highlight: #f76f08;
+
+  --font-display: var(--font-syne), system-ui, sans-serif;
+  --font-body: var(--font-dm-sans), system-ui, sans-serif;
+
+  --background-image-gradient-gray: linear-gradient(
+    to bottom,
+    #f9f8f7,
+    #ffffff
+  );
+  --background-image-gradient-white: linear-gradient(
+    to bottom,
+    #ffffff,
+    #f9f8f7
+  );
+
+  /* Animation Utilities */
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-20px);
+    }
+  }
+
+  @keyframes pulse-soft {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.8;
+      transform: scale(1.05);
+    }
+  }
+
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes rotate-slow {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+@source "../../../packages/ui/src";
+
+@layer base {
+  body {
+    @apply bg-surface text-dark font-body antialiased;
+  }
+}
+
+@layer components {
+  /* Custom scrollbar for logs */
+  .custom-scrollbar {
+    scrollbar-width: 8px;
+    scrollbar-color: rgba(255, 255, 255, 0.2) rgba(0, 0, 0, 0.3);
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 4px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.3);
+  }
+
+  .btn-primary {
+    @apply bg-highlight hover:bg-highlight-hover text-white font-bold py-3 px-8 rounded-full transition-all duration-300 shadow-sm hover:shadow-md;
+  }
+
+  .btn-secondary {
+    @apply bg-brand-green hover:bg-brand-green-hover text-white font-bold py-3 px-8 rounded-full transition-all duration-300 shadow-sm hover:shadow-md;
+  }
+
+  .btn-outline-highlight {
+    @apply bg-transparent border-2 border-highlight text-highlight hover:bg-highlight hover:text-white font-bold py-3 px-8 rounded-full transition-all duration-300;
+  }
+
+  .btn-outline-green {
+    @apply bg-transparent border-2 border-brand-green text-brand-green hover:bg-brand-green hover:text-white font-bold py-3 px-8 rounded-full transition-all duration-300;
+  }
+
+  .card {
+    @apply bg-white border border-border rounded-2xl p-6 shadow-sm;
+  }
+
+  .card-highlight {
+    @apply bg-light-gray border border-border rounded-2xl p-6 shadow-sm;
+  }
+
+  .card-hover {
+    @apply bg-white border border-border rounded-2xl p-6 shadow-sm hover:border-highlight hover:shadow-md transition-all duration-300;
+  }
+
+  .input {
+    @apply bg-white border border-border rounded-xl px-4 py-3 text-dark placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-highlight focus:border-highlight transition-all duration-300;
+  }
+
+  .heading-display {
+    @apply font-display font-bold tracking-tight text-dark;
+  }
+
+  .text-highlight {
+    @apply text-highlight;
+  }
+
+  .section-gray {
+    @apply bg-light-gray;
+  }
+
+  .gradient-gray-white {
+    @apply bg-gradient-gray;
+  }
+
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  .animate-pulse-soft {
+    animation: pulse-soft 8s ease-in-out infinite;
+  }
+
+  .animate-spin-slow {
+    animation: rotate-slow 12s linear infinite;
+  }
+
+  .hero-grid {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      var(--color-border) 1px,
+      transparent 0
+    );
+    background-size: 32px 32px;
+  }
+
+  .hero-mesh {
+    background:
+      radial-gradient(
+        at 20% 20%,
+        rgba(199, 128, 40, 0.08) 0px,
+        transparent 40%
+      ),
+      radial-gradient(
+        at 80% 10%,
+        rgba(72, 146, 107, 0.06) 0px,
+        transparent 40%
+      ),
+      radial-gradient(at 50% 90%, rgba(199, 128, 40, 0.05) 0px, transparent 50%);
+  }
+
+  .tracking-tightest {
+    letter-spacing: -0.05em;
+  }
+
+  .btn-danger {
+    @apply bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 px-5 rounded-full transition-all duration-300;
+  }
+
+  .highlight-box {
+    @apply bg-highlight/5 border-l-4 border-highlight rounded-r-lg p-4 my-4;
+  }
+}
